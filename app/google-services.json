@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "1021696348812-0m0llitn8het86j3cp1soucm775u6u64.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.eddiechat.kxmpzq",
+            "certificate_hash": "7b93a53ff1588d162283a6d1e717269ceceb42b6"
+          }
+        },
+        {
           "client_id": "1021696348812-k7mufsi2g1fe0g3r3jph632dik3co795.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
