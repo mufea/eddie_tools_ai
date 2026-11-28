@@ -1,4 +1,3 @@
-
 workflows:
   eddie-tools-android-debug:
     name: Eddie Tools AI - Android Debug APK
@@ -26,4 +25,3 @@ workflows:
     artifacts:
       - app/build/outputs/apk/**/*.apk
       - app/build/reports/**
-
