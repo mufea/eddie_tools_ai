@@ -105,8 +105,12 @@ interface ChatDao {
     @Query("SELECT * FROM chat_sessions WHERE userEmail = :email ORDER BY timestamp DESC")
     fun getSessionsForUser(email: String): Flow<List<ChatSessionEntity>>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // Menggunakan Upsert agar update sesi tidak memicu DELETE + CASCADE pada chat_messages
+    @Upsert
     suspend fun insertSession(session: ChatSessionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSessionIfAbsent(session: ChatSessionEntity)
 
     @Query("DELETE FROM chat_sessions WHERE id = :sessionId")
     suspend fun deleteSessionById(sessionId: String)
@@ -115,7 +119,20 @@ interface ChatDao {
     fun getMessagesForSession(sessionId: String): Flow<List<ChatMessageEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertMessage(message: ChatMessageEntity)
+    suspend fun insertMessageInternal(message: ChatMessageEntity)
+
+    // Menjamin parent ChatSessionEntity selalu ada sebelum menyimpan ChatMessageEntity
+    @Transaction
+    suspend fun insertMessage(message: ChatMessageEntity) {
+        insertSessionIfAbsent(
+            ChatSessionEntity(
+                id = message.sessionId,
+                title = message.text.take(40).ifBlank { "New Chat" },
+                timestamp = message.timestamp
+            )
+        )
+        insertMessageInternal(message)
+    }
 
     @Query("UPDATE chat_messages SET isBookmarked = :isBookmarked WHERE id = :messageId")
     suspend fun updateMessageBookmark(messageId: String, isBookmarked: Boolean)
