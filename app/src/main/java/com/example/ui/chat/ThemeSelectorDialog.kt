@@ -214,7 +214,7 @@ fun ThemeSelectorDialog(
                         .padding(top = 4.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Selesai")
+                    Text("Finish")
                 }
             }
         }
