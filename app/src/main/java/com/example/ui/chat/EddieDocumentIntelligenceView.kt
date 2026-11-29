@@ -89,7 +89,7 @@ fun EddieDocumentIntelligenceView(
                         onDocumentLoaded(uri, realFileName, contentString)
                         rawTextContentInput = contentString
                         isUploadingDocument = false
-                        Toast.makeText(context, "✅ Document '$realFileName' uploaded successfully!", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Document '$realFileName' uploaded successfully!", Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
@@ -302,7 +302,7 @@ fun EddieDocumentIntelligenceView(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("📂 Upload Document File (PDF, TXT, DOCX)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Upload Document File (PDF, TXT, DOCX)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -340,7 +340,7 @@ fun EddieDocumentIntelligenceView(
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("✍️ Load Pasted Text for Analysis", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("Load Pasted Text for Analysis", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
                 }
@@ -360,9 +360,9 @@ fun EddieDocumentIntelligenceView(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            "bullet" to "📌 Bullet Points",
-                            "concise" to "⚡ Concise",
-                            "deep" to "🔬 Deep Analysis"
+                            "bullet" to "Bullet Points",
+                            "concise" to "Concise",
+                            "deep" to "Deep Analysis"
                         ).forEach { (style, label) ->
                             val isSelected = summarizationStyle == style
                             FilterChip(
@@ -391,7 +391,7 @@ fun EddieDocumentIntelligenceView(
                             Spacer(modifier = Modifier.width(10.dp))
                             Text("Analyzing Document...")
                         } else {
-                            Text("✨ Generate Automatic Summary", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Generate Automatic Summary", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
                 }
@@ -456,7 +456,7 @@ fun EddieDocumentIntelligenceView(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "💬 Document Interactive Q&A",
+                            text = "Document Interactive Q&A",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.secondary
                         )
