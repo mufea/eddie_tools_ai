@@ -1958,7 +1958,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(30.dp)
                 ) {
                     Text(
-                        text = "📋 Copy",
+                        text = "Copy",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1970,7 +1970,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(30.dp)
                 ) {
                     Text(
-                        text = if (isSpeaking) "⏹ Stop" else "🔊 Read",
+                        text = if (isSpeaking) "Stop" else "Read",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isSpeaking) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1982,7 +1982,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(30.dp)
                 ) {
                     Text(
-                        text = if (message.isBookmarked) "❤️ Saved" else "🤍 Save",
+                        text = if (message.isBookmarked) "Saved" else "Save",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (message.isBookmarked) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2498,7 +2498,7 @@ fun ChatInputBar(
                                 if (priceText.isNotEmpty()) {
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = if (priceText.contains("Free", ignoreCase = true)) "🎁 Free" else "🪙 $priceText",
+                                        text = if (priceText.contains("Free", ignoreCase = true)) "Free" else "$priceText",
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                         fontWeight = FontWeight.Medium
@@ -2541,7 +2541,7 @@ fun ChatInputBar(
 
                 drawModelDesc?.let { description ->
                     Text(
-                        text = "💡 $description",
+                        text = "$description",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -2867,7 +2867,7 @@ fun ProStudioGateScreen(
                     border = BorderStroke(1.dp, Color(0xFFFFB100).copy(alpha = 0.6f))
                 ) {
                     Text(
-                        text = "👑 PRO SUBSCRIBERS ONLY",
+                        text = "PRO SUBSCRIBERS ONLY",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp
@@ -2935,7 +2935,7 @@ fun ProStudioGateScreen(
                     )
                 ) {
                     Text(
-                        text = "👑 Subscribe to Unlock PRO",
+                        text = "Subscribe to Unlock PRO",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -3112,7 +3112,7 @@ fun EddieImageGeneratorView(
                     .padding(vertical = 12.dp)
             ) {
                 Text(
-                    text = "Eddie AI Image Pro 🎨",
+                    text = "Eddie AI Image Pro",
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -3125,7 +3125,7 @@ fun EddieImageGeneratorView(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            text = "👑 PRO • 🪙 ${uiState.getFormattedTokens()} Tokens (+ Top Up)",
+                            text = "PRO • ${uiState.getFormattedTokens()} Tokens (+ Top Up)",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                             color = Color(0xFFFFB100)
@@ -3143,7 +3143,7 @@ fun EddieImageGeneratorView(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "🪙 ${uiState.getFormattedTokens()} Tokens • Top Up",
+                                text = "${uiState.getFormattedTokens()} Tokens • Top Up",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                 color = Color(0xFFD48200)
@@ -3156,7 +3156,7 @@ fun EddieImageGeneratorView(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "👑 Unlock PRO",
+                                text = "Unlock PRO",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -3507,7 +3507,7 @@ fun EddieImageGeneratorView(
                                         }
                                         if (priceText.isNotEmpty()) {
                                             Text(
-                                                text = if (priceText.contains("Free", ignoreCase = true)) "🎁 Free" else "🪙 $priceText",
+                                                text = if (priceText.contains("Free", ignoreCase = true)) "Free" else "$priceText",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                                 fontWeight = FontWeight.Medium
@@ -4081,7 +4081,7 @@ fun EddieImageGeneratorView(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Text(
-                        text = "Painting Masterpiece... 🎨",
+                        text = "Painting Masterpiece... ",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -4174,7 +4174,7 @@ fun EddieImageGeneratorView(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(
-                    text = "Paint AI Masterpiece ✨",
+                    text = "Paint AI Masterpiece",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -4182,7 +4182,7 @@ fun EddieImageGeneratorView(
 
         // Image Studio Debug Window
         StudioDebugToggleBar(
-            title = "🛠️ Debug Window (Image Studio)",
+            title = "Debug Window (Image Studio)",
             isOpen = showDebugWindow,
             onToggle = { showDebugWindow = !showDebugWindow },
             hasLogs = uiState.imageGenLog.isNotBlank(),
@@ -4775,7 +4775,7 @@ fun EddieImageGeneratorView(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Edit Image 🎨", maxLines = 1)
+                            Text("Edit Image", maxLines = 1)
                         }
                         Button(
                             onClick = {
@@ -4808,7 +4808,7 @@ fun EddieImageGeneratorView(
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     ) {
-                        Text("Download ⬇️", maxLines = 1)
+                        Text("Download", maxLines = 1)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
                     TextButton(
@@ -4818,7 +4818,7 @@ fun EddieImageGeneratorView(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Delete Image 🗑️", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                        Text("Delete Image", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -4993,7 +4993,7 @@ fun SocialDistributionDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("🚀 Social Publisher & Copywriter", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                Text("Social Publisher & Copywriter", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 Spacer(modifier = Modifier.weight(1f))
                 IconButton(onClick = onDismissRequest) {
                     Icon(Icons.Default.Close, contentDescription = "Close")
@@ -5050,7 +5050,7 @@ fun SocialDistributionDialog(
                                     shape = RoundedCornerShape(4.dp)
                                 ) {
                                     Text(
-                                        text = "🔥 Ideal 9:16 vertical video",
+                                        text = "Ideal 9:16 vertical video",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
@@ -5071,9 +5071,9 @@ fun SocialDistributionDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val platforms = listOf(
-                        Triple("TikTok", "🎵 TikTok", Color(0xFFEE1D52)),
-                        Triple("YouTube Shorts", "🎥 YouTube Shorts", Color(0xFFFF0000)),
-                        Triple("Instagram Reels", "📸 Instagram Reels", Color(0xFFC13584))
+                        Triple("TikTok", "TikTok", Color(0xFFEE1D52)),
+                        Triple("YouTube Shorts", "YouTube Shorts", Color(0xFFFF0000)),
+                        Triple("Instagram Reels", "Instagram Reels", Color(0xFFC13584))
                     )
                     platforms.forEach { (id, label, color) ->
                         val isSelected = selectedPlatform == id
@@ -5183,7 +5183,7 @@ fun SocialDistributionDialog(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = "Draft", modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Draft SEO Copy ✨", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Draft SEO Copy", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -5230,7 +5230,7 @@ fun SocialDistributionDialog(
                                         val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                         val clip = android.content.ClipData.newPlainText("Social Copy", generatedCopy)
                                         clipboard.setPrimaryClip(clip)
-                                        Toast.makeText(context, "Copied to clipboard! 📋", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, "Copied to clipboard!", Toast.LENGTH_SHORT).show()
                                     } catch (e: Exception) {
                                         Toast.makeText(context, "Clipboard failed", Toast.LENGTH_SHORT).show()
                                     }
@@ -5248,7 +5248,7 @@ fun SocialDistributionDialog(
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("💡 Click 'Draft SEO Copy' above to let AI create high-engagement titles, SEO descriptions and hashtags for $selectedPlatform!", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Click 'Draft SEO Copy' above to let AI create high-engagement titles, SEO descriptions and hashtags for $selectedPlatform!", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -5291,7 +5291,7 @@ fun SocialDistributionDialog(
                             )
                         }
                         TextButton(onClick = { showLinkDialog = true }) {
-                            Text(if (isAccountLinked) "Change ⚙️" else "Link Account 🔗", fontSize = 11.sp)
+                            Text(if (isAccountLinked) "Change" else "Link Account", fontSize = 11.sp)
                         }
                     }
                 }
@@ -5329,7 +5329,7 @@ fun SocialDistributionDialog(
                         ),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("📲 Direct Share", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Direct Share", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
 
                     // Automated API Publisher Button
@@ -5346,7 +5346,7 @@ fun SocialDistributionDialog(
                         ),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("🚀 Auto-Publish via API", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Auto-Publish via API", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -5393,7 +5393,7 @@ fun SocialDistributionDialog(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = "🎉 Successfully Published!",
+                            text = "Successfully Published!",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = Color(0xFF2E7D32)
                         )
@@ -5419,7 +5419,7 @@ fun SocialDistributionDialog(
                             },
                             contentPadding = PaddingValues(0.dp)
                         ) {
-                            Text("🔗 View Live Video", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
+                            Text("View Live Video", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
                         }
                     }
                 }
@@ -5584,7 +5584,7 @@ fun VideoPlayerDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Eddie AI Video Player 🎬",
+                    text = "Eddie AI Video Player",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 IconButton(onClick = onDismissRequest) {
@@ -5924,7 +5924,7 @@ fun VideoPlayerDialog(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "⚠️ STREAM TIMEOUT",
+                                    text = "STREAM TIMEOUT",
                                     color = Color.Yellow,
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                 )
@@ -6163,7 +6163,7 @@ fun VideoPlayerDialog(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("📺 Play in External Browser / Player", fontWeight = FontWeight.Bold)
+                        Text("Play in External Browser / Player", fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -6173,7 +6173,7 @@ fun VideoPlayerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text(if (forceVisualizerOnly) "✨ Enable Native Video stream" else "✨ Show High-Fidelity Studio Visualizer")
+                    Text(if (forceVisualizerOnly) "Enable Native Video stream" else "Show High-Fidelity Studio Visualizer")
                 }
             }
         },
@@ -6195,7 +6195,7 @@ fun VideoPlayerDialog(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Edit Video 🎬", maxLines = 1)
+                            Text("Edit Video", maxLines = 1)
                         }
                     }
                     Button(
@@ -6221,12 +6221,12 @@ fun VideoPlayerDialog(
                             if (path != null) {
                                 isDownloadedLocally = true
                                 if (path.contains("System background download started")) {
-                                    Toast.makeText(context, "Background download started! Check notifications 📥", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "Background download started! Check notifications", Toast.LENGTH_LONG).show()
                                 } else {
-                                    Toast.makeText(context, "Saved video to $path 📥", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "Saved video to $path", Toast.LENGTH_LONG).show()
                                 }
                             } else {
-                                Toast.makeText(context, "Failed to download. Check your connection 📥", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Failed to download. Check your connection", Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -6236,7 +6236,7 @@ fun VideoPlayerDialog(
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 ) {
-                    Text("Download Video ⬇️", maxLines = 1, fontWeight = FontWeight.Bold)
+                    Text("Download Video", maxLines = 1, fontWeight = FontWeight.Bold)
                 }
 
                 // Social Publisher & Copywriter Button
@@ -6253,7 +6253,7 @@ fun VideoPlayerDialog(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("🚀 Social Copywriter & Automate Publish", fontWeight = FontWeight.Bold)
+                        Text("Social Copywriter & Automate Publish", fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -6266,7 +6266,7 @@ fun VideoPlayerDialog(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Delete Video 🗑️", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text("Delete Video", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -7048,7 +7048,7 @@ fun EddieVideoGeneratorView(
             val approxSeconds = kotlin.math.round(hunyuanFrames / 24.0).toInt().coerceAtLeast(1)
             val cost = approxSeconds * 30
             listOf(
-                "${approxSeconds}s" to false to "🪙 $cost Token"
+                "${approxSeconds}s" to false to "$cost Token"
             )
         } else if (isLumaRayVideo) {
             if (uiState.selectedVideoMode == "Image to Video") {
@@ -7075,7 +7075,7 @@ fun EddieVideoGeneratorView(
                     }
                 }
                 listOf(
-                    "5s" to false to "🪙 $cost Token"
+                    "5s" to false to "$cost Token"
                 )
             } else {
                 val cost5s = when {
@@ -7091,44 +7091,44 @@ fun EddieVideoGeneratorView(
                     else -> 275
                 }
                 listOf(
-                    "5s" to false to "🪙 $cost5s Token",
-                    "10s" to true to "🪙 $cost10s Token"
+                    "5s" to false to "$cost5s Token",
+                    "10s" to true to "$cost10s Token"
                 )
             }
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video") {
             val cost6s = 130
             val cost10s = 300
             listOf(
-                "6s" to false to "🪙 $cost6s Token",
-                "10s" to false to "🪙 $cost10s Token"
+                "6s" to false to "$cost6s Token",
+                "10s" to false to "$cost10s Token"
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video")) {
             val cost6s = 80
             val cost10s = 150
             listOf(
-                "6s" to false to "🪙 $cost6s Token",
-                "10s" to false to "🪙 $cost10s Token"
+                "6s" to false to "$cost6s Token",
+                "10s" to false to "$cost10s Token"
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video") {
             val cost6s = if (selectedResolution == "512P") 90 else 75
             val cost10s = if (selectedResolution == "512P") 150 else 200
             listOf(
-                "6s" to false to "🪙 $cost6s Token",
-                "10s" to false to "🪙 $cost10s Token"
+                "6s" to false to "$cost6s Token",
+                "10s" to false to "$cost10s Token"
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video") {
             val cost6s = 80
             val cost10s = 200
             listOf(
-                "6s" to false to "🪙 $cost6s Token",
-                "10s" to false to "🪙 $cost10s Token"
+                "6s" to false to "$cost6s Token",
+                "10s" to false to "$cost10s Token"
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video") {
             val cost6s = 130
             val cost10s = 300
             listOf(
-                "6s" to false to "🪙 $cost6s Token",
-                "10s" to false to "🪙 $cost10s Token"
+                "6s" to false to "$cost6s Token",
+                "10s" to false to "$cost10s Token"
             )
         } else if (uiState.selectedVideoProvider == "Alibaba") {
             if (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.7")) {
@@ -7138,20 +7138,20 @@ fun EddieVideoGeneratorView(
                     else -> 45
                 }
                 listOf(
-                    "2s" to false to "🪙 ${2 * rate} Token",
-                    "3s" to false to "🪙 ${3 * rate} Token",
-                    "4s" to false to "🪙 ${4 * rate} Token",
-                    "5s" to false to "🪙 ${5 * rate} Token",
-                    "6s" to false to "🪙 ${6 * rate} Token",
-                    "7s" to false to "🪙 ${7 * rate} Token",
-                    "8s" to false to "🪙 ${8 * rate} Token",
-                    "9s" to false to "🪙 ${9 * rate} Token",
-                    "10s" to false to "🪙 ${10 * rate} Token",
-                    "11s" to false to "🪙 ${11 * rate} Token",
-                    "12s" to false to "🪙 ${12 * rate} Token",
-                    "13s" to false to "🪙 ${13 * rate} Token",
-                    "14s" to false to "🪙 ${14 * rate} Token",
-                    "15s" to false to "🪙 ${15 * rate} Token"
+                    "2s" to false to "${2 * rate} Token",
+                    "3s" to false to "${3 * rate} Token",
+                    "4s" to false to "${4 * rate} Token",
+                    "5s" to false to "${5 * rate} Token",
+                    "6s" to false to "${6 * rate} Token",
+                    "7s" to false to "${7 * rate} Token",
+                    "8s" to false to "${8 * rate} Token",
+                    "9s" to false to "${9 * rate} Token",
+                    "10s" to false to "${10 * rate} Token",
+                    "11s" to false to "${11 * rate} Token",
+                    "12s" to false to "${12 * rate} Token",
+                    "13s" to false to "${13 * rate} Token",
+                    "14s" to false to "${14 * rate} Token",
+                    "15s" to false to "${15 * rate} Token"
                 )
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.6")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
@@ -7160,9 +7160,9 @@ fun EddieVideoGeneratorView(
                     else -> 45
                 }
                 listOf(
-                    "5s" to false to "🪙 ${5 * rate} Token",
-                    "10s" to true to "🪙 ${10 * rate} Token",
-                    "15s" to true to "🪙 ${15 * rate} Token"
+                    "5s" to false to "${5 * rate} Token",
+                    "10s" to true to "${10 * rate} Token",
+                    "15s" to true to "${15 * rate} Token"
                 )
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
@@ -7171,19 +7171,19 @@ fun EddieVideoGeneratorView(
                     else -> 80
                 }
                 listOf(
-                    "3s" to false to "🪙 ${3 * rate} Token",
-                    "4s" to false to "🪙 ${4 * rate} Token",
-                    "5s" to false to "🪙 ${5 * rate} Token",
-                    "6s" to false to "🪙 ${6 * rate} Token",
-                    "7s" to false to "🪙 ${7 * rate} Token",
-                    "8s" to false to "🪙 ${8 * rate} Token",
-                    "9s" to false to "🪙 ${9 * rate} Token",
-                    "10s" to false to "🪙 ${10 * rate} Token",
-                    "11s" to false to "🪙 ${11 * rate} Token",
-                    "12s" to false to "🪙 ${12 * rate} Token",
-                    "13s" to false to "🪙 ${13 * rate} Token",
-                    "14s" to false to "🪙 ${14 * rate} Token",
-                    "15s" to false to "🪙 ${15 * rate} Token"
+                    "3s" to false to "${3 * rate} Token",
+                    "4s" to false to "${4 * rate} Token",
+                    "5s" to false to "${5 * rate} Token",
+                    "6s" to false to "${6 * rate} Token",
+                    "7s" to false to "${7 * rate} Token",
+                    "8s" to false to "${8 * rate} Token",
+                    "9s" to false to "${9 * rate} Token",
+                    "10s" to false to "${10 * rate} Token",
+                    "11s" to false to "${11 * rate} Token",
+                    "12s" to false to "${12 * rate} Token",
+                    "13s" to false to "${13 * rate} Token",
+                    "14s" to false to "${14 * rate} Token",
+                    "15s" to false to "${15 * rate} Token"
                 )
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.5")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
@@ -7193,13 +7193,13 @@ fun EddieVideoGeneratorView(
                     else -> 35
                 }
                 listOf(
-                    "5s" to false to "🪙 ${5 * rate} Token",
-                    "10s" to true to "🪙 ${10 * rate} Token"
+                    "5s" to false to "${5 * rate} Token",
+                    "10s" to true to "${10 * rate} Token"
                 )
             } else {
                 listOf(
-                    "5s" to false to "🪙 125 Token",
-                    "10s" to true to "🪙 250 Token"
+                    "5s" to false to "125 Token",
+                    "10s" to true to "250 Token"
                 )
             }
         } else if (isGrokImagineVideo) {
@@ -7209,7 +7209,7 @@ fun EddieVideoGeneratorView(
                 } else {
                     sec * 25
                 }
-                "${sec}s" to (sec > 6) to "🪙 $cost Token"
+                "${sec}s" to (sec > 6) to "$cost Token"
             }
         } else if (uiState.selectedVideoProvider == "Kling") {
             if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) {
@@ -7239,7 +7239,7 @@ fun EddieVideoGeneratorView(
                     }
                 }
                 listOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15).map { sec ->
-                    val label = "🪙 ${sec * rate} Token"
+                    val label = "${sec * rate} Token"
                     "$sec" to (sec > 5) to label
                 }
             } else if (isKlingV26Pro) {
@@ -7249,29 +7249,29 @@ fun EddieVideoGeneratorView(
                     25
                 }
                 listOf(
-                    "5" to false to "🪙 ${5 * rate} Token",
-                    "10" to true to "🪙 ${10 * rate} Token"
+                    "5" to false to "${5 * rate} Token",
+                    "10" to true to "${10 * rate} Token"
                 )
             } else if (isKlingV25TurboStandard) {
                 listOf(
-                    "5" to false to "🪙 60 Token",
-                    "10" to true to "🪙 135 Token"
+                    "5" to false to "60 Token",
+                    "10" to true to "135 Token"
                 )
             } else if (isKlingV25TurboPro) {
                 listOf(
-                    "5" to false to "🪙 100 Token",
-                    "10" to true to "🪙 250 Token"
+                    "5" to false to "100 Token",
+                    "10" to true to "250 Token"
                 )
             } else {
                 if (selectedAudioOption == "On") {
                     listOf(
-                        "5s" to false to "🪙 200 Token",
-                        "10s" to true to "🪙 400 Token"
+                        "5s" to false to "200 Token",
+                        "10s" to true to "400 Token"
                     )
                 } else {
                     listOf(
-                        "5s" to false to "🪙 100 Token",
-                        "10s" to true to "🪙 200 Token"
+                        "5s" to false to "100 Token",
+                        "10s" to true to "200 Token"
                     )
                 }
             }
@@ -7283,9 +7283,9 @@ fun EddieVideoGeneratorView(
                 else -> 85 // default 720p
             }
             val list = mutableListOf<Pair<Pair<String, Boolean>, String>>()
-            list.add("Auto" to false to "🪙 ${5 * rate} Token")
+            list.add("Auto" to false to "${5 * rate} Token")
             (4..15).forEach { sec ->
-                list.add("${sec}s" to (sec > 10) to "🪙 ${sec * rate} Token")
+                list.add("${sec}s" to (sec > 10) to "${sec * rate} Token")
             }
             list
         } else if (isFalVeo3FastModel) {
@@ -7301,9 +7301,9 @@ fun EddieVideoGeneratorView(
                 if (isAudioOn) 50 else 35
             }
             listOf(
-                "4s" to false to "🪙 ${4 * rate} Token",
-                "6s" to false to "🪙 ${6 * rate} Token",
-                "8s" to false to "🪙 ${8 * rate} Token"
+                "4s" to false to "${4 * rate} Token",
+                "6s" to false to "${6 * rate} Token",
+                "8s" to false to "${8 * rate} Token"
             )
         } else if (isFalVeo3) {
             val isAudioOn = selectedAudioOption == "On"
@@ -7324,9 +7324,9 @@ fun EddieVideoGeneratorView(
                 if (isAudioOn) 120 else 60
             }
             listOf(
-                "4s" to false to "🪙 ${4 * rate} Token",
-                "6s" to false to "🪙 ${6 * rate} Token",
-                "8s" to false to "🪙 ${8 * rate} Token"
+                "4s" to false to "${4 * rate} Token",
+                "6s" to false to "${6 * rate} Token",
+                "8s" to false to "${8 * rate} Token"
             )
         } else if (isSora2ImageToVideo || isSora2ProImageToVideo) {
             val pricePerSecond = if (isSora2ImageToVideo) {
@@ -7340,11 +7340,11 @@ fun EddieVideoGeneratorView(
                 }
             }
             listOf(
-                "4 seconds" to false to "🪙 ${4 * pricePerSecond} Token",
-                "8 seconds" to false to "🪙 ${8 * pricePerSecond} Token",
-                "12 seconds" to false to "🪙 ${12 * pricePerSecond} Token",
-                "16 seconds" to false to "🪙 ${16 * pricePerSecond} Token",
-                "20 seconds" to false to "🪙 ${20 * pricePerSecond} Token"
+                "4 seconds" to false to "${4 * pricePerSecond} Token",
+                "8 seconds" to false to "${8 * pricePerSecond} Token",
+                "12 seconds" to false to "${12 * pricePerSecond} Token",
+                "16 seconds" to false to "${16 * pricePerSecond} Token",
+                "20 seconds" to false to "${20 * pricePerSecond} Token"
             )
         } else if (uiState.selectedVideoProvider == "OpenAI" && (uiState.selectedVideoModel.lowercase().trim() == "sora 2" || uiState.selectedVideoModel.lowercase().trim() == "sora 2 pro")) {
             val pricePerSecond = if (uiState.selectedVideoModel.lowercase().trim() == "sora 2") {
@@ -7358,11 +7358,11 @@ fun EddieVideoGeneratorView(
                 }
             }
             listOf(
-                "4 seconds" to false to "🪙 ${4 * pricePerSecond} Token",
-                "8 seconds" to false to "🪙 ${8 * pricePerSecond} Token",
-                "12 seconds" to false to "🪙 ${12 * pricePerSecond} Token",
-                "16 seconds" to false to "🪙 ${16 * pricePerSecond} Token",
-                "20 seconds" to false to "🪙 ${20 * pricePerSecond} Token"
+                "4 seconds" to false to "${4 * pricePerSecond} Token",
+                "8 seconds" to false to "${8 * pricePerSecond} Token",
+                "12 seconds" to false to "${12 * pricePerSecond} Token",
+                "16 seconds" to false to "${16 * pricePerSecond} Token",
+                "20 seconds" to false to "${20 * pricePerSecond} Token"
             )
         } else if (uiState.selectedVideoProvider == "PixVerse") {
             val isAudioOn = selectedAudioOption == "On"
@@ -7389,7 +7389,7 @@ fun EddieVideoGeneratorView(
                         10 -> (cost5s * 2.2).toInt()
                         else -> cost5s
                     }
-                    val label = "🪙 $finalCost Token"
+                    val label = "$finalCost Token"
                     "${sec}s" to (sec > 5) to label
                 }
             } else if (uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/image-to-video" || uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/text-to-video") {
@@ -7418,7 +7418,7 @@ fun EddieVideoGeneratorView(
                         10 -> (cost5s * 2.2).toInt()
                         else -> cost5s
                     }
-                    val label = "🪙 $finalCost Token"
+                    val label = "$finalCost Token"
                     "${sec}s" to (sec > 5) to label
                 }
             } else {
@@ -7430,7 +7430,7 @@ fun EddieVideoGeneratorView(
                     else -> if (isAudioOn) 25 else 20
                 }
                 (1..15).map { sec ->
-                    val label = "🪙 ${sec * rate} Token"
+                    val label = "${sec * rate} Token"
                     "${sec}s" to (sec > 5) to label
                 }
             }
@@ -7514,7 +7514,7 @@ fun EddieVideoGeneratorView(
 
                         if (durationExceeded) {
                             Text(
-                                text = "⚠️ Total duration of all storyboard shots must not exceed 15 seconds.",
+                                text = "Total duration of all storyboard shots must not exceed 15 seconds.",
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(bottom = 8.dp)
@@ -7700,7 +7700,7 @@ fun EddieVideoGeneratorView(
                     .padding(vertical = 12.dp)
             ) {
                 Text(
-                    text = "Eddie AI Video Studio 🎬",
+                    text = "Eddie AI Video Studio",
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -7713,7 +7713,7 @@ fun EddieVideoGeneratorView(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            text = "👑 PRO • 🪙 ${uiState.getFormattedTokens()} Tokens (+ Top Up)",
+                            text = "PRO • ${uiState.getFormattedTokens()} Tokens (+ Top Up)",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                             color = Color(0xFFFFB100)
@@ -7731,7 +7731,7 @@ fun EddieVideoGeneratorView(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "🪙 ${uiState.getFormattedTokens()} Tokens • Top Up",
+                                text = "${uiState.getFormattedTokens()} Tokens • Top Up",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                 color = Color(0xFFD48200)
@@ -7744,7 +7744,7 @@ fun EddieVideoGeneratorView(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "👑 Unlock PRO",
+                                text = "Unlock PRO",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -8149,7 +8149,7 @@ fun EddieVideoGeneratorView(
                                         }
                                         if (priceText.isNotEmpty()) {
                                             Text(
-                                                text = if (priceText.contains("Free", ignoreCase = true)) "🎁 Free" else "🪙 $priceText",
+                                                text = if (priceText.contains("Free", ignoreCase = true)) "Free" else "$priceText",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                                 fontWeight = FontWeight.Medium
@@ -9409,7 +9409,7 @@ fun EddieVideoGeneratorView(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    text = if (opt == "On") "🔊 On" else "🔇 Off",
+                                    text = if (opt == "On") "On" else "Off",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                 )
@@ -9460,7 +9460,7 @@ fun EddieVideoGeneratorView(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Text(
-                                    text = if (opt == "customize") "🎬 Customize" else "🧠 Intelligent",
+                                    text = if (opt == "customize") "Customize" else "Intelligent",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                 )
@@ -9856,7 +9856,7 @@ fun EddieVideoGeneratorView(
                 }
             } else {
                 Text(
-                    text = "Start AI Video Render 🚀",
+                    text = "Start AI Video Render",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -9864,7 +9864,7 @@ fun EddieVideoGeneratorView(
 
         // Video Studio Debug Window
         StudioDebugToggleBar(
-            title = "🛠️ Debug Window (Video Studio)",
+            title = "Debug Window (Video Studio)",
             isOpen = showVideoDebugWindow,
             onToggle = { showVideoDebugWindow = !showVideoDebugWindow },
             hasLogs = uiState.videoGenLog.isNotBlank(),
@@ -10079,9 +10079,9 @@ fun EddieVideoGeneratorView(
                                             downloadAndroidVideo(context, video.videoUrl, video.id) { path ->
                                                 if (path != null) {
                                                     if (path.contains("System background download started")) {
-                                                        Toast.makeText(context, "Background download started! Check notifications 📥", Toast.LENGTH_LONG).show()
+                                                        Toast.makeText(context, "Background download started! Check notifications", Toast.LENGTH_LONG).show()
                                                     } else {
-                                                        Toast.makeText(context, "Saved video to $path 📥", Toast.LENGTH_LONG).show()
+                                                        Toast.makeText(context, "Saved video to $path", Toast.LENGTH_LONG).show()
                                                     }
                                                 } else {
                                                     Toast.makeText(context, "Failed to download video", Toast.LENGTH_SHORT).show()
@@ -10543,7 +10543,7 @@ fun EddieMusicGeneratorView(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            text = "👑 PRO • 🪙 ${uiState.getFormattedTokens()} Tokens (+ Top Up)",
+                            text = "PRO • ${uiState.getFormattedTokens()} Tokens (+ Top Up)",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                             color = Color(0xFFFFB100)
@@ -10561,7 +10561,7 @@ fun EddieMusicGeneratorView(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "🪙 ${uiState.getFormattedTokens()} Tokens • Top Up",
+                                text = "${uiState.getFormattedTokens()} Tokens • Top Up",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                 color = Color(0xFFD48200)
@@ -10574,7 +10574,7 @@ fun EddieMusicGeneratorView(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "👑 Unlock PRO",
+                                text = "Unlock PRO",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -10825,7 +10825,7 @@ fun EddieMusicGeneratorView(
                                             }
                                         }
                                         Text(
-                                            text = "$modelId • 🪙 1 token/s",
+                                            text = "$modelId • 1 token/s",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                             fontWeight = FontWeight.Medium
@@ -10997,7 +10997,7 @@ fun EddieMusicGeneratorView(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "🪙 $durSeconds tokens",
+                                text = "$durSeconds tokens",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
                                 color = MaterialTheme.colorScheme.primary
                             )
