@@ -248,7 +248,7 @@ fun EddieSocialMediaGeneratorView(
                             when (selectedPlatformTab) {
                                 "LinkedIn" -> {
                                     PlatformDraftPreview(
-                                        platformName = "LinkedIn 💼",
+                                        platformName = "LinkedIn",
                                         aspectRatioText = "Optimal Ratio: Horizontal Desktop (1.91:1) • Suggested 1200x630 pixel canvas",
                                         imagePromptText = uiState.socialLinkedInImagePrompt,
                                         imageUrl = uiState.socialLinkedInImageUrl,
@@ -259,7 +259,7 @@ fun EddieSocialMediaGeneratorView(
                                 }
                                 "Twitter" -> {
                                     PlatformDraftPreview(
-                                        platformName = "X / Twitter 🐦",
+                                        platformName = "X / Twitter",
                                         aspectRatioText = "Optimal Ratio: Widescreen Feed (16:9) • Suggested 1200x675 pixel card",
                                         imagePromptText = uiState.socialTwitterImagePrompt,
                                         imageUrl = uiState.socialTwitterImageUrl,
@@ -270,7 +270,7 @@ fun EddieSocialMediaGeneratorView(
                                 }
                                 "Instagram" -> {
                                     PlatformDraftPreview(
-                                        platformName = "Instagram 📸",
+                                        platformName = "Instagram",
                                         aspectRatioText = "Optimal Ratio: Tall Portrait Grid (4:5) • Suggested 1080x1350 pixel canvas",
                                         imagePromptText = uiState.socialInstagramImagePrompt,
                                         imageUrl = uiState.socialInstagramImageUrl,
@@ -365,7 +365,7 @@ fun EddieSocialMediaGeneratorView(
                         enabled = !uiState.socialIsLoading
                     ) {
                         Text(
-                            text = "✨ Simultaneously Generate Posts & Artworks",
+                            text = "Simultaneously Generate Posts & Artworks",
                             fontWeight = FontWeight.Bold
                         )
                     }
