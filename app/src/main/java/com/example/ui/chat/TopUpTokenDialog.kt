@@ -157,12 +157,12 @@ fun TopUpTokenDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Saldo Token Saat Ini",
+                                text = "Current Token Balance",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = uiState.currentUserProfile?.email ?: "Belum Sign In (Guest)",
+                                text = uiState.currentUserProfile?.email ?: "Not Signed In (Guest)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (uiState.currentUserProfile != null) {
                                     MaterialTheme.colorScheme.primary
@@ -174,7 +174,7 @@ fun TopUpTokenDialog(
                             )
                         }
                         Text(
-                            text = "🪙 ${uiState.getFormattedTokens()}",
+                            text = "${uiState.getFormattedTokens()}",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = Color(0xFFFFB100)
                         )
@@ -184,7 +184,7 @@ fun TopUpTokenDialog(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 // Step 1: Select 5 Proxy Packages
-                FlowStepHeader(stepNumber = 1, title = "Pilih Paket Top Up Token")
+                FlowStepHeader(stepNumber = 1, title = "Select a Token Top-Up Package")
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,7 +200,7 @@ fun TopUpTokenDialog(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Step 2: Payment Method Selection
-                FlowStepHeader(stepNumber = 2, title = "Metode Pembayaran (Sandbox)")
+                FlowStepHeader(stepNumber = 2, title = "Payment Methods (Sandbox)")
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
@@ -209,14 +209,14 @@ fun TopUpTokenDialog(
                 ) {
                     PaymentOptionButton(
                         name = "PayPal",
-                        label = "💳 PayPal",
+                        label = "PayPal",
                         isSelected = selectedPaymentMethod == "PayPal",
                         onClick = { if (!isSimulating) selectedPaymentMethod = "PayPal" },
                         modifier = Modifier.weight(1f)
                     )
                     PaymentOptionButton(
                         name = "Credit Card",
-                        label = "💳 Card / Debit",
+                        label = "Card / Debit",
                         isSelected = selectedPaymentMethod == "Credit Card",
                         onClick = { if (!isSimulating) selectedPaymentMethod = "Credit Card" },
                         modifier = Modifier.weight(1f)
@@ -229,14 +229,14 @@ fun TopUpTokenDialog(
                 ) {
                     PaymentOptionButton(
                         name = "Google Pay",
-                        label = "📱 Google Pay",
+                        label = "Google Pay",
                         isSelected = selectedPaymentMethod == "Google Pay",
                         onClick = { if (!isSimulating) selectedPaymentMethod = "Google Pay" },
                         modifier = Modifier.weight(1f)
                     )
                     PaymentOptionButton(
                         name = "Apple Pay",
-                        label = "🍏 Apple Pay",
+                        label = "Apple Pay",
                         isSelected = selectedPaymentMethod == "Apple Pay",
                         onClick = { if (!isSimulating) selectedPaymentMethod = "Apple Pay" },
                         modifier = Modifier.weight(1f)
@@ -286,9 +286,9 @@ fun TopUpTokenDialog(
                         ) {
                             Text(
                                 text = if (uiState.currentUserProfile == null) {
-                                    "🔴 AUTHENTICATION REQUIRED!\n\n> Anda wajib Sign In / Sign Up terlebih dahulu sebelum melakukan Top Up Token."
+                                    "AUTHENTICATION REQUIRED!\n\n> You must Sign In / Sign Up first before doing a Token Top Up."
                                 } else if (simulationLog.isEmpty()) {
-                                    "Ready for sandbox top-up checkout...\nPaket: ${selectedPackage.name} (+${selectedPackage.tokens} Tokens)\nTekan tombol di bawah untuk memproses."
+                                    "Ready for sandbox top-up checkout...\nPackage: ${selectedPackage.name} (+${selectedPackage.tokens} Tokens)\n Press the button below to process."
                                 } else {
                                     simulationLog
                                 },
@@ -333,7 +333,7 @@ fun TopUpTokenDialog(
                                         isSimulating = false
                                         Toast.makeText(
                                             context,
-                                            "Top Up berhasil! +${selectedPackage.tokens} token ditambahkan ke akun Anda.",
+                                            "Top-up successful! +${selectedPackage.tokens} token added to your account.",
                                             Toast.LENGTH_LONG
                                         ).show()
                                         onDismiss()
@@ -385,7 +385,7 @@ fun TopUpTokenDialog(
                         Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Secure Sandbox • Daftar paket otomatis disinkronkan dari server proxy. Tidak ada penarikan uang sungguhan.",
+                            text = "Secure Sandbox • The package list is automatically synchronized from the proxy server. No real-money withdrawals.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 14.sp
