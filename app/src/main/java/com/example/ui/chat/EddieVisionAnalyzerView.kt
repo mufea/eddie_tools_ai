@@ -158,7 +158,7 @@ fun EddieVisionAnalyzerView(
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = { onProviderChange(provider) },
-                                    label = { Text("🧠 OpenAI (GPT-4o)", fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) }
+                                    label = { Text("OpenAI (GPT-4o)", fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) }
                                 )
                             }
                         }
@@ -224,7 +224,7 @@ fun EddieVisionAnalyzerView(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "📸 No photo or image has been selected yet.",
+                                text = "No photo or image has been selected yet.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -269,9 +269,9 @@ fun EddieVisionAnalyzerView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
-                        "describe" to "🔍 Description",
-                        "translate" to "🗣️ Translate",
-                        "code" to "💻 UI to Code"
+                        "describe" to "Description",
+                        "translate" to "Translate",
+                        "code" to "UI to Code"
                     ).forEach { (mode, label) ->
                         val isSelected = selectedTaskMode == mode
                         FilterChip(
@@ -380,7 +380,7 @@ fun EddieVisionAnalyzerView(
                     Spacer(modifier = Modifier.width(10.dp))
                     Text("Analyzing Image...")
                 } else {
-                    Text("✨ Analyze Image Now", fontWeight = FontWeight.Bold)
+                    Text("Analyze Image Now", fontWeight = FontWeight.Bold)
                 }
             }
         }
