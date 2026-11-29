@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -181,15 +182,23 @@ fun ChatScreen(
                 override fun onStart(utteranceId: String?) {}
                 override fun onDone(utteranceId: String?) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        currentlySpeakingMessageId = null
-                        viewModel.setVoiceSpeakActive(false)
+                        if (utteranceId == null || utteranceId == currentlySpeakingMessageId) {
+                            currentlySpeakingMessageId = null
+                        }
+                        if (utteranceId == "EddieVoiceUtteranceId") {
+                            viewModel.setVoiceSpeakActive(false)
+                        }
                     }
                 }
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
                     android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        currentlySpeakingMessageId = null
-                        viewModel.setVoiceSpeakActive(false)
+                        if (utteranceId == null || utteranceId == currentlySpeakingMessageId) {
+                            currentlySpeakingMessageId = null
+                        }
+                        if (utteranceId == "EddieVoiceUtteranceId") {
+                            viewModel.setVoiceSpeakActive(false)
+                        }
                     }
                 }
             })
@@ -208,8 +217,8 @@ fun ChatScreen(
         }
     }
 
-    // TTS triggers
-    val speakText: (String, String) -> Unit = { messageId, text ->
+    // TTS triggers with automatic response/user language detection
+    val speakText: (String, String, String?) -> Unit = { messageId, text, userPromptText ->
         val tts = ttsUser
         if (tts != null) {
             if (currentlySpeakingMessageId == messageId) {
@@ -218,8 +227,24 @@ fun ChatScreen(
             } else {
                 tts.stop()
                 currentlySpeakingMessageId = messageId
-                val cleanText = text.replace("**", "").replace("`", "")
-                tts.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, messageId)
+                var missingLocaleShown = false
+                SpeechLanguageDetector.speakWithAutoLanguage(
+                    tts = tts,
+                    rawText = text,
+                    utteranceId = messageId,
+                    userPromptText = userPromptText,
+                    onMissingLanguageData = { missingLocale ->
+                        if (!missingLocaleShown) {
+                            missingLocaleShown = true
+                            val langName = missingLocale.displayLanguage.ifBlank { missingLocale.language }
+                            Toast.makeText(
+                                context,
+                                "Paket suara TTS ($langName) belum terpasang di perangkat; memakai suara default.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                )
             }
         } else {
             Toast.makeText(context, "Text-to-Speech is not ready.", Toast.LENGTH_SHORT).show()
@@ -463,11 +488,21 @@ fun ChatScreen(
                             contentPadding = PaddingValues(vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            items(uiState.messages) { message ->
+                            itemsIndexed(uiState.messages) { index, message ->
+                                val precedingUserText = remember(index, uiState.messages) {
+                                    if (message.role == Role.USER) {
+                                        message.text
+                                    } else {
+                                        uiState.messages
+                                            .subList(0, index)
+                                            .lastOrNull { it.role == Role.USER }
+                                            ?.text
+                                    }
+                                }
                                 ChatMessageBubble(
                                     message = message,
                                     isSpeaking = currentlySpeakingMessageId == message.id,
-                                    onSpeakClick = { speakText(message.id, message.text) },
+                                    onSpeakClick = { speakText(message.id, message.text, precedingUserText) },
                                     onCopyClick = { copyToClipboard(message.text) },
                                     onShareClick = { shareMessage(message.text) },
                                     onBookmarkClick = {
@@ -3258,236 +3293,331 @@ fun EddieImageGeneratorView(
                     ))
                 )
 
-                groupedPresets.forEachIndexed { index, (providerInfo, models) ->
-                    val (providerName, providerIcon) = providerInfo
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                var providerDropdownExpanded by remember { mutableStateOf(false) }
+                var modelDropdownExpanded by remember { mutableStateOf(false) }
+
+                fun modelTokenCost(modelId: String): Double = when {
+                    modelId == "gpt-image-2" -> 52.75
+                    modelId == "imagen3" -> 0.0
+                    modelId == "sd3-turbo" -> 30.0
+                    modelId == "sd3-medium" -> 30.0
+                    modelId == "sd3-large-turbo" -> 37.5
+                    modelId == "sd3.5-large-turbo" -> 50.0
+                    modelId == "sd3.5-large" -> 37.5
+                    modelId == "sd3.5-medium" -> 25.0
+                    modelId == "sd3-large" -> 25.0
+                    modelId == "flux-pro/v1.1" || modelId == "flux-pro" -> 100.0
+                    modelId == "flux-2-flex" -> 100.0
+                    modelId == "ideogram-v2" -> 150.0
+                    modelId == "sd3" || modelId == "core" || modelId == "ultra" -> 15.0
+                    modelId == "nano-banana" || modelId == "nano-banana-pro" || modelId == "nano-banana-2" -> 9.75
+                    modelId == "flux/schnell" || modelId == "flux-schnell" -> 0.75
+                    else -> 0.0
+                }
+
+                val currentProviderGroup = groupedPresets.firstOrNull { (info, _) -> info.first == activeProvider }
+                    ?: groupedPresets.first()
+                val activeProviderIcon = currentProviderGroup.first.second
+                val activeModelsList = currentProviderGroup.second
+
+                val selectedModelEntry = activeModelsList.firstOrNull { it.second == activeModelID }
+                    ?: activeModelsList.first()
+                val selectedDisplay = selectedModelEntry.first
+                val selectedPriceIdx = selectedDisplay.lastIndexOf('(')
+                val selectedBaseName = if (selectedPriceIdx != -1) selectedDisplay.substring(0, selectedPriceIdx).trim() else selectedDisplay
+                val selectedPriceText = if (selectedPriceIdx != -1) selectedDisplay.substring(selectedPriceIdx).replace("(", "").replace(")", "").trim() else ""
+                val selectedCost = modelTokenCost(selectedModelEntry.second)
+                val selectedIsPro = selectedCost > 25.0
+
+                // Provider Selector Dropdown
+                ExposedDropdownMenuBox(
+                    expanded = providerDropdownExpanded,
+                    onExpandedChange = { providerDropdownExpanded = !providerDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = "$activeProviderIcon $activeProvider (${activeModelsList.size} model)",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Provider") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("image_studio_provider_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = providerDropdownExpanded,
+                        onDismissRequest = { providerDropdownExpanded = false }
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = if (index > 0) 8.dp else 0.dp, bottom = 4.dp)
-                        ) {
-                            Text(
-                                text = "$providerIcon $providerName",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(vertical = 2.dp)
+                        groupedPresets.forEach { (providerInfo, models) ->
+                            val (providerName, providerIcon) = providerInfo
+                            val isSelectedProvider = activeProvider == providerName
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("image_studio_provider_option_$providerName"),
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "$providerIcon $providerName",
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (isSelectedProvider) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        )
+                                        Text(
+                                            text = "${models.size} model",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelectedProvider) Icons.Default.CheckCircle else Icons.Default.Build,
+                                        contentDescription = null,
+                                        tint = if (isSelectedProvider) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    providerDropdownExpanded = false
+                                    activeProvider = providerName
+                                    val defaultModelId = when (providerName) {
+                                        "OpenAI" -> "gpt-image-2"
+                                        "Stability" -> "sd3"
+                                        "Fal AI" -> if (uiState.isSubscribed) "flux-pro/v1.1" else "flux/schnell"
+                                        else -> models.first().second
+                                    }
+                                    activeModelID = defaultModelId
+                                    onProviderChange(providerName)
+                                    onModelChange(defaultModelId)
+                                }
                             )
                         }
+                    }
+                }
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            models.forEach { (displayName, modelId, provider) ->
-                                val isSelected = activeProvider == provider && activeModelID == modelId
-                                val tokenCost = when {
-                                    modelId == "gpt-image-2" -> 52.75
-                                    modelId == "imagen3" -> 0.0
-                                    modelId == "sd3-turbo" -> 30.0
-                                    modelId == "sd3-medium" -> 30.0
-                                    modelId == "sd3-large-turbo" -> 37.5
-                                    modelId == "sd3.5-large-turbo" -> 50.0
-                                    modelId == "sd3.5-large" -> 37.5
-                                    modelId == "sd3.5-medium" -> 25.0
-                                    modelId == "sd3-large" -> 25.0
-                                    modelId == "flux-pro/v1.1" || modelId == "flux-pro" -> 100.0
-                                    modelId == "flux-2-flex" -> 100.0
-                                    modelId == "ideogram-v2" -> 150.0
-                                    modelId == "sd3" || modelId == "core" || modelId == "ultra" -> 15.0
-                                    modelId == "nano-banana" || modelId == "nano-banana-pro" || modelId == "nano-banana-2" -> 9.75
-                                    modelId == "flux/schnell" || modelId == "flux-schnell" -> 0.75
-                                    else -> 0.0
-                                }
-                                val isPro = tokenCost > 25.0
-                                
-                                val priceStartIndex = displayName.lastIndexOf('(')
-                                val baseName = if (priceStartIndex != -1) displayName.substring(0, priceStartIndex).trim() else displayName
-                                val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
-                                
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { 
-                                        activeProvider = provider
-                                        activeModelID = modelId
-                                        onProviderChange(provider)
-                                        onModelChange(modelId)
-                                    },
-                                    label = {
-                                        Column(
-                                            modifier = Modifier.padding(vertical = 4.dp),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Model Selector Dropdown
+                ExposedDropdownMenuBox(
+                    expanded = modelDropdownExpanded,
+                    onExpandedChange = { modelDropdownExpanded = !modelDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val selectedSummary = buildString {
+                        append(selectedBaseName)
+                        if (selectedIsPro) append(" [PRO]")
+                        if (selectedPriceText.isNotEmpty()) append(" • $selectedPriceText")
+                    }
+                    OutlinedTextField(
+                        value = selectedSummary,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Model AI") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("image_studio_model_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = modelDropdownExpanded,
+                        onDismissRequest = { modelDropdownExpanded = false }
+                    ) {
+                        activeModelsList.forEach { (displayName, modelId, provider) ->
+                            val isSelected = activeProvider == provider && activeModelID == modelId
+                            val tokenCost = modelTokenCost(modelId)
+                            val isPro = tokenCost > 25.0
+                            val priceStartIndex = displayName.lastIndexOf('(')
+                            val baseName = if (priceStartIndex != -1) displayName.substring(0, priceStartIndex).trim() else displayName
+                            val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
+
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("image_studio_model_option_$modelId"),
+                                text = {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Text(
-                                                    text = baseName,
-                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                                                )
-                                                if (isPro) {
-                                                    Surface(
-                                                        color = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100),
-                                                        shape = RoundedCornerShape(4.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = "PRO",
-                                                            color = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111),
-                                                            fontSize = 8.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                        )
-                                                    }
+                                            Text(
+                                                text = baseName,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (isPro) {
+                                                Surface(
+                                                    color = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100),
+                                                    shape = RoundedCornerShape(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "PRO",
+                                                        color = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111),
+                                                        fontSize = 8.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    )
                                                 }
                                             }
-                                            if (priceText.isNotEmpty()) {
-                                                Text(
-                                                    text = if (priceText.contains("Free", ignoreCase = true)) "🎁 Free" else "🪙 $priceText",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                            }
                                         }
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Info,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                        if (priceText.isNotEmpty()) {
+                                            Text(
+                                                text = if (priceText.contains("Free", ignoreCase = true)) "🎁 Free" else "🪙 $priceText",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
                                     }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    modelDropdownExpanded = false
+                                    activeProvider = provider
+                                    activeModelID = modelId
+                                    onProviderChange(provider)
+                                    onModelChange(modelId)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                val activeModelDesc = when (activeProvider) {
+                    "OpenAI" -> {
+                        when (activeModelID) {
+                            "gpt-image-2" -> "Next-generation OpenAI canvas engine featuring superior spatial logic, cinematic photo styling, and precise color-matching."
+                            else -> null
+                        }
+                    }
+                    "Stability" -> {
+                        when (activeModelID) {
+                            "sd3" -> "Stability AI's classic SD3 engine using Multimodal Diffusion Transformers to deliver strong composition and prompt compliance."
+                            "core" -> "Optimized lightweight Stable Diffusion core architecture focused on lightning-fast generations with stable anatomy."
+                            "ultra" -> "Premium high-grade image model specialized in high dynamic range, crisp professional textures, and complex layouts."
+                            "sd3.5-medium" -> "Balanced version of Stable Diffusion 3.5. Excellent for mid-tier hardware with improved prompt compliance and lighting."
+                            "sd3-large" -> "High-resolution SD3 powerhouse with immense depth of field details, advanced photorealism, and clean styling."
+                            "sd3-turbo" -> "An extremely rapid distillation of SD3. Generates rich high-fidelity art in a fraction of normal rendering steps."
+                            "sd3-medium" -> "Standard SD3 model specialized for fast, memory-efficient rendering without compromising modern visual elements."
+                            "sd3-large-turbo" -> "Blazing-fast supreme quality SD3 engine optimized for rapid multi-step iteration and cinematic camera realism."
+                            "sd3.5-large" -> "Next-gen premier Stability engine featuring incredible prompt adherence, photorealistic skin details, and high-quality textures."
+                            "sd3.5-large-turbo" -> "Flagship ultra-speed Stable Diffusion 3.5 model providing lightning fast rendering speeds combined with premium quality."
+                            else -> null
+                        }
+                    }
+                    "Fal AI" -> {
+                        when (activeModelID) {
+                            "flux/schnell" -> "Super-efficient open model by Black Forest Labs. High fidelity textures and lighting generated in ultra-low latency."
+                            "nano-banana" -> "Super artistic illustrative engine on Fal.AI designed for stylized vector graphics, cartoon aesthetics, and vibrant branding."
+                            "nano-banana-pro" -> "Pro upgrade of the illustrative engine with fine-grained control over lighting, depth of field, and artistic compositions."
+                            "nano-banana-2" -> "Next-generation stylized engine by Fal.AI with advanced text drawing, neon lighting, and high action poses."
+                            "flux-pro/v1.1", "flux-pro" -> "Premium Black Forest Labs Flux Pro v1.1 model on Fal.AI. Offers state-of-the-art realism, incredible structural layout, and prompt accuracy."
+                            "flux-2-flex" -> "Highly customizable version of Flux customizable for dynamic aspect ratios, artistic styles, and abstract concepts."
+                            "ideogram-v2" -> "The undisputed king of text rendering in images. Features unbeatable typographic control, logo design, and graphic design templates."
+                            else -> null
+                        }
+                    }
+                    else -> null
+                }
+
+                val activeModelName = when (activeProvider) {
+                    "OpenAI" -> {
+                        when (activeModelID) {
+                            "gpt-image-2" -> "GPT Image 2"
+                            else -> activeModelID
+                        }
+                    }
+                    "Stability" -> {
+                        when (activeModelID) {
+                            "sd3" -> "Stable Diffusion 3"
+                            "core" -> "Stable Diffusion Core"
+                            "ultra" -> "Stable Diffusion Ultra"
+                            "sd3.5-medium" -> "SD 3.5 Medium"
+                            "sd3-large" -> "SD 3 Large"
+                            "sd3-turbo" -> "SD 3 Turbo"
+                            "sd3-medium" -> "SD 3 Medium"
+                            "sd3-large-turbo" -> "SD 3 Large Turbo"
+                            "sd3.5-large" -> "SD 3.5 Large"
+                            "sd3.5-large-turbo" -> "SD 3.5 Large Turbo"
+                            else -> activeModelID
+                        }
+                    }
+                    "Fal AI" -> {
+                        when (activeModelID) {
+                            "flux/schnell" -> "Flux Schnell"
+                            "nano-banana" -> "Nano Banana"
+                            "nano-banana-pro" -> "Nano Banana Pro"
+                            "nano-banana-2" -> "Nano Banana 2"
+                            "flux-pro/v1.1", "flux-pro" -> "Flux Pro v1.1"
+                            "flux-2-flex" -> "Flux 2 Flex"
+                            "ideogram-v2" -> "Ideogram V2"
+                            else -> activeModelID
+                        }
+                    }
+                    else -> activeModelID
+                }
+
+                activeModelDesc?.let { description ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
+                        ),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = "Model Info",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp).padding(top = 2.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = activeModelName,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-
-                        if (activeProvider == providerName) {
-                            val activeModelDesc = when (providerName) {
-                                "OpenAI" -> {
-                                    when (activeModelID) {
-                                        "gpt-image-2" -> "Next-generation OpenAI canvas engine featuring superior spatial logic, cinematic photo styling, and precise color-matching."
-                                        else -> null
-                                    }
-                                }
-                                "Stability" -> {
-                                    when (activeModelID) {
-                                        "sd3" -> "Stability AI's classic SD3 engine using Multimodal Diffusion Transformers to deliver strong composition and prompt compliance."
-                                        "core" -> "Optimized lightweight Stable Diffusion core architecture focused on lightning-fast generations with stable anatomy."
-                                        "ultra" -> "Premium high-grade image model specialized in high dynamic range, crisp professional textures, and complex layouts."
-                                        "sd3.5-medium" -> "Balanced version of Stable Diffusion 3.5. Excellent for mid-tier hardware with improved prompt compliance and lighting."
-                                        "sd3-large" -> "High-resolution SD3 powerhouse with immense depth of field details, advanced photorealism, and clean styling."
-                                        "sd3-turbo" -> "An extremely rapid distillation of SD3. Generates rich high-fidelity art in a fraction of normal rendering steps."
-                                        "sd3-medium" -> "Standard SD3 model specialized for fast, memory-efficient rendering without compromising modern visual elements."
-                                        "sd3-large-turbo" -> "Blazing-fast supreme quality SD3 engine optimized for rapid multi-step iteration and cinematic camera realism."
-                                        "sd3.5-large" -> "Next-gen premier Stability engine featuring incredible prompt adherence, photorealistic skin details, and high-quality textures."
-                                        "sd3.5-large-turbo" -> "Flagship ultra-speed Stable Diffusion 3.5 model providing lightning fast rendering speeds combined with premium quality."
-                                        else -> null
-                                    }
-                                }
-                                "Fal AI" -> {
-                                    when (activeModelID) {
-                                        "flux/schnell" -> "Super-efficient open model by Black Forest Labs. High fidelity textures and lighting generated in ultra-low latency."
-                                        "nano-banana" -> "Super artistic illustrative engine on Fal.AI designed for stylized vector graphics, cartoon aesthetics, and vibrant branding."
-                                        "nano-banana-pro" -> "Pro upgrade of the illustrative engine with fine-grained control over lighting, depth of field, and artistic compositions."
-                                        "nano-banana-2" -> "Next-generation stylized engine by Fal.AI with advanced text drawing, neon lighting, and high action poses."
-                                        "flux-pro/v1.1", "flux-pro" -> "Premium Black Forest Labs Flux Pro v1.1 model on Fal.AI. Offers state-of-the-art realism, incredible structural layout, and prompt accuracy."
-                                        "flux-2-flex" -> "Highly customizable version of Flux customizable for dynamic aspect ratios, artistic styles, and abstract concepts."
-                                        "ideogram-v2" -> "The undisputed king of text rendering in images. Features unbeatable typographic control, logo design, and graphic design templates."
-                                        else -> null
-                                    }
-                                }
-                                else -> null
-                            }
-
-                            val activeModelName = when (providerName) {
-                                "OpenAI" -> {
-                                    when (activeModelID) {
-                                        "gpt-image-2" -> "GPT Image 2"
-                                        else -> activeModelID
-                                    }
-                                }
-                                "Stability" -> {
-                                    when (activeModelID) {
-                                        "sd3" -> "Stable Diffusion 3"
-                                        "core" -> "Stable Diffusion Core"
-                                        "ultra" -> "Stable Diffusion Ultra"
-                                        "sd3.5-medium" -> "SD 3.5 Medium"
-                                        "sd3-large" -> "SD 3 Large"
-                                        "sd3-turbo" -> "SD 3 Turbo"
-                                        "sd3-medium" -> "SD 3 Medium"
-                                        "sd3-large-turbo" -> "SD 3 Large Turbo"
-                                        "sd3.5-large" -> "SD 3.5 Large"
-                                        "sd3.5-large-turbo" -> "SD 3.5 Large Turbo"
-                                        else -> activeModelID
-                                    }
-                                }
-                                "Fal AI" -> {
-                                    when (activeModelID) {
-                                        "flux/schnell" -> "Flux Schnell"
-                                        "nano-banana" -> "Nano Banana"
-                                        "nano-banana-pro" -> "Nano Banana Pro"
-                                        "nano-banana-2" -> "Nano Banana 2"
-                                        "flux-pro/v1.1", "flux-pro" -> "Flux Pro v1.1"
-                                        "flux-2-flex" -> "Flux 2 Flex"
-                                        "ideogram-v2" -> "Ideogram V2"
-                                        else -> activeModelID
-                                    }
-                                }
-                                else -> activeModelID
-                            }
-
-                            activeModelDesc?.let { description ->
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-                                    ),
-                                    border = BorderStroke(
-                                        width = 1.dp,
-                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                    ),
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalAlignment = Alignment.Top,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Info,
-                                            contentDescription = "Model Info",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp).padding(top = 2.dp)
-                                        )
-                                        Column {
-                                            Text(
-                                                text = activeModelName,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = description,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (index < groupedPresets.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f)
-                            )
                         }
                     }
                 }
@@ -7595,238 +7725,304 @@ fun EddieVideoGeneratorView(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Provider Selection
-                Text(
-                    text = "AI Video Provider:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Provider Selection (ExposedDropdownMenuBox)
+                val providers = when (uiState.selectedVideoMode) {
+                    "Text to Video" -> listOf("Veo", "FalAI", "Alibaba", "Kling", "PixVerse", "Minimax")
+                    else -> listOf("Veo", "FalAI", "Alibaba", "Kling", "PixVerse", "Xai", "Minimax") // Image to Video
+                }
+                var videoProviderDropdownExpanded by remember { mutableStateOf(false) }
+                var videoModelDropdownExpanded by remember { mutableStateOf(false) }
+
+                fun videoProviderIcon(provider: String) = when (provider) {
+                    "OpenAI" -> Icons.Default.CheckCircle
+                    "Veo" -> Icons.Default.PlayArrow
+                    "FalAI" -> Icons.Default.Star
+                    "Alibaba" -> Icons.Default.PlayArrow
+                    "Kling" -> Icons.Default.Build
+                    "Bytedance" -> Icons.Default.Face
+                    "PixVerse" -> Icons.Default.PlayArrow
+                    "Xai" -> Icons.Default.Star
+                    "Minimax" -> Icons.Default.Face
+                    else -> Icons.Default.Menu
+                }
+
+                ExposedDropdownMenuBox(
+                    expanded = videoProviderDropdownExpanded,
+                    onExpandedChange = { videoProviderDropdownExpanded = !videoProviderDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    val providers = when (uiState.selectedVideoMode) {
-                        "Text to Video" -> listOf("Veo", "FalAI", "Alibaba", "Kling", "PixVerse", "Minimax")
-                        else -> listOf("Veo", "FalAI", "Alibaba", "Kling", "PixVerse", "Xai", "Minimax") // Image to Video
-                    }
-                    providers.forEach { provider ->
-                        val isSelected = uiState.selectedVideoProvider == provider
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onProviderChange(provider) },
-                            label = { Text(provider) },
-                            leadingIcon = {
-                                val icon = when (provider) {
-                                    "OpenAI" -> Icons.Default.CheckCircle
-                                    "Veo" -> Icons.Default.PlayArrow
-                                    "FalAI" -> Icons.Default.Star
-                                    "Alibaba" -> Icons.Default.PlayArrow
-                                    "Kling" -> Icons.Default.Build
-                                    "Bytedance" -> Icons.Default.Face
-                                    "PixVerse" -> Icons.Default.PlayArrow
-                                    "Xai" -> Icons.Default.Star
-                                    "Minimax" -> Icons.Default.Face
-                                    else -> Icons.Default.Menu
-                                }
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    OutlinedTextField(
+                        value = uiState.selectedVideoProvider,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("AI Video Provider") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = videoProviderIcon(uiState.selectedVideoProvider),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
-                        )
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoProviderDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("video_studio_provider_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = videoProviderDropdownExpanded,
+                        onDismissRequest = { videoProviderDropdownExpanded = false }
+                    ) {
+                        providers.forEach { provider ->
+                            val isSelected = uiState.selectedVideoProvider == provider
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("video_studio_provider_option_$provider"),
+                                text = {
+                                    Text(
+                                        text = provider,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else videoProviderIcon(provider),
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    videoProviderDropdownExpanded = false
+                                    onProviderChange(provider)
+                                }
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Model Selection
-                Text(
-                    text = "AI Video Model:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Model Selection (ExposedDropdownMenuBox)
+                val models = when (uiState.selectedVideoMode) {
+                    "Text to Video" -> {
+                        when (uiState.selectedVideoProvider) {
+                            "Veo" -> listOf(
+                                Triple("Veo 3", "veo3", 800.0),
+                                Triple("Veo 3 Fast", "veo3-fast", 300.0),
+                                Triple("Veo 3.1", "fal-ai/veo3.1", 800.0),
+                                Triple("Veo 3.1 Fast", "fal-ai/veo3.1/fast", 300.0),
+                                Triple("Veo 3.1 Lite", "fal-ai/veo3.1/lite", 200.0)
+                            )
+                            "FalAI" -> listOf(
+                                Triple("Grok Imagine", "xai/grok-imagine-video/text-to-video", 125.0),
+                                Triple("Luma Ray 3.2", "luma/agent/ray/v3.2/text-to-video", 125.0)
+                            )
+                            "Alibaba" -> listOf(
+                                Triple("Wan 2.5", "fal-ai/wan-25-preview/text-to-video", 125.0),
+                                Triple("Wan 2.6", "fal-ai/wan/v2.6/text-to-video", 125.0),
+                                Triple("Wan 2.7", "fal-ai/wan/v2.7/text-to-video", 125.0),
+                                Triple("Happy Horse", "alibaba/happy-horse/text-to-video", 125.0)
+                            )
+                            "Kling" -> listOf(
+                                Triple("Kling v3 4k", "fal-ai/kling-video/v3/4k/text-to-video", 625.0),
+                                Triple("Kling o3 4k", "fal-ai/kling-video/o3/4k/text-to-video", 575.0),
+                                Triple("Kling v3 Turbo standard", "kling-video/v3/turbo/standard/text-to-video", 175.0),
+                                Triple("Kling v3 Turbo pro", "kling-video/v3/turbo/pro/text-to-video", 225.0),
+                                Triple("Kling v2.5 Turbo Pro", "kling-2.5-turbo/pro/text-to-video", 150.0),
+                                Triple("Kling v3 standard", "Kling v3 standard", 175.0),
+                                Triple("Kling v2.6 pro", "Kling v2.6 pro", 350.0),
+                                Triple("Kling v3 pro", "Kling v3 pro", 350.0)
+                            )
+                            "Bytedance" -> listOf(
+                                Triple("Seedance 2.0", "bytedance/seedance-2.0/text-to-video", 500.0),
+                                Triple("Seedance 2.0 Fast", "fal-ai/bytedance/seedance-2.0/text-to-video/fast", 250.0)
+                            )
+                            "PixVerse" -> listOf(
+                                Triple("PixVerse V6 Cinematic", "fal-ai/pixverse/v6/text-to-video", 150.0),
+                                Triple("Pixverse v5.6", "fal-ai/pixverse/v5.6/text-to-video", 120.0),
+                                Triple("PixVerse 5.5", "fal-ai/pixverse/v5.5/text-to-video", 120.0)
+                            )
+                            "Minimax" -> listOf(
+                                Triple("Hailuo 02 Standard", "fal-ai/minimax/hailuo-02/standard/text-to-video", 80.0),
+                                Triple("Hailuo 02 Pro", "fal-ai/minimax/hailuo-02/pro/text-to-video", 130.0),
+                                Triple("Hailuo 2.3 Standard", "fal-ai/minimax/hailuo-2.3/standard/text-to-video", 80.0),
+                                Triple("Hailuo 2.3 Pro", "fal-ai/minimax/hailuo-2.3/pro/text-to-video", 135.0)
+                            )
+                            else -> emptyList()
+                        }
+                    }
+                    else -> { // Image to Video
+                        when (uiState.selectedVideoProvider) {
+                            "Veo" -> listOf(
+                                Triple("Veo 3.1", "fal-ai/veo3.1", 800.0),
+                                Triple("Veo 3.1 Fast", "fal-ai/veo3.1/fast", 300.0),
+                                Triple("Veo 3.1 Lite", "fal-ai/veo3.1/lite", 200.0)
+                            )
+                            "FalAI" -> listOf(
+                                Triple("Luma Ray 3.2", "luma/agent/ray/v3.2/image-to-video", 125.0),
+                                Triple("Hunyuan v1.5", "fal-ai/hunyuan-video-v1.5/image-to-video", 150.0)
+                            )
+                            "Xai" -> listOf(
+                                Triple("Xai Grok Imagine", "xai/grok-imagine-video/image-to-video", 125.0),
+                                Triple("Grok Imagine 1.5", "xai/grok-imagine-video/v1.5/image-to-video", 125.0)
+                            )
+                            "Kling" -> listOf(
+                                Triple("Kling v2.5 Turbo pro", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video", 150.0),
+                                Triple("Kling v2.5 Turbo standard", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video", 150.0),
+                                Triple("Kling v2.6 Pro", "fal-ai/kling-video/v2.6/pro/image-to-video", 350.0),
+                                Triple("Kling v3 standard", "fal-ai/kling-video/v3/standard/image-to-video", 175.0),
+                                Triple("Kling v3 pro", "fal-ai/kling-video/v3/pro/image-to-video", 350.0),
+                                Triple("Kling v3 4k", "fal-ai/kling-video/v3/4k/image-to-video", 600.0),
+                                Triple("Kling v3 Turbo pro", "fal-ai/kling-video/v3/turbo/pro/image-to-video", 225.0),
+                                Triple("Kling v3 Turbo standard", "fal-ai/kling-video/v3/turbo/standard/image-to-video", 175.0),
+                                Triple("Kling O3 Standard", "fal-ai/kling-video/o3/standard/image-to-video", 150.0),
+                                Triple("Kling O3 Pro", "fal-ai/kling-video/o3/pro/image-to-video", 175.0),
+                                Triple("Kling O3 4k", "fal-ai/kling-video/o3/4k/image-to-video", 575.0)
+                            )
+                            "Bytedance" -> listOf(
+                                Triple("Seedance 2.0 Standard", "fal-ai/bytedance/seedance-2.0/image-to-video", 500.0),
+                                Triple("Seedance 2.0 Fast", "fal-ai/bytedance/seedance-2.0/image-to-video/fast", 250.0)
+                            )
+                            "PixVerse" -> listOf(
+                                Triple("Pixverse v6", "fal-ai/pixverse/v6/image-to-video", 150.0),
+                                Triple("Pixverse C1", "fal-ai/pixverse/c1/image-to-video", 150.0),
+                                Triple("PixVerse 5.6", "fal-ai/pixverse/v5.6/image-to-video", 120.0)
+                            )
+                            "Alibaba" -> listOf(
+                                Triple("Wan 2.5", "fal-ai/wan-25-preview/image-to-video", 125.0),
+                                Triple("Wan 2.6", "fal-ai/wan/v2.6/image-to-video", 125.0),
+                                Triple("Wan 2.7", "fal-ai/wan/v2.7/image-to-video", 125.0),
+                                Triple("Happy Horse", "alibaba/happy-horse/image-to-video", 125.0)
+                            )
+                            "Minimax" -> listOf(
+                                Triple("Hailuo 02 Standard", "fal-ai/minimax/hailuo-02/standard/image-to-video", 75.0),
+                                Triple("Hailuo 02 Pro", "fal-ai/minimax/hailuo-02/pro/image-to-video", 130.0),
+                                Triple("Hailuo 2.3 Standard", "fal-ai/minimax/hailuo-2.3/standard/image-to-video", 80.0),
+                                Triple("Hailuo 2.3 Pro", "fal-ai/minimax/hailuo-2.3/pro/image-to-video", 140.0)
+                            )
+                            else -> emptyList()
+                        }
+                    }
+                }
+
+                val sortedModels = if (uiState.selectedVideoProvider == "Kling" || uiState.selectedVideoProvider == "Veo" || uiState.selectedVideoProvider == "Bytedance" || uiState.selectedVideoProvider == "PixVerse" || uiState.selectedVideoProvider == "Xai") {
+                    models.sortedBy { it.first.lowercase() }
+                } else {
+                    models.sortedBy { it.third }
+                }
+
+                val selectedVideoEntry = sortedModels.firstOrNull { it.second == uiState.selectedVideoModel }
+                    ?: sortedModels.firstOrNull()
+                val selectedVideoDisplay = selectedVideoEntry?.first ?: uiState.selectedVideoModel
+                val selectedVideoPriceIdx = selectedVideoDisplay.lastIndexOf('(')
+                val selectedVideoBaseName = if (selectedVideoPriceIdx != -1) selectedVideoDisplay.substring(0, selectedVideoPriceIdx).trim() else selectedVideoDisplay
+                val selectedVideoPriceText = if (selectedVideoPriceIdx != -1) selectedVideoDisplay.substring(selectedVideoPriceIdx).replace("(", "").replace(")", "").trim() else ""
+                val selectedVideoIsPro = (selectedVideoEntry?.third ?: 0.0) > 200.0
+                val selectedVideoSummary = buildString {
+                    append(selectedVideoBaseName)
+                    if (selectedVideoIsPro) append(" [PRO]")
+                    if (selectedVideoPriceText.isNotEmpty()) append(" • $selectedVideoPriceText")
+                }
+
+                ExposedDropdownMenuBox(
+                    expanded = videoModelDropdownExpanded,
+                    onExpandedChange = { videoModelDropdownExpanded = !videoModelDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    val models = when (uiState.selectedVideoMode) {
-                        "Text to Video" -> {
-                            when (uiState.selectedVideoProvider) {
-                                "Veo" -> listOf(
-                                    Triple("Veo 3", "veo3", 800.0),
-                                    Triple("Veo 3 Fast", "veo3-fast", 300.0),
-                                    Triple("Veo 3.1", "fal-ai/veo3.1", 800.0),
-                                    Triple("Veo 3.1 Fast", "fal-ai/veo3.1/fast", 300.0),
-                                    Triple("Veo 3.1 Lite", "fal-ai/veo3.1/lite", 200.0)
-                                )
-                                "FalAI" -> listOf(
-                                    Triple("Grok Imagine", "xai/grok-imagine-video/text-to-video", 125.0),
-                                    Triple("Luma Ray 3.2", "luma/agent/ray/v3.2/text-to-video", 125.0)
-                                )
-                                "Alibaba" -> listOf(
-                                    Triple("Wan 2.5", "fal-ai/wan-25-preview/text-to-video", 125.0),
-                                    Triple("Wan 2.6", "fal-ai/wan/v2.6/text-to-video", 125.0),
-                                    Triple("Wan 2.7", "fal-ai/wan/v2.7/text-to-video", 125.0),
-                                    Triple("Happy Horse", "alibaba/happy-horse/text-to-video", 125.0)
-                                )
-                                "Kling" -> listOf(
-                                    Triple("Kling v3 4k", "fal-ai/kling-video/v3/4k/text-to-video", 625.0),
-                                    Triple("Kling o3 4k", "fal-ai/kling-video/o3/4k/text-to-video", 575.0),
-                                    Triple("Kling v3 Turbo standard", "kling-video/v3/turbo/standard/text-to-video", 175.0),
-                                    Triple("Kling v3 Turbo pro", "kling-video/v3/turbo/pro/text-to-video", 225.0),
-                                    Triple("Kling v2.5 Turbo Pro", "kling-2.5-turbo/pro/text-to-video", 150.0),
-                                    Triple("Kling v3 standard", "Kling v3 standard", 175.0),
-                                    Triple("Kling v2.6 pro", "Kling v2.6 pro", 350.0),
-                                    Triple("Kling v3 pro", "Kling v3 pro", 350.0)
-                                )
-                                "Bytedance" -> listOf(
-                                    Triple("Seedance 2.0", "bytedance/seedance-2.0/text-to-video", 500.0),
-                                    Triple("Seedance 2.0 Fast", "fal-ai/bytedance/seedance-2.0/text-to-video/fast", 250.0)
-                                )
-                                "PixVerse" -> listOf(
-                                    Triple("PixVerse V6 Cinematic", "fal-ai/pixverse/v6/text-to-video", 150.0),
-                                    Triple("Pixverse v5.6", "fal-ai/pixverse/v5.6/text-to-video", 120.0),
-                                    Triple("PixVerse 5.5", "fal-ai/pixverse/v5.5/text-to-video", 120.0)
-                                )
-                                "Minimax" -> listOf(
-                                    Triple("Hailuo 02 Standard", "fal-ai/minimax/hailuo-02/standard/text-to-video", 80.0),
-                                    Triple("Hailuo 02 Pro", "fal-ai/minimax/hailuo-02/pro/text-to-video", 130.0),
-                                    Triple("Hailuo 2.3 Standard", "fal-ai/minimax/hailuo-2.3/standard/text-to-video", 80.0),
-                                    Triple("Hailuo 2.3 Pro", "fal-ai/minimax/hailuo-2.3/pro/text-to-video", 135.0)
-                                )
-                                else -> emptyList()
-                            }
-                        }
-                        else -> { // Image to Video
-                            when (uiState.selectedVideoProvider) {
-                                "Veo" -> listOf(
-                                    Triple("Veo 3.1", "fal-ai/veo3.1", 800.0),
-                                    Triple("Veo 3.1 Fast", "fal-ai/veo3.1/fast", 300.0),
-                                    Triple("Veo 3.1 Lite", "fal-ai/veo3.1/lite", 200.0)
-                                )
-                                "FalAI" -> listOf(
-                                    Triple("Luma Ray 3.2", "luma/agent/ray/v3.2/image-to-video", 125.0),
-                                    Triple("Hunyuan v1.5", "fal-ai/hunyuan-video-v1.5/image-to-video", 150.0)
-                                )
-                                "Xai" -> listOf(
-                                    Triple("Xai Grok Imagine", "xai/grok-imagine-video/image-to-video", 125.0),
-                                    Triple("Grok Imagine 1.5", "xai/grok-imagine-video/v1.5/image-to-video", 125.0)
-                                )
-                                "Kling" -> listOf(
-                                    Triple("Kling v2.5 Turbo pro", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video", 150.0),
-                                    Triple("Kling v2.5 Turbo standard", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video", 150.0),
-                                    Triple("Kling v2.6 Pro", "fal-ai/kling-video/v2.6/pro/image-to-video", 350.0),
-                                    Triple("Kling v3 standard", "fal-ai/kling-video/v3/standard/image-to-video", 175.0),
-                                    Triple("Kling v3 pro", "fal-ai/kling-video/v3/pro/image-to-video", 350.0),
-                                    Triple("Kling v3 4k", "fal-ai/kling-video/v3/4k/image-to-video", 600.0),
-                                    Triple("Kling v3 Turbo pro", "fal-ai/kling-video/v3/turbo/pro/image-to-video", 225.0),
-                                    Triple("Kling v3 Turbo standard", "fal-ai/kling-video/v3/turbo/standard/image-to-video", 175.0),
-                                    Triple("Kling O3 Standard", "fal-ai/kling-video/o3/standard/image-to-video", 150.0),
-                                    Triple("Kling O3 Pro", "fal-ai/kling-video/o3/pro/image-to-video", 175.0),
-                                    Triple("Kling O3 4k", "fal-ai/kling-video/o3/4k/image-to-video", 575.0)
-                                )
-                                "Bytedance" -> listOf(
-                                    Triple("Seedance 2.0 Standard", "fal-ai/bytedance/seedance-2.0/image-to-video", 500.0),
-                                    Triple("Seedance 2.0 Fast", "fal-ai/bytedance/seedance-2.0/image-to-video/fast", 250.0)
-                                )
-                                "PixVerse" -> listOf(
-                                    Triple("Pixverse v6", "fal-ai/pixverse/v6/image-to-video", 150.0),
-                                    Triple("Pixverse C1", "fal-ai/pixverse/c1/image-to-video", 150.0),
-                                    Triple("PixVerse 5.6", "fal-ai/pixverse/v5.6/image-to-video", 120.0)
-                                )
-                                "Alibaba" -> listOf(
-                                    Triple("Wan 2.5", "fal-ai/wan-25-preview/image-to-video", 125.0),
-                                    Triple("Wan 2.6", "fal-ai/wan/v2.6/image-to-video", 125.0),
-                                    Triple("Wan 2.7", "fal-ai/wan/v2.7/image-to-video", 125.0),
-                                    Triple("Happy Horse", "alibaba/happy-horse/image-to-video", 125.0)
-                                )
-                                "Minimax" -> listOf(
-                                    Triple("Hailuo 02 Standard", "fal-ai/minimax/hailuo-02/standard/image-to-video", 75.0),
-                                    Triple("Hailuo 02 Pro", "fal-ai/minimax/hailuo-02/pro/image-to-video", 130.0),
-                                    Triple("Hailuo 2.3 Standard", "fal-ai/minimax/hailuo-2.3/standard/image-to-video", 80.0),
-                                    Triple("Hailuo 2.3 Pro", "fal-ai/minimax/hailuo-2.3/pro/image-to-video", 140.0)
-                                )
-                                else -> emptyList()
-                            }
-                        }
-                    }
+                    OutlinedTextField(
+                        value = selectedVideoSummary,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("AI Video Model") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoModelDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("video_studio_model_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = videoModelDropdownExpanded,
+                        onDismissRequest = { videoModelDropdownExpanded = false }
+                    ) {
+                        sortedModels.forEach { (displayName, modelId, tokenCost) ->
+                            val isSelected = uiState.selectedVideoModel == modelId
+                            val isPro = tokenCost > 200.0
+                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
-                    val sortedModels = if (uiState.selectedVideoProvider == "Kling" || uiState.selectedVideoProvider == "Veo" || uiState.selectedVideoProvider == "Bytedance" || uiState.selectedVideoProvider == "PixVerse" || uiState.selectedVideoProvider == "Xai") {
-                        models.sortedBy { it.first.lowercase() }
-                    } else {
-                        models.sortedBy { it.third }
-                    }
+                            val priceStartIndex = displayName.lastIndexOf('(')
+                            val baseName = if (priceStartIndex != -1) displayName.substring(0, priceStartIndex).trim() else displayName
+                            val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
 
-                    sortedModels.forEach { (displayName, modelId, tokenCost) ->
-                        val isSelected = uiState.selectedVideoModel == modelId
-                        val isPro = tokenCost > 200.0
-                        val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                        val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                        val priceStartIndex = displayName.lastIndexOf('(')
-                        val baseName = if (priceStartIndex != -1) displayName.substring(0, priceStartIndex).trim() else displayName
-                        val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
-
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onModelChange(modelId) },
-                            label = {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("video_studio_model_option_$modelId"),
+                                text = {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Text(
-                                            text = baseName,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                                        )
-                                        if (isPro) {
-                                            Surface(
-                                                color = badgeColor,
-                                                shape = RoundedCornerShape(4.dp)
-                                            ) {
-                                                Text(
-                                                    text = "PRO",
-                                                    color = badgeTextColor,
-                                                    fontSize = 8.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = baseName,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (isPro) {
+                                                Surface(
+                                                    color = badgeColor,
+                                                    shape = RoundedCornerShape(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "PRO",
+                                                        color = badgeTextColor,
+                                                        fontSize = 8.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    )
+                                                }
                                             }
                                         }
+                                        if (priceText.isNotEmpty()) {
+                                            Text(
+                                                text = if (priceText.contains("Free", ignoreCase = true)) "🎁 Free" else "🪙 $priceText",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
                                     }
-                                    if (priceText.isNotEmpty()) {
-                                        Text(
-                                            text = if (priceText.contains("Free", ignoreCase = true)) "🎁 Free" else "🪙 $priceText",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    videoModelDropdownExpanded = false
+                                    onModelChange(modelId)
                                 }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
                             )
-                        )
+                        }
                     }
                 }
 
@@ -9770,7 +9966,7 @@ fun EddieVideoGeneratorView(
 }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EddieMusicGeneratorView(
     uiState: ChatUiState,
@@ -10198,110 +10394,172 @@ fun EddieMusicGeneratorView(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Provider Selection
-                Text(
-                    text = "AI Music Provider:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                // Provider Selection (ExposedDropdownMenuBox)
+                val providers = listOf("ElevenLabs")
+                var musicProviderDropdownExpanded by remember { mutableStateOf(false) }
+                var musicModelDropdownExpanded by remember { mutableStateOf(false) }
+
+                ExposedDropdownMenuBox(
+                    expanded = musicProviderDropdownExpanded,
+                    onExpandedChange = { musicProviderDropdownExpanded = !musicProviderDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    val providers = listOf("ElevenLabs")
-                    providers.forEach { provider ->
-                        val isSelected = uiState.selectedMusicProvider == provider
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onProviderChange(provider) },
-                            label = { Text(provider) },
-                            leadingIcon = {
-                                val icon = Icons.Default.Menu
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    OutlinedTextField(
+                        value = uiState.selectedMusicProvider,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("AI Music Provider") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Menu,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
-                        )
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = musicProviderDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("music_studio_provider_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = musicProviderDropdownExpanded,
+                        onDismissRequest = { musicProviderDropdownExpanded = false }
+                    ) {
+                        providers.forEach { provider ->
+                            val isSelected = uiState.selectedMusicProvider == provider
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("music_studio_provider_option_$provider"),
+                                text = {
+                                    Text(
+                                        text = provider,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Menu,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    musicProviderDropdownExpanded = false
+                                    onProviderChange(provider)
+                                }
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Model Selection
-                Text(
-                    text = "AI Music Model:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                // Model Selection (ExposedDropdownMenuBox)
+                val models = listOf(
+                    Triple("Eleven Music v2.5", "music_v2_5", true),
+                    Triple("Eleven Music v2", "music_v2", false)
+                ) // ElevenLabs
+                val selectedMusicEntry = models.firstOrNull { it.second == uiState.selectedMusicModel }
+                    ?: models.last()
+                val selectedMusicSummary = buildString {
+                    append(selectedMusicEntry.first)
+                    if (selectedMusicEntry.third) append(" [PRO]")
+                    append(" • 1 token/s")
+                }
+
+                ExposedDropdownMenuBox(
+                    expanded = musicModelDropdownExpanded,
+                    onExpandedChange = { musicModelDropdownExpanded = !musicModelDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    val models = listOf(
-                        Triple("Eleven Music v2.5", "music_v2_5", true),
-                        Triple("Eleven Music v2", "music_v2", false)
-                    ) // ElevenLabs
+                    OutlinedTextField(
+                        value = selectedMusicSummary,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("AI Music Model") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = musicModelDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("music_studio_model_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = musicModelDropdownExpanded,
+                        onDismissRequest = { musicModelDropdownExpanded = false }
+                    ) {
+                        models.forEach { (displayName, modelId, isPro) ->
+                            val isSelected = uiState.selectedMusicModel == modelId
+                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
-                    models.forEach { (displayName, modelId, isPro) ->
-                        val isSelected = uiState.selectedMusicModel == modelId
-                        val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                        val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onModelChange(modelId) },
-                            modifier = Modifier.testTag("music_model_$modelId"),
-                            label = {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 2.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("music_studio_model_option_$modelId"),
+                                text = {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Text(
-                                            text = displayName,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                                        )
-                                        if (isPro) {
-                                            Surface(
-                                                color = badgeColor,
-                                                shape = RoundedCornerShape(4.dp)
-                                            ) {
-                                                Text(
-                                                    text = "PRO",
-                                                    color = badgeTextColor,
-                                                    fontSize = 8.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = displayName,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (isPro) {
+                                                Surface(
+                                                    color = badgeColor,
+                                                    shape = RoundedCornerShape(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "PRO",
+                                                        color = badgeTextColor,
+                                                        fontSize = 8.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    )
+                                                }
                                             }
                                         }
+                                        Text(
+                                            text = "$modelId • 🪙 1 token/s",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                            fontWeight = FontWeight.Medium
+                                        )
                                     }
-                                    Text(
-                                        text = "$modelId • 1 token/s",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
                                     )
+                                },
+                                onClick = {
+                                    musicModelDropdownExpanded = false
+                                    onModelChange(modelId)
                                 }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
                             )
-                        )
+                        }
                     }
                 }
             }

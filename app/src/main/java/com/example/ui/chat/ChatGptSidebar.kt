@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -276,16 +277,6 @@ fun ChatGptSidebar(
                 )
 
                 SidebarNavRow(
-                    emoji = "💻",
-                    title = "Code Studio",
-                    selected = activeTab == "ai_code",
-                    onClick = {
-                        onSelectTab("ai_code")
-                        onCloseDrawer()
-                    }
-                )
-
-                SidebarNavRow(
                     emoji = "🎵",
                     title = "Music Studio",
                     selected = activeTab == "music_gen",
@@ -301,6 +292,16 @@ fun ChatGptSidebar(
                     selected = activeTab == "voice_ai",
                     onClick = {
                         onSelectTab("voice_ai")
+                        onCloseDrawer()
+                    }
+                )
+
+                SidebarNavRow(
+                    emoji = "💻",
+                    title = "Code Studio",
+                    selected = activeTab == "ai_code",
+                    onClick = {
+                        onSelectTab("ai_code")
                         onCloseDrawer()
                     }
                 )
@@ -357,9 +358,6 @@ fun ChatGptSidebar(
                         }
                         SidebarNavRow("📢", "Social Studio", activeTab == "social_gen") {
                             onSelectTab("social_gen"); onCloseDrawer()
-                        }
-                        SidebarNavRow("🪙", "Token Price History", activeTab == "token_history") {
-                            onSelectTab("token_history"); onCloseDrawer()
                         }
                     }
                 }
@@ -569,19 +567,28 @@ fun ChatGptSidebar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                QuickDrawerChip("🪙", "Top Up") {
+                QuickDrawerChip("🪙", "Top Up", weight = 1f) {
                     onOpenTopUp(); onCloseDrawer()
                 }
-                QuickDrawerChip("🎨", "Skin") {
+                QuickDrawerChip(
+                    emoji = "📜",
+                    label = "Token History",
+                    weight = 1.45f,
+                    selected = activeTab == "token_history",
+                    modifier = Modifier.testTag("sidebar_token_history_chip")
+                ) {
+                    onSelectTab("token_history"); onCloseDrawer()
+                }
+                QuickDrawerChip("🎨", "Skin", weight = 0.85f) {
                     onOpenThemeDialog(); onCloseDrawer()
                 }
-                QuickDrawerChip("🧠", "Memory") {
+                QuickDrawerChip("🧠", "Memory", weight = 1f) {
                     onOpenMemories(); onCloseDrawer()
                 }
-                QuickDrawerChip("❤️", "Saved") {
+                QuickDrawerChip("❤️", "Saved", weight = 0.9f) {
                     onOpenBookmarks(); onCloseDrawer()
                 }
             }
@@ -864,25 +871,44 @@ private fun SidebarNavRow(
 private fun RowScope.QuickDrawerChip(
     emoji: String,
     label: String,
+    weight: Float = 1f,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-        modifier = Modifier.weight(1f)
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+        },
+        modifier = modifier
+            .weight(weight)
+            .defaultMinSize(minHeight = 48.dp)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 7.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.Center
         ) {
             Text(text = emoji, fontSize = 13.sp)
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                ),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
