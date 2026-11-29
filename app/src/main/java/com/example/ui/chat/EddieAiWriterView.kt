@@ -182,7 +182,7 @@ fun EddieAiWriterView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "✨ WRITTEN COPY ARCHETYPE",
+                                text = "WRITTEN COPY ARCHETYPE",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -449,7 +449,7 @@ fun EddieAiWriterView(
                         // Tone Selection Row
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "🎨 Choose Tone of Voice",
+                                text = "Choose Tone of Voice",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
