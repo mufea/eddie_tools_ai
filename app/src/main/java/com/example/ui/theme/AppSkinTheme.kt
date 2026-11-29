@@ -21,7 +21,7 @@ enum class AppSkinTheme(
     DEFAULT_SLATE(
         id = "slate",
         title = "Modern Light",
-        subtitle = "Minimalis putih bersih & kontras modern",
+        subtitle = "Clean, minimalist white & modern contrast",
         iconEmoji = "⚪",
         primaryColor = Color(0xFF0D0D0D),
         surfaceColor = Color(0xFFFFFFFF),
@@ -30,7 +30,7 @@ enum class AppSkinTheme(
     MIDNIGHT_CYBER(
         id = "midnight_cyber",
         title = "Midnight Cyber",
-        subtitle = "Gelap pekat dengan aksen cyan neon",
+        subtitle = "Pitch black with neon cyan accents",
         iconEmoji = "🌌",
         primaryColor = Color(0xFF06B6D4),
         surfaceColor = Color(0xFF0F172A),
@@ -39,7 +39,7 @@ enum class AppSkinTheme(
     EMERALD_MINT(
         id = "emerald_mint",
         title = "Emerald Forest",
-        subtitle = "Hijau zamrud segar & menyejukkan",
+        subtitle = "Emerald green is fresh and soothing",
         iconEmoji = "🍃",
         primaryColor = Color(0xFF059669),
         surfaceColor = Color(0xFFF0FDF4),
@@ -48,7 +48,7 @@ enum class AppSkinTheme(
     ROYAL_AMETHYST(
         id = "royal_amethyst",
         title = "Royal Amethyst",
-        subtitle = "Ungu pekat mewah & berkarakter",
+        subtitle = "Rich, luxurious, and distinctive deep purple",
         iconEmoji = "🔮",
         primaryColor = Color(0xFF7C3AED),
         surfaceColor = Color(0xFFFAF5FF),
@@ -57,7 +57,7 @@ enum class AppSkinTheme(
     SUNSET_EMBER(
         id = "sunset_ember",
         title = "Sunset Amber",
-        subtitle = "Hangat senja oranye & coral",
+        subtitle = "Orange and coral twilight sky",
         iconEmoji = "🌅",
         primaryColor = Color(0xFFEA580C),
         surfaceColor = Color(0xFFFFF7ED),
@@ -66,7 +66,7 @@ enum class AppSkinTheme(
     AMOLED_NOIR(
         id = "amoled_noir",
         title = "Modern Dark (AMOLED)",
-        subtitle = "Hitam murni elegan & hemat baterai",
+        subtitle = "Elegant pure black and battery-efficient",
         iconEmoji = "🖤",
         primaryColor = Color(0xFFECECEC),
         surfaceColor = Color(0xFF000000),
