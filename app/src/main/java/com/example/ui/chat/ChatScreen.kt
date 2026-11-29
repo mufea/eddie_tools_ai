@@ -550,7 +550,7 @@ fun ChatScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "🔍 Eddie sedang menjelajahi Google Search secara real-time...",
+                                    text = "Eddie is exploring Google Search in real-time...",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -580,7 +580,7 @@ fun ChatScreen(
                                     Text("⚡", fontSize = 16.sp)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Otomasi Tindakan Eddie (Action-to-API)",
+                                            text = "Eddie Action Automation (Action-to-API)",
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                             color = MaterialTheme.colorScheme.onTertiaryContainer
                                         )
@@ -741,12 +741,12 @@ fun ChatScreen(
                             flux2FlexInput = flux2FlexInput,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
-                                Toast.makeText(context, "Fitur atau model berlabel PRO membutuhkan langganan Eddie Pro!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Features or models labeled PRO require an Eddie Pro subscription!", Toast.LENGTH_LONG).show()
                             },
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
                                 showTopUpDialog = true
-                                Toast.makeText(context, "Saldo token Anda tidak mencukupi. Silakan Top Up token!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Your token balance is insufficient. Please top up your tokens!", Toast.LENGTH_LONG).show()
                             }
                         )
                     },
@@ -817,12 +817,12 @@ fun ChatScreen(
                             hunyuanFrames = hunyFrames,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
-                                Toast.makeText(context, "Model, resolusi, durasi, atau gaya berlabel PRO membutuhkan langganan Eddie Pro!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Models, resolutions, durations, or styles labeled PRO require an Eddie Pro subscription!", Toast.LENGTH_LONG).show()
                             },
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
                                 showTopUpDialog = true
-                                Toast.makeText(context, "Saldo token Anda tidak mencukupi. Silakan Top Up token!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Your token balance is insufficient. Please top up your tokens!", Toast.LENGTH_LONG).show()
                             }
                         )
                     },
@@ -880,12 +880,12 @@ fun ChatScreen(
                             tempo = tempo,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
-                                Toast.makeText(context, "Model, genre, atau durasi berlabel PRO membutuhkan langganan Eddie Pro!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Models, genres, or durations labeled PRO require an Eddie Pro subscription!", Toast.LENGTH_LONG).show()
                             },
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
                                 showTopUpDialog = true
-                                Toast.makeText(context, "Saldo token Anda tidak mencukupi. Silakan Top Up token!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Your token balance is insufficient. Please top up your tokens!", Toast.LENGTH_LONG).show()
                             }
                         )
                     },
@@ -1277,7 +1277,7 @@ fun ChatScreen(
                     // What's New / Recent Improvements Section
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "✨ What's New & Recent Improvements:",
+                            text = "What's New & Recent Improvements:",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -1314,7 +1314,7 @@ fun ChatScreen(
                     // Agentic Capabilities Section
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "⚡ Agentic Capabilities:",
+                            text = "Agentic Capabilities:",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -1333,7 +1333,7 @@ fun ChatScreen(
                     // Data & Privacy Section
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "🔒 Privacy & Persistence:",
+                            text = "Privacy & Persistence:",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                         )
                         Text(
@@ -1359,7 +1359,7 @@ fun ChatScreen(
                         showAgenticGuideDialog = true
                     }
                 ) {
-                    Text("⚡ Agentic Guide")
+                    Text("Agentic Guide")
                 }
             },
             confirmButton = {
@@ -1426,7 +1426,7 @@ fun ChatScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Masuk dengan akun Google untuk menyimpan profil dan menyinkronkan seluruh riwayat secara permanen di Cloud Firestore.",
+                        text = "Sign in with your Google account to save your profile and permanently sync your entire history in Cloud Firestore.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1503,7 +1503,7 @@ fun ChatScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Mark the best assistant messages by pressing the option ❤️ 'Save' inside the chat.",
+                                text = "Mark the best assistant messages by pressing the option 'Save' inside the chat.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -1611,13 +1611,13 @@ fun ChatScreen(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Tambah Model AI Baru", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Text("Add New AI Model", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "Masukkan informasi model AI yang ingin Anda gunakan.",
+                        "Enter the information for the AI ​​model you wish to use.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1625,8 +1625,8 @@ fun ChatScreen(
                     OutlinedTextField(
                         value = inputModelName,
                         onValueChange = { inputModelName = it },
-                        label = { Text("Nama Tampilan (Opsional)") },
-                        placeholder = { Text("Contoh: GPT-4o, Claude 3.5") },
+                        label = { Text("Display Name (Optional)") },
+                        placeholder = { Text("Example: GPT-4o, Claude 3.5") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1635,7 +1635,7 @@ fun ChatScreen(
                         value = inputApiValue,
                         onValueChange = { inputApiValue = it },
                         label = { Text("Model ID / API Value *") },
-                        placeholder = { Text("Contoh: gpt-4o, deepseek-chat") },
+                        placeholder = { Text("Example: gpt-4o, deepseek-chat") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
