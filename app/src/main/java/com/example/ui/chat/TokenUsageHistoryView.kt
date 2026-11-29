@@ -97,7 +97,7 @@ fun TokenUsageHistoryView(
                     modifier = Modifier.padding(16.dp)
                 ) {
                     Text(
-                        text = "🪙 TOKEN USAGE SUMMARY",
+                        text = "TOKEN USAGE SUMMARY",
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.2.sp
@@ -146,7 +146,7 @@ fun TokenUsageHistoryView(
                                 modifier = Modifier.testTag("token_history_topup_button")
                             ) {
                                 Text(
-                                    text = "🪙 Top Up Token",
+                                    text = "Top Up Token",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
