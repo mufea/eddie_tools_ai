@@ -4684,10 +4684,22 @@ class ChatViewModel(
 
     // 1. Asisten Suara (Conversational Voice AI)
     fun selectVoiceProvider(provider: String = "OpenAI") {
+        val normalizedProvider = when (provider.trim().lowercase()) {
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (normalizedProvider) {
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
         _uiState.update { state ->
             state.copy(
-                selectedVoiceProvider = "OpenAI",
-                selectedVoiceModel = if (state.selectedVoiceModel.contains("gemini")) "gpt-4o-mini" else state.selectedVoiceModel
+                selectedVoiceProvider = normalizedProvider,
+                selectedVoiceModel = defaultModel
             )
         }
     }
@@ -4713,19 +4725,31 @@ class ChatViewModel(
                 )
             }
             
-            val keysMap = mapOf(
-                "OpenAI" to _uiState.value.openaiApiKey
-            )
-            val urlsMap = mapOf(
-                "OpenAI" to _uiState.value.openaiBaseUrl
-            )
+            val activeProvider = when (_uiState.value.selectedVoiceProvider.trim().lowercase()) {
+                "anthropic", "claude" -> "Anthropic"
+                "xai", "grok" -> "Xai"
+                "deepseek" -> "Deepseek"
+                else -> "OpenAI"
+            }
+            val defaultModel = when (activeProvider) {
+                "Anthropic" -> "claude-sonnet-5"
+                "Xai" -> "grok-4.3"
+                "Deepseek" -> "deepseek-chat"
+                else -> "gpt-4o-mini"
+            }
+            val activeModel = _uiState.value.selectedVoiceModel
+                .takeIf { it.isNotBlank() && !it.contains("gemini", ignoreCase = true) }
+                ?: defaultModel
+
+            val keysMap = getActiveKeysMap()
+            val urlsMap = getActiveUrlsMap()
             
             try {
                 val response = repository.sendSimpleRequest(
                     prompt = text,
-                    systemText = "You are Eddie, an intelligent AI voice assistant powered by OpenAI. Provide concise, interactive, warm, and natural answers (avoid markdown if possible as it will be read aloud). Max 2-3 sentences in English (US) or match the user's language.",
-                    provider = "OpenAI",
-                    model = if (_uiState.value.selectedVoiceModel.isBlank() || _uiState.value.selectedVoiceModel.contains("gemini")) "gpt-4o-mini" else _uiState.value.selectedVoiceModel,
+                    systemText = "You are Eddie, an intelligent AI voice assistant. Provide concise, interactive, warm, and natural answers (avoid markdown if possible as it will be read aloud). Max 2-3 sentences in English (US) or match the user's language.",
+                    provider = activeProvider,
+                    model = activeModel,
                     providerKeys = keysMap,
                     providerUrls = urlsMap
                 )

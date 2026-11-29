@@ -189,15 +189,17 @@ fun EddieMathScienceSolverView(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary
             )
-            LazyRow(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                items(subjects) { (subj, emoji) ->
+                subjects.forEach { (subj, emoji) ->
                     val isSelected = selectedSubject == subj
                     FilterChip(
                         selected = isSelected,
                         onClick = { selectedSubject = subj },
+                        modifier = Modifier.testTag("math_subject_chip_$subj"),
                         label = { Text("$emoji $subj", fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,

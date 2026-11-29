@@ -1,0 +1,47 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path android:pathData="M493.734 882.385L306.067 794.071V310.799C306.067 287.853 316.106 262.385 332.331 246.16L375.725 202.766L565.427 820.066C578.769 863.169 534.56 901.597 493.734 882.385Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="562.195"
+                android:endY="880.589"
+                android:startX="-34.7804"
+                android:startY="309.569"
+                android:type="linear">
+                <item
+                    android:color="#FE9E58"
+                    android:offset="0" />
+                <item
+                    android:color="#E470EC"
+                    android:offset="0.396099" />
+                <item
+                    android:color="#442FBA"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M755.325 400.302L541.278 164.851C508.049 128.299 451.013 126.942 416.083 161.872L332.329 246.158C316.341 264.43 307.206 283.639 307.206 306.585V789.857L735.82 532.689C782.636 504.599 792.05 440.701 755.325 400.302Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="51.0808"
+                android:endY="876.376"
+                android:startX="648.056"
+                android:startY="305.356"
+                android:type="linear">
+                <item
+                    android:color="#FFA052"
+                    android:offset="0" />
+                <item
+                    android:color="#CCE36CFA"
+                    android:offset="0.396099" />
+                <item
+                    android:color="#B3442FBA"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

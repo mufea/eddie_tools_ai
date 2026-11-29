@@ -89,10 +89,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.ChatMessage
 import com.example.data.Role
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.theme.*
+import androidx.compose.ui.res.painterResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -1671,14 +1673,23 @@ fun ChatScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             providerOptions.forEach { prov ->
+                                val isSelected = selectedProvider == prov
                                 FilterChip(
-                                    selected = selectedProvider == prov,
+                                    selected = isSelected,
                                     onClick = { selectedProvider = prov },
+                                    leadingIcon = {
+                                        ChatProviderLogo(
+                                            provider = prov,
+                                            size = 15.dp,
+                                            monochromeTint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
                                     label = { Text(prov, fontSize = 11.sp) }
                                 )
                             }
@@ -3266,11 +3277,11 @@ fun EddieImageGeneratorView(
                 )
 
                 val groupedPresets = listOf(
-                    Pair("OpenAI" to "🧠", listOf(
+                    Pair("OpenAI" to "", listOf(
                         Triple("GPT Image 2 (52.75 Tokens)", "gpt-image-2", "OpenAI")
                     )),
 
-                    Pair("Stability" to "⚡", listOf(
+                    Pair("Stability" to "", listOf(
                         Triple("Stable (SD3) (15 Tokens)", "sd3", "Stability"),
                         Triple("Core (15 Tokens)", "core", "Stability"),
                         Triple("Ultra (15 Tokens)", "ultra", "Stability"),
@@ -3336,10 +3347,33 @@ fun EddieImageGeneratorView(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = "$activeProviderIcon $activeProvider (${activeModelsList.size} model)",
+                        value = if (activeProviderIcon.isNotEmpty()) "$activeProviderIcon $activeProvider (${activeModelsList.size} model)" else "$activeProvider (${activeModelsList.size} model)",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Provider") },
+                        leadingIcon = when (activeProvider) {
+                            "OpenAI" -> {
+                                {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_openai),
+                                        contentDescription = "OpenAI",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            "Stability" -> {
+                                {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_stability),
+                                        contentDescription = "Stability",
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            else -> null
+                        },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerDropdownExpanded)
                         },
@@ -3366,7 +3400,7 @@ fun EddieImageGeneratorView(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "$providerIcon $providerName",
+                                            text = if (providerIcon.isNotEmpty()) "$providerIcon $providerName" else providerName,
                                             style = MaterialTheme.typography.bodyMedium.copy(
                                                 fontWeight = if (isSelectedProvider) FontWeight.Bold else FontWeight.Medium
                                             )
@@ -3379,12 +3413,32 @@ fun EddieImageGeneratorView(
                                     }
                                 },
                                 leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isSelectedProvider) Icons.Default.CheckCircle else Icons.Default.Build,
-                                        contentDescription = null,
-                                        tint = if (isSelectedProvider) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    when (providerName) {
+                                        "OpenAI" -> {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.ic_openai),
+                                                contentDescription = "OpenAI",
+                                                tint = if (isSelectedProvider) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        "Stability" -> {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.ic_stability),
+                                                contentDescription = "Stability",
+                                                tint = Color.Unspecified,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        else -> {
+                                            Icon(
+                                                imageVector = if (isSelectedProvider) Icons.Default.CheckCircle else Icons.Default.Build,
+                                                contentDescription = null,
+                                                tint = if (isSelectedProvider) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
                                 },
                                 onClick = {
                                     providerDropdownExpanded = false
@@ -3841,36 +3895,67 @@ fun EddieImageGeneratorView(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            var styleDropdownExpanded by remember { mutableStateOf(false) }
+            val selectedStyleEmoji = styles.firstOrNull { it.first == selectedStyle }?.second ?: "🎨"
+
+            ExposedDropdownMenuBox(
+                expanded = styleDropdownExpanded,
+                onExpandedChange = { styleDropdownExpanded = !styleDropdownExpanded },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                styles.forEach { (styleName, emoji) ->
-                    val isSelected = selectedStyle == styleName
-                    Surface(
-                        modifier = Modifier.clickable { selectedStyle = styleName },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                OutlinedTextField(
+                    value = "$selectedStyleEmoji $selectedStyle",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Artistic Style") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(text = emoji, fontSize = 16.sp)
-                            Text(
-                                text = styleName,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal),
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                    },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = styleDropdownExpanded)
+                    },
+                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor()
+                        .testTag("image_studio_style_dropdown")
+                )
+                ExposedDropdownMenu(
+                    expanded = styleDropdownExpanded,
+                    onDismissRequest = { styleDropdownExpanded = false }
+                ) {
+                    styles.forEach { (styleName, emoji) ->
+                        val isSelected = selectedStyle == styleName
+                        DropdownMenuItem(
+                            modifier = Modifier.testTag("image_studio_style_option_$styleName"),
+                            text = {
+                                Text(
+                                    text = "$emoji $styleName",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                styleDropdownExpanded = false
+                                selectedStyle = styleName
+                            }
+                        )
                     }
                 }
             }
@@ -3886,79 +3971,118 @@ fun EddieImageGeneratorView(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            var resolutionDropdownExpanded by remember { mutableStateOf(false) }
+            val ratioLabelFor: (String) -> String = { ratio ->
+                when (ratio) {
+                    "1024:1024" -> "Square"
+                    "1536:1024" -> "Landscape"
+                    "1024:1536" -> "Portrait"
+                    "1080:1920" -> "Story/Reels"
+                    "1920:1080" -> "Cinema/YT"
+                    else -> "Custom"
+                }
+            }
+            val selectedRatioLabelName = ratioLabelFor(selectedAspectRatio)
+            val selectedRatioIsPro = selectedAspectRatio != "1024:1024"
+            val selectedRatioSummary = buildString {
+                append(selectedRatioLabelName)
+                append(" ($selectedAspectRatio)")
+                if (selectedRatioIsPro) append(" [PRO]")
+            }
+
+            ExposedDropdownMenuBox(
+                expanded = resolutionDropdownExpanded,
+                onExpandedChange = { resolutionDropdownExpanded = !resolutionDropdownExpanded },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                aspectRatios.forEach { ratioData ->
-                    val ratio = ratioData.first
-                    val label = ratioData.second
-                    val isSelected = selectedAspectRatio == ratio
-                    val isPro = ratio != "1024:1024"
-                    val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                    val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                    val ratioLabelName = when (ratio) {
-                        "1024:1024" -> "Square"
-                        "1536:1024" -> "Landscape"
-                        "1024:1536" -> "Portrait"
-                        "1080:1920" -> "Story/Reels"
-                        "1920:1080" -> "Cinema/YT"
-                        else -> "Custom"
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .width(110.dp)
-                            .clickable { selectedAspectRatio = ratio },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                OutlinedTextField(
+                    value = selectedRatioSummary,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Resolution Canvas") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Build,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = ratioLabelName,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (isPro) {
-                                    Surface(
-                                        color = badgeColor,
-                                        shape = RoundedCornerShape(4.dp)
+                    },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = resolutionDropdownExpanded)
+                    },
+                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor()
+                        .testTag("image_studio_resolution_dropdown")
+                )
+                ExposedDropdownMenu(
+                    expanded = resolutionDropdownExpanded,
+                    onDismissRequest = { resolutionDropdownExpanded = false }
+                ) {
+                    aspectRatios.forEach { ratioData ->
+                        val ratio = ratioData.first
+                        val isSelected = selectedAspectRatio == ratio
+                        val isPro = ratio != "1024:1024"
+                        val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                        val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
+                        val ratioLabelName = ratioLabelFor(ratio)
+
+                        DropdownMenuItem(
+                            modifier = Modifier.testTag("image_studio_resolution_option_$ratio"),
+                            text = {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = "PRO",
-                                            color = badgeTextColor,
-                                            fontSize = 7.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                            text = ratioLabelName,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                         )
+                                        if (isPro) {
+                                            Surface(
+                                                color = badgeColor,
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "PRO",
+                                                    color = badgeTextColor,
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
                                     }
+                                    Text(
+                                        text = ratio,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                resolutionDropdownExpanded = false
+                                selectedAspectRatio = ratio
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = ratio,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        )
                     }
                 }
             }
@@ -6661,6 +6785,13 @@ fun EddieVideoGeneratorView(
         }
     }
 
+    LaunchedEffect(styles) {
+        val availableStyles = styles.map { it.first }
+        if (availableStyles.isNotEmpty() && selectedStyle !in availableStyles) {
+            selectedStyle = availableStyles.first()
+        }
+    }
+
     val aspectRatios = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video) {
         val modelLower = uiState.selectedVideoModel.lowercase().trim()
         if (isHunyuan15Video) {
@@ -7733,17 +7864,64 @@ fun EddieVideoGeneratorView(
                 var videoProviderDropdownExpanded by remember { mutableStateOf(false) }
                 var videoModelDropdownExpanded by remember { mutableStateOf(false) }
 
-                fun videoProviderIcon(provider: String) = when (provider) {
-                    "OpenAI" -> Icons.Default.CheckCircle
-                    "Veo" -> Icons.Default.PlayArrow
-                    "FalAI" -> Icons.Default.Star
-                    "Alibaba" -> Icons.Default.PlayArrow
-                    "Kling" -> Icons.Default.Build
-                    "Bytedance" -> Icons.Default.Face
-                    "PixVerse" -> Icons.Default.PlayArrow
-                    "Xai" -> Icons.Default.Star
-                    "Minimax" -> Icons.Default.Face
-                    else -> Icons.Default.Menu
+                @Composable
+                fun VideoProviderLogo(provider: String, monochromeTint: Color) {
+                    when (provider) {
+                        "OpenAI" -> Icon(
+                            painter = painterResource(id = R.drawable.ic_openai),
+                            contentDescription = "OpenAI",
+                            tint = monochromeTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        "Veo" -> Icon(
+                            painter = painterResource(id = R.drawable.ic_veo),
+                            contentDescription = "Veo",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        "FalAI" -> Icon(
+                            painter = painterResource(id = R.drawable.ic_fal_ai),
+                            contentDescription = "Fal AI",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        "Alibaba" -> Icon(
+                            painter = painterResource(id = R.drawable.ic_alibaba_wan),
+                            contentDescription = "Alibaba Wan AI",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        "Kling" -> Icon(
+                            painter = painterResource(id = R.drawable.ic_kling),
+                            contentDescription = "Kling AI",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        "PixVerse" -> Icon(
+                            painter = painterResource(id = R.drawable.ic_pixverse),
+                            contentDescription = "PixVerse",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        "Minimax" -> Icon(
+                            painter = painterResource(id = R.drawable.ic_minimax),
+                            contentDescription = "MiniMax",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        "Xai" -> Icon(
+                            painter = painterResource(id = R.drawable.ic_xai),
+                            contentDescription = "xAI",
+                            tint = monochromeTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        else -> Icon(
+                            imageVector = if (provider == "Bytedance") Icons.Default.Face else Icons.Default.Menu,
+                            contentDescription = provider,
+                            tint = monochromeTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
 
                 ExposedDropdownMenuBox(
@@ -7757,11 +7935,9 @@ fun EddieVideoGeneratorView(
                         readOnly = true,
                         label = { Text("AI Video Provider") },
                         leadingIcon = {
-                            Icon(
-                                imageVector = videoProviderIcon(uiState.selectedVideoProvider),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                            VideoProviderLogo(
+                                provider = uiState.selectedVideoProvider,
+                                monochromeTint = MaterialTheme.colorScheme.primary
                             )
                         },
                         trailingIcon = {
@@ -7792,11 +7968,9 @@ fun EddieVideoGeneratorView(
                                     )
                                 },
                                 leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isSelected) Icons.Default.CheckCircle else videoProviderIcon(provider),
-                                        contentDescription = null,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
+                                    VideoProviderLogo(
+                                        provider = provider,
+                                        monochromeTint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 },
                                 onClick = {
@@ -8395,6 +8569,13 @@ fun EddieVideoGeneratorView(
         promptInputCard()
 
         if (uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video") {
+            var styleDropdownExpanded by remember { mutableStateOf(false) }
+            val selectedStyleEntry = styles.firstOrNull { it.first == selectedStyle } ?: styles.first()
+            val selectedStyleSummary = buildString {
+                append(selectedStyleEntry.first)
+                if (selectedStyleEntry.second) append(" [PRO]")
+            }
+
             Column {
                 Text(
                     text = "Select Cinematic Style",
@@ -8403,52 +8584,86 @@ fun EddieVideoGeneratorView(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                ExposedDropdownMenuBox(
+                    expanded = styleDropdownExpanded,
+                    onExpandedChange = { styleDropdownExpanded = !styleDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    styles.forEach { (styleName, isPro) ->
-                        val isSelected = selectedStyle == styleName
-                        val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                        val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                        Surface(
-                            modifier = Modifier.clickable { selectedStyle = styleName },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                    OutlinedTextField(
+                        value = selectedStyleSummary,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Cinematic Style") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = styleName,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                )
-                                if (isPro) {
-                                    Surface(
-                                        color = badgeColor,
-                                        shape = RoundedCornerShape(4.dp)
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = styleDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("video_studio_style_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = styleDropdownExpanded,
+                        onDismissRequest = { styleDropdownExpanded = false }
+                    ) {
+                        styles.forEach { (styleName, isPro) ->
+                            val isSelected = selectedStyle == styleName
+                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
+
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("video_studio_style_option_$styleName"),
+                                text = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = "PRO",
-                                            color = badgeTextColor,
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                            text = styleName,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                         )
+                                        if (isPro) {
+                                            Surface(
+                                                color = badgeColor,
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "PRO",
+                                                    color = badgeTextColor,
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
                                     }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Star,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    styleDropdownExpanded = false
+                                    selectedStyle = styleName
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -8456,6 +8671,36 @@ fun EddieVideoGeneratorView(
         }
 
         if (uiState.selectedVideoProvider == "OpenAI") {
+            val openAiSizes = if (uiState.selectedVideoModel.lowercase().trim() == "sora 2") {
+                listOf(
+                    "720x1280" to false to "Portrait (Vertical)",
+                    "1280x720" to false to "Landscape (Horizontal)"
+                )
+            } else if (uiState.selectedVideoModel.lowercase().trim() == "sora 2 pro") {
+                listOf(
+                    "720x1280" to false to "Portrait (Vertical)",
+                    "1280x720" to false to "Landscape (Horizontal)",
+                    "1024x1792" to true to "HD Portrait pro",
+                    "1792x1024" to true to "HD Landscape pro",
+                    "1080x1920" to true to "FHD Portrait pro",
+                    "1920x1080" to true to "FHD Landscape pro"
+                )
+            } else {
+                listOf(
+                    "720x1280" to false to "Portrait (Vertical)",
+                    "1280x720" to false to "Landscape (Horizontal)",
+                    "1024x1792" to true to "HD Portrait pro",
+                    "1792x1024" to true to "HD Landscape pro"
+                )
+            }
+            var openAiSizeDropdownExpanded by remember { mutableStateOf(false) }
+            val selectedOpenAiEntry = openAiSizes.firstOrNull { it.first.first == selectedOpenAiSize } ?: openAiSizes.first()
+            val selectedOpenAiSummary = buildString {
+                append(selectedOpenAiEntry.first.first)
+                if (selectedOpenAiEntry.first.second) append(" [PRO]")
+                if (selectedOpenAiEntry.second.isNotBlank()) append(" • ${selectedOpenAiEntry.second}")
+            }
+
             Column {
                 Text(
                     text = "Video Size",
@@ -8464,92 +8709,93 @@ fun EddieVideoGeneratorView(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                ExposedDropdownMenuBox(
+                    expanded = openAiSizeDropdownExpanded,
+                    onExpandedChange = { openAiSizeDropdownExpanded = !openAiSizeDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    val openAiSizes = if (uiState.selectedVideoModel.lowercase().trim() == "sora 2") {
-                        listOf(
-                            "720x1280" to false to "Portrait (Vertical)",
-                            "1280x720" to false to "Landscape (Horizontal)"
-                        )
-                    } else if (uiState.selectedVideoModel.lowercase().trim() == "sora 2 pro") {
-                        listOf(
-                            "720x1280" to false to "Portrait (Vertical)",
-                            "1280x720" to false to "Landscape (Horizontal)",
-                            "1024x1792" to true to "HD Portrait pro",
-                            "1792x1024" to true to "HD Landscape pro",
-                            "1080x1920" to true to "FHD Portrait pro",
-                            "1920x1080" to true to "FHD Landscape pro"
-                        )
-                    } else {
-                        listOf(
-                            "720x1280" to false to "Portrait (Vertical)",
-                            "1280x720" to false to "Landscape (Horizontal)",
-                            "1024x1792" to true to "HD Portrait pro",
-                            "1792x1024" to true to "HD Landscape pro"
-                        )
-                    }
+                    OutlinedTextField(
+                        value = selectedOpenAiSummary,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Video Resolution / Size") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = openAiSizeDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("video_studio_openai_size_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = openAiSizeDropdownExpanded,
+                        onDismissRequest = { openAiSizeDropdownExpanded = false }
+                    ) {
+                        openAiSizes.forEach { item ->
+                            val sizeOpt = item.first.first
+                            val isPro = item.first.second
+                            val label = item.second
+                            val isSelected = selectedOpenAiSize == sizeOpt
+                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
-                    openAiSizes.forEach { item ->
-                        val pair = item.first
-                        val sizeOpt = pair.first
-                        val isPro = pair.second
-                        val label = item.second
-                        val isSelected = selectedOpenAiSize == sizeOpt
-                        val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                        val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                        Surface(
-                            modifier = Modifier
-                                .width(135.dp)
-                                .clickable { selectedOpenAiSize = sizeOpt },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = sizeOpt,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (isPro) {
-                                        Surface(
-                                            color = badgeColor,
-                                            shape = RoundedCornerShape(4.dp)
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("video_studio_openai_size_option_$sizeOpt"),
+                                text = {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
-                                                text = "PRO",
-                                                color = badgeTextColor,
-                                                fontSize = 7.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                                text = sizeOpt,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (isPro) {
+                                                Surface(
+                                                    color = badgeColor,
+                                                    shape = RoundedCornerShape(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "PRO",
+                                                        color = badgeTextColor,
+                                                        fontSize = 8.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (label.isNotBlank()) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Build,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    openAiSizeDropdownExpanded = false
+                                    selectedOpenAiSize = sizeOpt
                                 }
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -8632,6 +8878,14 @@ fun EddieVideoGeneratorView(
         }
 
         if (resolutions.isNotEmpty() && uiState.selectedVideoProvider != "OpenAI") {
+            var resolutionDropdownExpanded by remember { mutableStateOf(false) }
+            val selectedResolutionEntry = resolutions.firstOrNull { it.first.first == selectedResolution } ?: resolutions.first()
+            val selectedResolutionSummary = buildString {
+                append(selectedResolutionEntry.first.first)
+                if (selectedResolutionEntry.first.second) append(" [PRO]")
+                if (selectedResolutionEntry.second.isNotBlank()) append(" • ${selectedResolutionEntry.second}")
+            }
+
             Column {
                 Text(
                     text = "Video Resolution",
@@ -8656,68 +8910,93 @@ fun EddieVideoGeneratorView(
                     )
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                ExposedDropdownMenuBox(
+                    expanded = resolutionDropdownExpanded,
+                    onExpandedChange = { resolutionDropdownExpanded = !resolutionDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    resolutions.forEach { item ->
-                        val pair = item.first
-                        val res = pair.first
-                        val isPro = pair.second
-                        val label = item.second
-                        val isSelected = selectedResolution == res
-                        val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                        val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
+                    OutlinedTextField(
+                        value = selectedResolutionSummary,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Video Resolution") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = resolutionDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("video_studio_resolution_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = resolutionDropdownExpanded,
+                        onDismissRequest = { resolutionDropdownExpanded = false }
+                    ) {
+                        resolutions.forEach { item ->
+                            val res = item.first.first
+                            val isPro = item.first.second
+                            val label = item.second
+                            val isSelected = selectedResolution == res
+                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
-                        Surface(
-                            modifier = Modifier
-                                .widthIn(min = 135.dp)
-                                .clickable { selectedResolution = res },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = res,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (isPro) {
-                                        Surface(
-                                            color = badgeColor,
-                                            shape = RoundedCornerShape(4.dp)
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("video_studio_resolution_option_$res"),
+                                text = {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
-                                                text = "PRO",
-                                                color = badgeTextColor,
-                                                fontSize = 7.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                                text = res,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (isPro) {
+                                                Surface(
+                                                    color = badgeColor,
+                                                    shape = RoundedCornerShape(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "PRO",
+                                                        color = badgeTextColor,
+                                                        fontSize = 8.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (label.isNotBlank()) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Build,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    resolutionDropdownExpanded = false
+                                    selectedResolution = res
                                 }
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -8725,80 +9004,113 @@ fun EddieVideoGeneratorView(
         }
 
         if (durations.isNotEmpty()) {
-        Column {
-            Text(
-                text = "Video Duration",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            var durationDropdownExpanded by remember { mutableStateOf(false) }
+            val selectedDurationEntry = durations.firstOrNull { it.first.first == selectedDuration } ?: durations.first()
+            val selectedDurationSummary = buildString {
+                append(selectedDurationEntry.first.first)
+                if (selectedDurationEntry.first.second) append(" [PRO]")
+                if (selectedDurationEntry.second.isNotBlank()) append(" • ${selectedDurationEntry.second}")
+            }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                durations.forEach { item ->
-                    val pair = item.first
-                    val dur = pair.first
-                    val isPro = pair.second
-                    val label = item.second
-                    val isSelected = selectedDuration == dur
-                    val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                    val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
+            Column {
+                Text(
+                    text = "Video Duration",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
 
-                    Surface(
-                        modifier = Modifier
-                            .width(135.dp)
-                            .clickable { selectedDuration = dur },
+                ExposedDropdownMenuBox(
+                    expanded = durationDropdownExpanded,
+                    onExpandedChange = { durationDropdownExpanded = !durationDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = selectedDurationSummary,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Video Duration") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = durationDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                        )
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("video_studio_duration_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = durationDropdownExpanded,
+                        onDismissRequest = { durationDropdownExpanded = false }
                     ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = dur,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                )
-                                if (isPro) {
-                                    Surface(
-                                        color = badgeColor,
-                                        shape = RoundedCornerShape(4.dp)
+                        durations.forEach { item ->
+                            val dur = item.first.first
+                            val isPro = item.first.second
+                            val label = item.second
+                            val isSelected = selectedDuration == dur
+                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
+
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("video_studio_duration_option_$dur"),
+                                text = {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        Text(
-                                            text = "PRO",
-                                            color = badgeTextColor,
-                                            fontSize = 7.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = dur,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (isPro) {
+                                                Surface(
+                                                    color = badgeColor,
+                                                    shape = RoundedCornerShape(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "PRO",
+                                                        color = badgeTextColor,
+                                                        fontSize = 8.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (label.isNotBlank()) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    durationDropdownExpanded = false
+                                    selectedDuration = dur
                                 }
-                            }
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
             }
-        }
 
             if (isHunyuan15Video || isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingV26Pro || isKlingV25TurboStandard || isKlingV25TurboPro || isKlingV3_4k || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isBytedance || uiState.selectedVideoProvider == "PixVerse" || isGrokImagineVideo || isLumaRayVideo || isAlibabaVideo || ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video"))) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -15314,7 +15626,7 @@ fun KlingEngineParametersCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun FluxSchnellParametersCard(
     numInferenceSteps: Int,
@@ -15399,35 +15711,77 @@ fun FluxSchnellParametersCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                var imageSizeDropdownExpanded by remember { mutableStateOf(false) }
+                val selectedSizeLabel = sizePresets.firstOrNull { it.first == imageSize }?.second ?: imageSize
+                ExposedDropdownMenuBox(
+                    expanded = imageSizeDropdownExpanded,
+                    onExpandedChange = { imageSizeDropdownExpanded = !imageSizeDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    sizePresets.forEach { (enumVal, label) ->
-                        val isSelected = imageSize == enumVal
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onImageSizeChange(enumVal) },
-                            modifier = Modifier.testTag("flux_schnell_size_$enumVal"),
-                            label = {
-                                Column {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                                    )
-                                    Text(
-                                        text = enumVal,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    OutlinedTextField(
+                        value = "$selectedSizeLabel ($imageSize)",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Resolution Canvas") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Build,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
-                        )
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = imageSizeDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("flux_schnell_size_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = imageSizeDropdownExpanded,
+                        onDismissRequest = { imageSizeDropdownExpanded = false }
+                    ) {
+                        sizePresets.forEach { (enumVal, label) ->
+                            val isSelected = imageSize == enumVal
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("flux_schnell_size_$enumVal"),
+                                text = {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = enumVal,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    imageSizeDropdownExpanded = false
+                                    onImageSizeChange(enumVal)
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -15775,7 +16129,7 @@ fun FluxSchnellParametersCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun FluxProV11ParametersCard(
     imageSize: String,
@@ -15856,35 +16210,77 @@ fun FluxProV11ParametersCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                var imageSizeDropdownExpanded by remember { mutableStateOf(false) }
+                val selectedSizeLabel = sizePresets.firstOrNull { it.first == imageSize }?.second ?: imageSize
+                ExposedDropdownMenuBox(
+                    expanded = imageSizeDropdownExpanded,
+                    onExpandedChange = { imageSizeDropdownExpanded = !imageSizeDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    sizePresets.forEach { (enumVal, label) ->
-                        val isSelected = imageSize == enumVal
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onImageSizeChange(enumVal) },
-                            modifier = Modifier.testTag("flux_pro_v11_size_$enumVal"),
-                            label = {
-                                Column {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                                    )
-                                    Text(
-                                        text = enumVal,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    OutlinedTextField(
+                        value = "$selectedSizeLabel ($imageSize)",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Resolution Canvas") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Build,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
-                        )
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = imageSizeDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("flux_pro_v11_size_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = imageSizeDropdownExpanded,
+                        onDismissRequest = { imageSizeDropdownExpanded = false }
+                    ) {
+                        sizePresets.forEach { (enumVal, label) ->
+                            val isSelected = imageSize == enumVal
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("flux_pro_v11_size_$enumVal"),
+                                text = {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = enumVal,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    imageSizeDropdownExpanded = false
+                                    onImageSizeChange(enumVal)
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -16176,7 +16572,7 @@ fun FluxProV11ParametersCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun Flux2FlexParametersCard(
     imageSize: String,
@@ -16258,35 +16654,77 @@ fun Flux2FlexParametersCard(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                var imageSizeDropdownExpanded by remember { mutableStateOf(false) }
+                val selectedSizeLabel = sizePresets.firstOrNull { it.first == imageSize }?.second ?: imageSize
+                ExposedDropdownMenuBox(
+                    expanded = imageSizeDropdownExpanded,
+                    onExpandedChange = { imageSizeDropdownExpanded = !imageSizeDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    sizePresets.forEach { (enumVal, label) ->
-                        val isSelected = imageSize == enumVal
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onImageSizeChange(enumVal) },
-                            modifier = Modifier.testTag("flux2_flex_size_$enumVal"),
-                            label = {
-                                Column {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                                    )
-                                    Text(
-                                        text = enumVal,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    OutlinedTextField(
+                        value = "$selectedSizeLabel ($imageSize)",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Resolution Canvas") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Build,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
-                        )
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = imageSizeDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("flux2_flex_size_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = imageSizeDropdownExpanded,
+                        onDismissRequest = { imageSizeDropdownExpanded = false }
+                    ) {
+                        sizePresets.forEach { (enumVal, label) ->
+                            val isSelected = imageSize == enumVal
+                            DropdownMenuItem(
+                                modifier = Modifier.testTag("flux2_flex_size_$enumVal"),
+                                text = {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = enumVal,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    imageSizeDropdownExpanded = false
+                                    onImageSizeChange(enumVal)
+                                }
+                            )
+                        }
                     }
                 }
 
