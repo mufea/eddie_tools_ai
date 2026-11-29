@@ -88,12 +88,12 @@ fun ChatGptEmptyState(
                     ) {
                         SuggestionChip(
                             onClick = { onSelectPreset("Please write an email to the manager explaining my team updates") },
-                            label = { Text("📧 Draft Email", fontSize = 12.sp) },
+                            label = { Text("Draft Email", fontSize = 12.sp) },
                             modifier = Modifier.weight(1f)
                         )
                         SuggestionChip(
                             onClick = { onSelectPreset("Send a whatsapp message with birthday greetings to grandpa") },
-                            label = { Text("💬 WhatsApp", fontSize = 12.sp) },
+                            label = { Text("WhatsApp", fontSize = 12.sp) },
                             modifier = Modifier.weight(1f)
                         )
                     }
