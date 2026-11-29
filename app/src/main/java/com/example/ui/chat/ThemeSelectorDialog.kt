@@ -70,12 +70,12 @@ fun ThemeSelectorDialog(
                         }
                         Column {
                             Text(
-                                text = "Pilihan Tema Skin",
+                                text = "Skin Theme Options",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Sesuaikan tampilan & warna aplikasi",
+                                text = "Customize the app's appearance and colors",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
