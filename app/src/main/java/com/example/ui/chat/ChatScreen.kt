@@ -241,7 +241,7 @@ fun ChatScreen(
                             val langName = missingLocale.displayLanguage.ifBlank { missingLocale.language }
                             Toast.makeText(
                                 context,
-                                "Paket suara TTS ($langName) belum terpasang di perangkat; memakai suara default.",
+                                "The TTS voice package ($langName) is not installed on the device; using the default voice.",
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -1296,7 +1296,7 @@ fun ChatScreen(
                     // Core Capabilities Section
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "🚀 Core Capabilities:",
+                            text = "Core Capabilities:",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                         )
                         Text(
@@ -1415,7 +1415,7 @@ fun ChatScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Akun Google & Cloud Sync",
+                        text = "Google Account and Cloud Sync",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -1464,7 +1464,7 @@ fun ChatScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Tutup")
+                    Text("Closed")
                 }
             }
         )
@@ -1681,18 +1681,18 @@ fun ChatScreen(
                                 provider = selectedProvider
                             )
                             showAddModelDialog = false
-                            Toast.makeText(context, "Model ${inputModelName.ifBlank { inputApiValue }} berhasil ditambahkan", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Model ${inputModelName.ifBlank { inputApiValue }} has been successfully added", Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(context, "Model ID tidak boleh kosong", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Model ID cannot be empty", Toast.LENGTH_SHORT).show()
                         }
                     }
                 ) {
-                    Text("Tambah")
+                    Text("Add")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddModelDialog = false }) {
-                    Text("Batal")
+                    Text("Cancel")
                 }
             }
         )
