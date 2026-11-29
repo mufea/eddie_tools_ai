@@ -124,7 +124,7 @@ fun SubscriptionFlowDialog(
                             modifier = Modifier.padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("✨ ACTIVE SUBSCRIPTION STATUS ✨", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text("ACTIVE SUBSCRIPTION STATUS", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Congratulations! You have active Premium (${uiState.activeSubscriptionPlan}) package.",
@@ -154,7 +154,7 @@ fun SubscriptionFlowDialog(
                                 onClick = onOpenTopUp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("🪙 Top Up Token Tambahan")
+                                Text("Top Up Token Tambahan")
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(
@@ -179,7 +179,7 @@ fun SubscriptionFlowDialog(
                             .fillMaxWidth()
                             .padding(bottom = 14.dp)
                     ) {
-                        Text("🪙 Atau Top Up Token Satuan (5 Paket)")
+                        Text("atau Top Up Token Satuan (5 Paket)")
                     }
 
                     // Subscription Flow Scheme
@@ -238,14 +238,14 @@ fun SubscriptionFlowDialog(
                     ) {
                         PaymentOptionButton(
                             name = "PayPal",
-                            label = "💳 PayPal",
+                            label = "PayPal",
                             isSelected = selectedPaymentMethod == "PayPal",
                             onClick = { selectedPaymentMethod = "PayPal" },
                             modifier = Modifier.weight(1f)
                         )
                         PaymentOptionButton(
                             name = "Credit Card",
-                            label = "💳 Card / Debit",
+                            label = "Card / Debit",
                             isSelected = selectedPaymentMethod == "Credit Card",
                             onClick = { selectedPaymentMethod = "Credit Card" },
                             modifier = Modifier.weight(1f)
@@ -258,14 +258,14 @@ fun SubscriptionFlowDialog(
                     ) {
                         PaymentOptionButton(
                             name = "Google Pay",
-                            label = "📱 Google Pay",
+                            label = "Google Pay",
                             isSelected = selectedPaymentMethod == "Google Pay",
                             onClick = { selectedPaymentMethod = "Google Pay" },
                             modifier = Modifier.weight(1f)
                         )
                         PaymentOptionButton(
                             name = "Apple Pay",
-                            label = "🍏 Apple Pay",
+                            label = "Apple Pay",
                             isSelected = selectedPaymentMethod == "Apple Pay",
                             onClick = { selectedPaymentMethod = "Apple Pay" },
                             modifier = Modifier.weight(1f)
@@ -315,7 +315,7 @@ fun SubscriptionFlowDialog(
                             ) {
                                 Text(
                                     text = if (uiState.currentUserProfile == null) {
-                                        "🔴 ERROR: Authentication Required!\n\n> You must sign in or register an account before purchasing or simulating payment for Eddie Premium."
+                                        "ERROR: Authentication Required!\n\n> You must sign in or register an account before purchasing or simulating payment for Eddie Premium."
                                     } else if (simulationLog.isEmpty()) {
                                         "Ready for secure sandbox checkout simulation...\nPress the button below to process."
                                     } else {
