@@ -450,7 +450,7 @@ fun EddieAiCodeStudioView(
                     )
                 } else {
                     Text(
-                        text = "RUN EDDIE-CODE INTELLIGENCE ⚡",
+                        text = "RUN EDDIE-CODE INTELLIGENCE",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -466,7 +466,7 @@ fun EddieAiCodeStudioView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "💻 AI Code Processing Result",
+                        text = "AI Code Processing Result",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
