@@ -14,14 +14,6 @@
       },
       "oauth_client": [
         {
-          "client_id": "1021696348812-0m0llitn8het86j3cp1soucm775u6u64.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aistudio.eddiechat.kxmpzq",
-            "certificate_hash": "7b93a53ff1588d162283a6d1e717269ceceb42b6"
-          }
-        },
-        {
           "client_id": "1021696348812-1quqtciij4b1kgij9ramfatbpi54h30o.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -35,14 +27,6 @@
           "android_info": {
             "package_name": "com.aistudio.eddiechat.kxmpzq",
             "certificate_hash": "2d076e1f2db1d5db0e4712e55eb54ff3f5078abf"
-          }
-        },
-        {
-          "client_id": "1021696348812-u1rmg78oemdjond49ejdm3ue1qk1ho6k.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.aistudio.eddiechat.kxmpzq",
-            "certificate_hash": "ffc224fcc891a99c7624e0b3d5ef8ac3830d4562"
           }
         },
         {
