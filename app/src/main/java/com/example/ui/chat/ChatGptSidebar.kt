@@ -143,7 +143,7 @@ fun ChatGptSidebar(
                     modifier = Modifier.testTag("sidebar_token_badge")
                 ) {
                     Text(
-                        text = "🪙 ${uiState.getFormattedTokens()}",
+                        text = "${uiState.getFormattedTokens()}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold
@@ -680,7 +680,7 @@ fun ChatGptSidebar(
                                 }
                             }
                             Text(
-                                text = user?.email ?: "Tap to sign in • 🪙 ${uiState.getFormattedConsumedTokens()} Spent",
+                                text = user?.email ?: "Tap to sign in • ${uiState.getFormattedConsumedTokens()} Spent",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -710,39 +710,39 @@ fun ChatGptSidebar(
                     modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                 ) {
                     DropdownMenuItem(
-                        text = { Text("🤖 Custom Instructions") },
+                        text = { Text("Custom Instructions") },
                         onClick = {
                             dismissAccountMenuThen { onOpenInstructions() }
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("🪙 Top Up Token") },
+                        text = { Text("Top Up Token") },
                         onClick = {
                             dismissAccountMenuThen { onOpenTopUp() }
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (uiState.isSubscribed) "👑 Manage Premium" else "👑 Subscribe Premium") },
+                        text = { Text(if (uiState.isSubscribed) "Manage Premium" else "Subscribe Premium") },
                         onClick = {
                             dismissAccountMenuThen { onOpenSubscription() }
                         }
                     )
                     if (uiState.isSubscribed) {
                         DropdownMenuItem(
-                            text = { Text("❌ Cancel Subscription", color = MaterialTheme.colorScheme.error) },
+                            text = { Text("Cancel Subscription", color = MaterialTheme.colorScheme.error) },
                             onClick = {
                                 dismissAccountMenuThen { onCancelSubscription() }
                             }
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("⚡ Agentic Guide") },
+                        text = { Text("Agentic Guide") },
                         onClick = {
                             dismissAccountMenuThen { onOpenAgenticGuide() }
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("ℹ️ Help & Info") },
+                        text = { Text("Help & Info") },
                         onClick = {
                             dismissAccountMenuThen { onOpenHelp() }
                         }
