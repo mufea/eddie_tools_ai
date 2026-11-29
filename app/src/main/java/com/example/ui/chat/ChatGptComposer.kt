@@ -200,7 +200,7 @@ fun ChatGptComposer(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "🌐 Search the web",
+                                    text = "Search the web",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -228,7 +228,7 @@ fun ChatGptComposer(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "🎨 Create image",
+                                    text = "Create image",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
