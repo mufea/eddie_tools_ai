@@ -2,6 +2,10 @@ package com.example.ui.chat
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -13,8 +17,61 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
+
+@Composable
+fun ChatProviderLogo(
+    provider: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+    monochromeTint: Color = LocalContentColor.current
+) {
+    when (provider.trim().lowercase()) {
+        "openai" -> {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_openai),
+                contentDescription = "OpenAI",
+                tint = monochromeTint,
+                modifier = modifier.size(size)
+            )
+        }
+        "anthropic", "claude" -> {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_claude),
+                contentDescription = "Anthropic Claude",
+                tint = Color.Unspecified,
+                modifier = modifier.size(size)
+            )
+        }
+        "deepseek" -> {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_deepseek),
+                contentDescription = "DeepSeek",
+                tint = Color.Unspecified,
+                modifier = modifier.size(size)
+            )
+        }
+        "xai", "grok" -> {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_xai),
+                contentDescription = "xAI",
+                tint = monochromeTint,
+                modifier = modifier.size(size)
+            )
+        }
+        else -> {
+            Icon(
+                imageVector = Icons.Default.Build,
+                contentDescription = provider,
+                tint = monochromeTint,
+                modifier = modifier.size(size)
+            )
+        }
+    }
+}
 
 /**
  * Asymmetric two-line menu icon matching the top-left button in the ChatGPT mobile UI.

@@ -104,11 +104,10 @@ fun ChatGptTopBar(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(androidx.compose.ui.graphics.Color(0xFF10B981))
+                        ChatProviderLogo(
+                            provider = selectedModel.provider,
+                            size = 16.dp,
+                            monochromeTint = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Prof Eddie",
@@ -148,15 +147,25 @@ fun ChatGptTopBar(
                     val allModels = availableModels + customModels
                     val groupedModels = allModels.groupBy { it.provider }
                     groupedModels.forEach { (provider, models) ->
-                        Text(
-                            text = provider.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                        )
+                        ) {
+                            ChatProviderLogo(
+                                provider = provider,
+                                size = 15.dp,
+                                monochromeTint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = provider.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         models.forEach { model ->
                             val isSelected = model.apiValue == selectedModel.apiValue
                             val isCustom = customModels.any { it.apiValue == model.apiValue }
@@ -166,6 +175,13 @@ fun ChatGptTopBar(
                                 .trim()
                                 .ifBlank { model.displayName }
                             DropdownMenuItem(
+                                leadingIcon = {
+                                    ChatProviderLogo(
+                                        provider = model.provider,
+                                        size = 18.dp,
+                                        monochromeTint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
                                 text = {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
