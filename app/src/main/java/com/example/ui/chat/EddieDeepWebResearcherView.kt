@@ -135,7 +135,7 @@ fun EddieDeepWebResearcherView(
                         )
 
                         Text(
-                            text = "⚠️ Multi-stage research takes about 5-8 seconds as our autonomous agent simulates a multi-threaded web crawler and analyzes factual consistency before synthesizing the final details.",
+                            text = "Multi-stage research takes about 5-8 seconds as our autonomous agent simulates a multi-threaded web crawler and analyzes factual consistency before synthesizing the final details.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
