@@ -414,7 +414,7 @@ fun EddieMathScienceSolverView(
                 ) {
                     Column {
                         Text(
-                            text = "💡 Step-by-Step Socratic Solution",
+                            text = "Step-by-Step Socratic Solution",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -445,7 +445,7 @@ fun EddieMathScienceSolverView(
 
                         IconButton(onClick = {
                             val fullSolution = buildString {
-                                appendLine("📐 AI Math & Science Solver Solution")
+                                appendLine("AI Math & Science Solver Solution")
                                 appendLine("Problem: ${uiState.mathProblemOverview}")
                                 appendLine()
                                 uiState.mathSteps.forEach { step ->
@@ -727,7 +727,7 @@ fun EddieMathScienceSolverView(
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp)) {
                                         Text(
-                                            text = "🎓 Tutor's Intuition:",
+                                            text = "Tutor's Intuition:",
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                             color = MaterialTheme.colorScheme.primary
                                         )
