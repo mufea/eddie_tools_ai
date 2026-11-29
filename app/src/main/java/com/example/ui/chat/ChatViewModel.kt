@@ -4742,7 +4742,14 @@ class ChatViewModel(
                     )
                 }
                 
-                tts?.speak(response, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "EddieVoiceUtteranceId")
+                if (tts != null) {
+                    SpeechLanguageDetector.speakWithAutoLanguage(
+                        tts = tts,
+                        rawText = response,
+                        utteranceId = "EddieVoiceUtteranceId",
+                        userPromptText = text
+                    )
+                }
             } catch (e: Exception) {
                 val safeErr = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), _uiState.value.proxyBaseUrl)
                 val errorResponse = "Sorry, I can't reach the server right now: $safeErr. Please check your connection."
@@ -4757,7 +4764,14 @@ class ChatViewModel(
                         voiceIsSpeakActive = true
                     )
                 }
-                tts?.speak(errorResponse, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "EddieVoiceUtteranceId")
+                if (tts != null) {
+                    SpeechLanguageDetector.speakWithAutoLanguage(
+                        tts = tts,
+                        rawText = errorResponse,
+                        utteranceId = "EddieVoiceUtteranceId",
+                        userPromptText = text
+                    )
+                }
             }
         }
     }
