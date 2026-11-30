@@ -787,7 +787,7 @@ class ChatViewModel(
             try {
                 chatDao.insertSession(ChatSessionEntity(
                     id = startSessionId,
-                    title = "Percakapan Baru",
+                    title = "New Chat",
                     modelValue = _uiState.value.selectedModel.apiValue,
                     userEmail = activeUserScopeKey
                 ))
@@ -1748,7 +1748,7 @@ class ChatViewModel(
         viewModelScope.launch {
             chatDao.insertSession(ChatSessionEntity(
                 id = newSessionId,
-                title = "Percakapan Baru",
+                title = "New Chat",
                 modelValue = _uiState.value.selectedModel.apiValue,
                 userEmail = _uiState.value.currentUserProfile?.email
             ))
@@ -2009,7 +2009,7 @@ class ChatViewModel(
                         id = UUID.randomUUID().toString(),
                         sessionId = sessionId,
                         role = "MODEL",
-                        text = "❌ **Insufficient Tokens**: Using the super reasoning model `${selectedModel.displayName}` requires a minimum of **${minTokensNeeded.formatTokens()} Tokens** in your balance. Your current token balance is: **🪙 ${_uiState.value.getFormattedTokens()}**. Please top up in the Subscription tab.",
+                        text = "**Insufficient Tokens**: Using the super reasoning model `${selectedModel.displayName}` requires a minimum of **${minTokensNeeded.formatTokens()} Tokens** in your balance. Your current token balance is: **🪙 ${_uiState.value.getFormattedTokens()}**. Please top up in the Subscription tab.",
                         timestamp = System.currentTimeMillis()
                     ))
                 } catch (e: Exception) {
@@ -2045,7 +2045,7 @@ class ChatViewModel(
                     val existingSession = _uiState.value.sessions.find { it.id == sessionId }
                     val ts = System.currentTimeMillis()
                     val modelVal = _uiState.value.selectedModel.apiValue
-                    val resolvedTitle = if (existingSession != null && existingSession.title == "Percakapan Baru") {
+                    val resolvedTitle = if (existingSession != null && existingSession.title == "New Chat") {
                         val newTitle = if (displayPrompt.length > 25) displayPrompt.take(22) + "..." else displayPrompt
                         chatDao.insertSession(ChatSessionEntity(
                             id = sessionId,
@@ -2056,7 +2056,7 @@ class ChatViewModel(
                         ))
                         newTitle
                     } else {
-                        existingSession?.title ?: "Percakapan"
+                        existingSession?.title ?: "Chat"
                     }
                     firestoreSync?.upsertSession(sessionId, resolvedTitle, modelVal, ts)
                 }
@@ -2295,9 +2295,9 @@ class ChatViewModel(
             
             val tokenCost = getImageTokenCost(provider, model)
             val statusMessageText = when (provider) {
-                "OpenAI" -> "🎨 **OpenAI ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... ⏳ Please hold on, creating artwork now.\n\n*Estimated Token Cost:* 🪙 **$tokenCost tokens**"
-                "Stable Diffusion", "Stability" -> "🎨 **Stability AI ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... ⏳ Please hold on, creating artwork now.\n\n*Estimated Token Cost:* 🪙 **$tokenCost tokens**"
-                else -> "🎨 **Fal.ai Flux ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... ⏳ Please hold on, creating artwork now.\n\n*Estimated Token Cost:* 🪙 **$tokenCost tokens**"
+                "OpenAI" -> "**OpenAI ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... Please hold on, creating artwork now.\n\n*Estimated Token Cost:* **$tokenCost tokens**"
+                "Stable Diffusion", "Stability" -> "**Stability AI ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... Please hold on, creating artwork now.\n\n*Estimated Token Cost:* **$tokenCost tokens**"
+                else -> "**Fal.ai Flux ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... Please hold on, creating artwork now.\n\n*Estimated Token Cost:* **$tokenCost tokens**"
             }
 
             chatDao.insertMessage(ChatMessageEntity(
@@ -2400,7 +2400,7 @@ class ChatViewModel(
 
             } catch (e: Exception) {
                 val safeErr = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Unknown server error", _uiState.value.proxyBaseUrl)
-                val errorMessage = "❌ **Failed to generate image via $provider**\nError details: $safeErr\n\n*Please verify that your Backend Proxy or Secrets panel is configured properly.*"
+                val errorMessage = "**Failed to generate image via $provider**\nError details: $safeErr\n\n*Please verify that your Backend Proxy or Secrets panel is configured properly.*"
                 val errTs = System.currentTimeMillis()
                 chatDao.insertMessage(ChatMessageEntity(
                     id = modelMessageId,
@@ -3252,7 +3252,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
-                        state.copy(imageGenLog = state.imageGenLog + "❌ [Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
                     }
                 }
             } else if (isFluxProV11) {
@@ -3309,7 +3309,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
-                        state.copy(imageGenLog = state.imageGenLog + "❌ [Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
                     }
                 }
             } else if (isFlux2Flex) {
@@ -3364,7 +3364,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
-                        state.copy(imageGenLog = state.imageGenLog + "❌ [Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
                     }
                 }
             } else {
@@ -3397,7 +3397,7 @@ class ChatViewModel(
                         } catch (e: Exception) {
                             lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Stability AI generation error.", _uiState.value.proxyBaseUrl)
                             _uiState.update { state ->
-                                state.copy(imageGenLog = state.imageGenLog + "❌ [Stability AI] Generation failed$variationLabel: $lastErrorMsg (0 tokens charged).\n")
+                                state.copy(imageGenLog = state.imageGenLog + "[Stability AI] Generation failed$variationLabel: $lastErrorMsg (0 tokens charged).\n")
                             }
                         }
                     } else if (provider == "OpenAI") {
@@ -3424,7 +3424,7 @@ class ChatViewModel(
                         } catch (e: Exception) {
                             lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "OpenAI generation error.", _uiState.value.proxyBaseUrl)
                             _uiState.update { state ->
-                                state.copy(imageGenLog = state.imageGenLog + "❌ [OpenAI API] Generation failed$variationLabel: $lastErrorMsg (0 tokens charged).\n")
+                                state.copy(imageGenLog = state.imageGenLog + "[OpenAI API] Generation failed$variationLabel: $lastErrorMsg (0 tokens charged).\n")
                             }
                         }
                     } else if (provider == "Fal AI") {
@@ -3461,7 +3461,7 @@ class ChatViewModel(
                         } catch (e: Exception) {
                             lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                             _uiState.update { state ->
-                                state.copy(imageGenLog = state.imageGenLog + "❌ [Fal.ai] Generation failed$variationLabel: $lastErrorMsg (0 tokens charged).\n")
+                                state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed$variationLabel: $lastErrorMsg (0 tokens charged).\n")
                             }
                         }
                     } else {
@@ -3510,7 +3510,7 @@ class ChatViewModel(
                     )
                 }
                 _uiState.update { state ->
-                    val tokenLog = if (deductedAmount > 0.0) "\n> 🪙 Deducted ${deductedAmount.formatTokens()} Tokens after successful generation." else ""
+                    val tokenLog = if (deductedAmount > 0.0) "\n> Deducted ${deductedAmount.formatTokens()} Tokens after successful generation." else ""
                     state.copy(
                         imageGenIsLoading = false,
                         imageGenLog = state.imageGenLog + "\n> $successfulVariants ARTWORK(S) GENERATED SUCCESSFULLY!\n> Saved to your gallery.$tokenLog"
@@ -3520,7 +3520,7 @@ class ChatViewModel(
                 _uiState.update { state ->
                     state.copy(
                         imageGenIsLoading = false,
-                        imageGenLog = state.imageGenLog + "\n> ❌ Image generation failed${lastErrorMsg?.let { ": $it" } ?: ""}.\n> 🪙 0 Tokens deducted."
+                        imageGenLog = state.imageGenLog + "\n> Image generation failed${lastErrorMsg?.let { ": $it" } ?: ""}.\n> 🪙 0 Tokens deducted."
                     )
                 }
             }
@@ -4241,7 +4241,7 @@ class ChatViewModel(
                 _uiState.update { state ->
                     state.copy(
                         videoGenIsLoading = false,
-                        videoGenLog = state.videoGenLog + "\n❌ $provider Video Generation Failed:\n${errorOccurred ?: "Empty video URL returned"}\n> 🪙 0 Tokens deducted.\n"
+                        videoGenLog = state.videoGenLog + "\n$provider Video Generation Failed:\n${errorOccurred ?: "Empty video URL returned"}\n> 🪙 0 Tokens deducted.\n"
                     )
                 }
                 return@launch
@@ -4288,7 +4288,7 @@ class ChatViewModel(
                     detail = "Model: $model | Style: $style | Duration: $duration",
                     tokenCost = costDouble
                 )
-                tokenDeductedLog = "> 🪙 Deducted ${costDouble.formatTokens()} Tokens after successful generation.\n"
+                tokenDeductedLog = "> Deducted ${costDouble.formatTokens()} Tokens after successful generation.\n"
             }
 
             _uiState.update { state ->
@@ -4368,7 +4368,7 @@ class ChatViewModel(
                     musicGenIsLoading = true,
                     musicGenLog = "> Initializing AI Music Studio ($provider)...\n" +
                         "> Selected Model: $model | Genre: $genre | Duration: $duration | Tempo: $tempo\n" +
-                        "> Estimated Cost: 🪙 $tokenCost tokens (1 token/sec)\n"
+                        "> Estimated Cost: $tokenCost tokens (1 token/sec)\n"
                 )
             }
 
@@ -4405,7 +4405,7 @@ class ChatViewModel(
                         detail = "Model: $model | Genre: $genre | Duration: $duration",
                         tokenCost = tokenCost.toDouble()
                     )
-                    tokenDeductedLog = "> 🪙 $tokenCost tokens deducted after successful generation.\n"
+                    tokenDeductedLog = "> $tokenCost tokens deducted after successful generation.\n"
                 }
 
                 val musicEntity = com.example.data.db.GeneratedMusicEntity(
@@ -4454,8 +4454,8 @@ class ChatViewModel(
                     state.copy(
                         musicGenIsLoading = false,
                         musicGenLog = state.musicGenLog +
-                            "\n❌ $provider Music Generation Failed:\n$errorMsg\n" +
-                            "> 🪙 0 Tokens deducted.\n"
+                            "\n$provider Music Generation Failed:\n$errorMsg\n" +
+                            "> 0 Tokens deducted.\n"
                     )
                 }
             }
@@ -4516,10 +4516,10 @@ class ChatViewModel(
                     $input
 
                     Provide a structured evaluation with:
-                    1. 🛡️ Critical Bugs & Security Vulnerabilities (e.g. memory leaks, race conditions, injection, NPE/crashes, unhandled edge cases)
-                    2. ⚡ Performance & Efficiency Bottlenecks (Time and Space complexity improvements)
-                    3. 🧹 Clean Code, Architecture & Idiomatic $language Best Practices
-                    4. ✅ Fully Fixed & Production-Ready Refactored Code (with explanatory comments)
+                    1. Critical Bugs & Security Vulnerabilities (e.g. memory leaks, race conditions, injection, NPE/crashes, unhandled edge cases)
+                    2. Performance & Efficiency Bottlenecks (Time and Space complexity improvements)
+                    3. Clean Code, Architecture & Idiomatic $language Best Practices
+                    4. Fully Fixed & Production-Ready Refactored Code (with explanatory comments)
                 """.trimIndent()
                 "Bug Finder & Debugger" -> """
                     Please analyze this $language code snippet:
@@ -5819,8 +5819,8 @@ class ChatViewModel(
                 researchIsLoading = true,
                 researchReport = "",
                 researchProgressLogs = listOf(
-                    "🤖 Starting Deep Web Researcher for topic: '$topic'...",
-                    "🔍 Step 1: Formulating 3 specific web search sub-queries..."
+                    "Starting Deep Web Researcher for topic: '$topic'...",
+                    "Step 1: Formulating 3 specific web search sub-queries..."
                 )
             ) }
             
@@ -5832,10 +5832,10 @@ class ChatViewModel(
             
             _uiState.update { it.copy(
                 researchProgressLogs = it.researchProgressLogs + listOf(
-                    "🌐 Query 1: '$query1'",
-                    "🌐 Query 2: '$query2'",
-                    "🌐 Query 3: '$query3'",
-                    "🔍 Step 2: Activating Multi-Threaded Scraper to crawl search indexes..."
+                    "Query 1: '$query1'",
+                    "Query 2: '$query2'",
+                    "Query 3: '$query3'",
+                    "Step 2: Activating Multi-Threaded Scraper to crawl search indexes..."
                 )
             ) }
             
@@ -5854,9 +5854,9 @@ class ChatViewModel(
             
             _uiState.update { it.copy(
                 researchProgressLogs = it.researchProgressLogs + crawledLogs + listOf(
-                    "📊 Step 3: Analyzing ${allResults.size} scraped raw data documents...",
-                    "📌 Cross-referencing data contradictions, sorting news bias, and mapping factual correlations...",
-                    "🧠 Step 4: Loading Synthesis Agent using OpenAI Model..."
+                    "Step 3: Analyzing ${allResults.size} scraped raw data documents...",
+                    "Cross-referencing data contradictions, sorting news bias, and mapping factual correlations...",
+                    "Step 4: Loading Synthesis Agent using OpenAI Model..."
                 )
             ) }
             
@@ -5896,8 +5896,8 @@ class ChatViewModel(
                     researchIsLoading = false,
                     researchReport = reportResult,
                     researchProgressLogs = it.researchProgressLogs + listOf(
-                        "✅ REPORT SYNTHESIS COMPLETED!",
-                        "📚 Deep web research successfully documented in academic format."
+                        "REPORT SYNTHESIS COMPLETED!",
+                        "Deep web research successfully documented in academic format."
                     )
                 ) }
             } catch (e: Exception) {
@@ -5930,8 +5930,8 @@ class ChatViewModel(
                     researchIsLoading = false,
                     researchReport = fallbackText,
                     researchProgressLogs = it.researchProgressLogs + listOf(
-                        "⚠️ Warning: External API synthesis is limited. Utilizing local data analysis template.",
-                        "✅ Local research successfully completed."
+                        "Warning: External API synthesis is limited. Utilizing local data analysis template.",
+                        "Local research successfully completed."
                     )
                 ) }
             }
@@ -6082,13 +6082,13 @@ class ChatViewModel(
                 val subjectText = prompt.substringAfter("Subject:").substringBefore("\n").trim()
                 val targetSubject = if (subjectText.isNotBlank() && subjectText != prompt) subjectText else "Your Target Subject"
                 val mockContent = """
-                    ✍️ **AI Copywriter & Assistant (Offline/Demo Mode)**
+                    **AI Copywriter & Assistant (Offline/Demo Mode)**
                     
                     We processed your request but the API returned an error or your key is missing. Here is a professionally-styled template tailored to your parameters:
                     
                     ---
                     
-                    ### 🚀 Key Marketing Hook
+                    ### Key Marketing Hook
                     "Stop settling for mediocre solutions. Discover the next generation of excellence, designed for leaders and built for scale."
                     
                     - **Target Subject**: *$targetSubject*
@@ -6097,7 +6097,7 @@ class ChatViewModel(
                     
                     ---
                     
-                    ### 💎 Copywriting Draft
+                    ### Copywriting Draft
                     
                     #### 1. The Captivating Hook
                     In a world crammed with options, true distinction is rare. Most offerings promise the world but deliver a compromised reality. It's time to rise above the noise.
@@ -6115,7 +6115,7 @@ class ChatViewModel(
                     
                     ---
                     
-                    *💡 Note: Connected via Secure Backend Proxy.*
+                    *Note: Connected via Secure Backend Proxy.*
                 """.trimIndent()
                 
                 _uiState.update { it.copy(
@@ -6241,7 +6241,7 @@ class ChatViewModel(
                 
                 // If parsing yielded empty strings, generate high-quality fallback content
                 if (linkedinText.isBlank()) {
-                    linkedinText = "💼 **LinkedIn Draft on: $idea** ($tone Tone)\n\n" +
+                    linkedinText = "**LinkedIn Draft on: $idea** ($tone Tone)\n\n" +
                             "I'm thrilled to share some insights on this transformational topic. We need to look deep into $idea.\n\n" +
                             "**Key Takeaways:**\n" +
                             "• Industry benchmarks are shifting\n" +
@@ -6250,14 +6250,14 @@ class ChatViewModel(
                             "Join the conversation below! What's your perspective? #LinkedIn #Growth"
                 }
                 if (twitterText.isBlank()) {
-                    twitterText = "🐦 **Twitter/X Draft on: $idea** ($tone Tone)\n\n" +
-                            "Let's be clear: $idea is completely changing the landscape. 🚀 Those who move fast will win. Thoughts? 👇 #Marketing"
+                    twitterText = "**Twitter/X Draft on: $idea** ($tone Tone)\n\n" +
+                            "Let's be clear: $idea is completely changing the landscape. Those who move fast will win. Thoughts? #Marketing"
                 }
                 if (instagramText.isBlank()) {
-                    instagramText = "📸 **Instagram Draft on: $idea** ($tone Tone)\n\n" +
-                            "Elevate your perspective of $idea ✨ Every detail matters when building for the long-term.\n\n" +
-                            "🎨 Design & Strategy\n" +
-                            "🌱 Growth & Resilience\n\n" +
+                    instagramText = "**Instagram Draft on: $idea** ($tone Tone)\n\n" +
+                            "Elevate your perspective of $idea Every detail matters when building for the long-term.\n\n" +
+                            "Design & Strategy\n" +
+                            "Growth & Resilience\n\n" +
                             "#Instagram #Aesthetic #Inspiration #Explore"
                 }
                 
@@ -6281,21 +6281,21 @@ class ChatViewModel(
                 val fallbackKeywords = idea.split(" ").take(2).joinToString(",") { it.replace(Regex("[^a-zA-Z0-9]"), "") }
                 _uiState.update { it.copy(
                     socialIsLoading = false,
-                    socialLinkedInPost = "💼 **LinkedIn Draft on: $idea** ($tone Tone)\n\n" +
+                    socialLinkedInPost = "**LinkedIn Draft on: $idea** ($tone Tone)\n\n" +
                             "I've been reflecting heavily on the implications of $idea in our current industry landscape.\n\n" +
                             "**Top 3 Actionable Strategies:**\n" +
-                            "1️⃣ **Framework Alignment**: Adapt modern structures early to prevent downstream architectural debt.\n" +
-                            "2️⃣ **Skill Density**: Focus on cross-functional training to amplify individual output.\n" +
-                            "3️⃣ **Strategic Patience**: Balance short-term rapid prototyping with long-term security.\n\n" +
+                            "**Framework Alignment**: Adapt modern structures early to prevent downstream architectural debt.\n" +
+                            "**Skill Density**: Focus on cross-functional training to amplify individual output.\n" +
+                            "**Strategic Patience**: Balance short-term rapid prototyping with long-term security.\n\n" +
                             "How is your team responding to this? Let's discuss in the comments below! #Leadership #Efficiency",
-                    socialTwitterPost = "🐦 **Twitter/X Draft on: $idea** ($tone Tone)\n\n" +
+                    socialTwitterPost = "**Twitter/X Draft on: $idea** ($tone Tone)\n\n" +
                             "The reality is simple: $idea is no longer optional. It's a strategic imperative.\n\n" +
-                            "Keep iterating. Keep refining. 💯 #GrowthMindset #Innovation",
-                    socialInstagramPost = "📸 **Instagram Draft on: $idea** ($tone Tone)\n\n" +
-                            "Finding inspiration in the details of $idea 🌿 Every journey begins with a single bold concept.\n\n" +
-                            "✨ Craftmanship\n" +
-                            "🚀 Innovation\n" +
-                            "🛡️ Excellence\n\n" +
+                            "Keep iterating. Keep refining. #GrowthMindset #Innovation",
+                    socialInstagramPost = "**Instagram Draft on: $idea** ($tone Tone)\n\n" +
+                            "Finding inspiration in the details of $idea Every journey begins with a single bold concept.\n\n" +
+                            "Craftmanship\n" +
+                            "Innovation\n" +
+                            "Excellence\n\n" +
                             "#Mindset #Aesthetic #CreativeLife #Studio #Excellence",
                     socialLinkedInImageUrl = "https://images.unsplash.com/featured/1200x630/?${fallbackKeywords.ifBlank { "office" }},professional",
                     socialTwitterImageUrl = "https://images.unsplash.com/featured/1200x675/?${fallbackKeywords.ifBlank { "growth" }},news",
