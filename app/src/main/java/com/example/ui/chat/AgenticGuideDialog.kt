@@ -164,7 +164,7 @@ fun AgenticGuideDialog(
                         .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Tutup")
+                    Text("Close")
                 }
             }
         }
