@@ -2,6 +2,9 @@ package com.example.data
 
 import com.example.data.BackendProxyClient.withProxyAuth
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -133,6 +136,69 @@ class ChatRepository {
         }
     }
 
+    private fun extractFirstNonBlankField(
+        json: JSONObject,
+        fields: List<String>,
+        ignoreValues: Set<String> = setOf("null", "proxy_active")
+    ): String {
+        fun findIn(obj: JSONObject): String? {
+            for (field in fields) {
+                if (!obj.has(field) || obj.isNull(field)) continue
+                val raw = obj.opt(field)?.toString()?.trim().orEmpty()
+                if (raw.isNotBlank() && ignoreValues.none { raw.equals(it, ignoreCase = true) }) {
+                    return raw
+                }
+            }
+            return null
+        }
+
+        findIn(json)?.let { return it }
+        for (nestedName in listOf("data", "config", "model", "result", "keys")) {
+            val nested = json.optJSONObject(nestedName) ?: continue
+            findIn(nested)?.let { return it }
+        }
+        return ""
+    }
+
+    private fun parseCostPer250Words(raw: String): Double? {
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return null
+        if (trimmed.equals("free", ignoreCase = true) || trimmed.equals("gratis", ignoreCase = true)) {
+            return 0.0
+        }
+        val normalized = trimmed.replace(",", ".")
+        val match = Regex("""\d+(?:\.\d+)?""").find(normalized) ?: return null
+        return match.value.toDoubleOrNull()?.takeIf { it >= 0.0 }
+    }
+
+    private fun fetchProxyKeyMetadataValue(
+        rootUrl: String,
+        firebaseToken: String?,
+        keyParam: String,
+        candidateFields: List<String>
+    ): String {
+        return try {
+            val encodedKey = java.net.URLEncoder.encode(keyParam, "UTF-8")
+            val targetUrl = "$rootUrl/api/keys?model=$encodedKey"
+            val request = Request.Builder()
+                .url(targetUrl)
+                .header("User-Agent", "ChatAssistant-App/1.0")
+                .withProxyAuth("Bearer", firebaseToken)
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return ""
+                val bodyStr = response.body?.string().orEmpty().trim()
+                if (!bodyStr.startsWith("{")) return ""
+                val json = JSONObject(bodyStr)
+                extractFirstNonBlankField(json, candidateFields)
+            }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
     suspend fun fetchDynamicModelConfigsFromProxy(
         baseUrl: String = BackendProxyClient.DEFAULT_PROXY_ROOT,
         params: List<String>
@@ -141,33 +207,178 @@ class ChatRepository {
             try {
                 val rootUrl = BackendProxyClient.normalizeProxyRoot(baseUrl)
                 val firebaseToken = BackendProxyClient.getFirebaseIdToken()
-                val resultMap = mutableMapOf<String, Map<String, String>>()
 
-                for (param in params) {
-                    val encodedModel = java.net.URLEncoder.encode(param, "UTF-8")
-                    val targetUrl = "$rootUrl/api/keys?model=$encodedModel"
-                    val request = Request.Builder()
-                        .url(targetUrl)
-                        .header("User-Agent", "ChatAssistant-App/1.0")
-                        .withProxyAuth("Bearer", firebaseToken)
-                        .get()
-                        .build()
+                val entries: List<Pair<String, Map<String, String>>?> = coroutineScope {
+                    params.map { param ->
+                        async<Pair<String, Map<String, String>>?> {
+                            try {
+                                val encodedModel = java.net.URLEncoder.encode(param, "UTF-8")
+                                val targetUrl = "$rootUrl/api/keys?model=$encodedModel"
+                                val request = Request.Builder()
+                                    .url(targetUrl)
+                                    .header("User-Agent", "ChatAssistant-App/1.0")
+                                    .withProxyAuth("Bearer", firebaseToken)
+                                    .get()
+                                    .build()
 
-                    client.newCall(request).execute().use { response ->
-                        if (response.isSuccessful) {
-                            val bodyStr = response.body?.string() ?: ""
-                            val json = JSONObject(bodyStr)
-                            val targetModel = json.optString("targetModel", "").trim()
-                            val modelId = json.optString("modelId", "").trim()
+                                var resolvedTargetModel = ""
+                                var resolvedModelId = ""
+                                var resolvedDescription = ""
+                                var resolvedRawCost = ""
+                                var hasResponse = false
 
-                            resultMap[param] = mapOf(
-                                "targetModel" to targetModel,
-                                "modelId" to modelId
-                            )
+                                client.newCall(request).execute().use { response ->
+                                    if (response.isSuccessful) {
+                                        val bodyStr = response.body?.string().orEmpty().trim()
+                                        if (bodyStr.startsWith("{")) {
+                                            hasResponse = true
+                                            val json = JSONObject(bodyStr)
+                                            val rawTargetModel = extractFirstNonBlankField(
+                                                json,
+                                                listOf("targetModel", "target_model")
+                                            )
+                                            val rawModelId = extractFirstNonBlankField(
+                                                json,
+                                                listOf("modelId", "model_id", "id")
+                                            )
+
+                                            // Support optional pipe-delimited value: "model-id|description|costPer250Words"
+                                            val packedValue = when {
+                                                rawTargetModel.contains("|") -> rawTargetModel
+                                                rawModelId.contains("|") -> rawModelId
+                                                else -> ""
+                                            }
+                                            if (packedValue.isNotBlank()) {
+                                                val parts = packedValue.split("|").map { it.trim() }
+                                                val cleanId = parts.getOrNull(0).orEmpty()
+                                                resolvedTargetModel = cleanId.ifBlank { rawTargetModel }
+                                                resolvedModelId = if (rawModelId.contains("|")) cleanId else rawModelId.ifBlank { cleanId }
+                                                resolvedDescription = parts.getOrNull(1).orEmpty()
+                                                resolvedRawCost = parts.getOrNull(2).orEmpty()
+                                            } else {
+                                                resolvedTargetModel = rawTargetModel
+                                                resolvedModelId = rawModelId
+                                            }
+
+                                            if (resolvedDescription.isBlank()) {
+                                                resolvedDescription = extractFirstNonBlankField(
+                                                    json,
+                                                    listOf(
+                                                        "description",
+                                                        "subtitle",
+                                                        "desc",
+                                                        "modelDescription",
+                                                        "model_description",
+                                                        "summary"
+                                                    )
+                                                )
+                                            }
+                                            if (resolvedRawCost.isBlank()) {
+                                                resolvedRawCost = extractFirstNonBlankField(
+                                                    json,
+                                                    listOf(
+                                                        "costPer250Words",
+                                                        "cost_per_250_words",
+                                                        "cost250Words",
+                                                        "cost_250_words",
+                                                        "cost250",
+                                                        "cost_250",
+                                                        "tokenCostPer250Words",
+                                                        "token_cost_per_250_words",
+                                                        "tokensPer250Words",
+                                                        "tokens_per_250_words",
+                                                        "tokenPrice",
+                                                        "token_price",
+                                                        "tokenCost",
+                                                        "token_cost",
+                                                        "cost",
+                                                        "price"
+                                                    )
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Fallback: query companion description & cost keys on /api/keys?model=... in parallel
+                                val descDeferred = async {
+                                    if (resolvedDescription.isNotBlank()) {
+                                        resolvedDescription
+                                    } else {
+                                        val descFields = listOf(
+                                            "description",
+                                            "subtitle",
+                                            "desc",
+                                            "modelDescription",
+                                            "model_description",
+                                            "value",
+                                            "targetModel",
+                                            "modelId",
+                                            "key"
+                                        )
+                                        fetchProxyKeyMetadataValue(rootUrl, firebaseToken, "${param}_DESC", descFields)
+                                            .ifBlank {
+                                                fetchProxyKeyMetadataValue(rootUrl, firebaseToken, "${param}_DESCRIPTION", descFields)
+                                            }
+                                    }
+                                }
+
+                                val costDeferred = async {
+                                    if (resolvedRawCost.isNotBlank()) {
+                                        resolvedRawCost
+                                    } else {
+                                        val costFields = listOf(
+                                            "costPer250Words",
+                                            "cost_per_250_words",
+                                            "cost250Words",
+                                            "cost_250_words",
+                                            "cost250",
+                                            "cost_250",
+                                            "tokenCost",
+                                            "tokenPrice",
+                                            "cost",
+                                            "price",
+                                            "value",
+                                            "targetModel",
+                                            "modelId",
+                                            "key"
+                                        )
+                                        fetchProxyKeyMetadataValue(rootUrl, firebaseToken, "${param}_COST_250", costFields)
+                                            .ifBlank {
+                                                fetchProxyKeyMetadataValue(rootUrl, firebaseToken, "${param}_COST", costFields)
+                                            }
+                                            .ifBlank {
+                                                fetchProxyKeyMetadataValue(rootUrl, firebaseToken, "${param}_PRICE", costFields)
+                                            }
+                                    }
+                                }
+
+                                val finalDescription = descDeferred.await().trim()
+                                val finalRawCost = costDeferred.await().trim()
+                                val parsedCost = parseCostPer250Words(finalRawCost)
+
+                                if (hasResponse || finalDescription.isNotBlank() || finalRawCost.isNotBlank()) {
+                                    val entryMap = buildMap<String, String> {
+                                        put("targetModel", resolvedTargetModel)
+                                        put("modelId", resolvedModelId)
+                                        put("description", finalDescription)
+                                        put("rawCost", finalRawCost)
+                                        if (parsedCost != null) {
+                                            put("costPer250Words", parsedCost.toString())
+                                        }
+                                    }
+                                    Pair(param, entryMap)
+                                } else {
+                                    null
+                                }
+                            } catch (_: Exception) {
+                                null
+                            }
                         }
-                    }
+                    }.awaitAll()
                 }
 
+                val resultMap = entries.filterNotNull().toMap()
                 if (resultMap.isEmpty()) {
                     Result.failure(Exception("Failed to fetch model configuration from proxy."))
                 } else {

@@ -125,7 +125,7 @@ fun StudioDebugToggleBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = if (isOpen) "Hide" else "Open Console",
+                    text = if (isOpen) "Hide" else "Show",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
@@ -133,7 +133,7 @@ fun StudioDebugToggleBar(
                 )
                 Icon(
                     imageVector = if (isOpen) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                    contentDescription = if (isOpen) "Close" else "Open",
+                    contentDescription = if (isOpen) "Hide Progress" else "Show Progress",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -276,7 +276,7 @@ fun StudioDebugConsole(
                 if (safeLogText.isBlank()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "> $title terminal active.",
+                            text = "> $title ready.",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.sp,
                             color = Color(0xFF58A6FF)

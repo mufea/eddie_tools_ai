@@ -31,13 +31,21 @@ fun Double.formatTokens(): String {
     }
 }
 
+fun formatTokenCostPer250Words(cost: Double?, fallbackLabel: String = "Free"): String {
+    if (cost == null) return fallbackLabel
+    if (cost <= 0.0) return "Free"
+    val unit = if (cost == 1.0) "Token" else "Tokens"
+    return "${cost.formatTokens()} $unit / 250 words"
+}
+
 data class AiModel(
     val displayName: String,
     val apiValue: String,
     val subtitle: String,
     val provider: String = "OpenAI",
     val isPro: Boolean = false,
-    val tokenPrice: String = "Free"
+    val tokenPrice: String = "Free",
+    val costPer250Words: Double? = null
 )
 typealias GeminiModel = AiModel
 
@@ -48,7 +56,8 @@ val defaultDynamicModels: List<AiModel> = listOf(
         subtitle = "OpenAI flagship reasoning model",
         provider = "OpenAI",
         isPro = false,
-        tokenPrice = "Free"
+        tokenPrice = formatTokenCostPer250Words(2.5),
+        costPer250Words = 2.5
     ),
     AiModel(
         displayName = "GPT mini",
@@ -56,7 +65,8 @@ val defaultDynamicModels: List<AiModel> = listOf(
         subtitle = "OpenAI fast lightweight reasoning model",
         provider = "OpenAI",
         isPro = false,
-        tokenPrice = "Free"
+        tokenPrice = formatTokenCostPer250Words(0.166875),
+        costPer250Words = 0.166875
     ),
     AiModel(
         displayName = "Claude Opus",
@@ -64,7 +74,8 @@ val defaultDynamicModels: List<AiModel> = listOf(
         subtitle = "Anthropic deep reasoning & synthesis model",
         provider = "Anthropic",
         isPro = false,
-        tokenPrice = "Free"
+        tokenPrice = formatTokenCostPer250Words(0.9375),
+        costPer250Words = 0.9375
     ),
     AiModel(
         displayName = "Claude Sonnet",
@@ -72,7 +83,8 @@ val defaultDynamicModels: List<AiModel> = listOf(
         subtitle = "Anthropic high-intelligence balanced model",
         provider = "Anthropic",
         isPro = false,
-        tokenPrice = "Free"
+        tokenPrice = formatTokenCostPer250Words(0.9375),
+        costPer250Words = 0.9375
     ),
     AiModel(
         displayName = "Deepseek",
@@ -80,7 +92,8 @@ val defaultDynamicModels: List<AiModel> = listOf(
         subtitle = "DeepSeek code & reasoning intelligence",
         provider = "Deepseek",
         isPro = false,
-        tokenPrice = "Free"
+        tokenPrice = formatTokenCostPer250Words(0.025),
+        costPer250Words = 0.025
     ),
     AiModel(
         displayName = "Grok",
@@ -88,7 +101,8 @@ val defaultDynamicModels: List<AiModel> = listOf(
         subtitle = "xAI conversational intelligence",
         provider = "Xai",
         isPro = false,
-        tokenPrice = "Free"
+        tokenPrice = formatTokenCostPer250Words(0.6875),
+        costPer250Words = 0.6875
     )
 )
 
@@ -188,7 +202,9 @@ data class ChatUiState(
     val sessions: List<ChatSession> = emptyList(),
     val currentSessionId: String = "",
     val isLoading: Boolean = false,
-    val selectedModel: AiModel = availableModels[0],
+    val availableModels: List<AiModel> = defaultDynamicModels,
+    val isRefreshingModels: Boolean = false,
+    val selectedModel: AiModel = defaultDynamicModels[0],
     val customModels: List<AiModel> = emptyList(),
     val customSystemInstruction: String = "You are Prof Eddie, a helpful and expert AI Assistant. Please use English by default or the user's requested language, with Markdown formatting for easy reading.",
     val customApiKey: String = "",
@@ -485,11 +501,36 @@ class ChatViewModel(
         }
     }
 
+    private fun resolveProxyModelCost(
+        configMapEntry: Map<String, String>,
+        defaultCostPer250Words: Double
+    ): Pair<Double, String> {
+        val parsedNumeric = configMapEntry["costPer250Words"]?.toDoubleOrNull()
+        val rawCost = configMapEntry["rawCost"].orEmpty().trim()
+        return when {
+            parsedNumeric != null -> {
+                parsedNumeric to formatTokenCostPer250Words(parsedNumeric)
+            }
+            rawCost.equals("free", ignoreCase = true) || rawCost.equals("gratis", ignoreCase = true) -> {
+                0.0 to "Free"
+            }
+            rawCost.isNotBlank() -> {
+                val normalizedRaw = rawCost
+                    .replace(Regex("""\bkata\b""", RegexOption.IGNORE_CASE), "words")
+                defaultCostPer250Words to normalizedRaw
+            }
+            else -> {
+                defaultCostPer250Words to formatTokenCostPer250Words(defaultCostPer250Words)
+            }
+        }
+    }
+
     fun fetchDynamicModelsFromProxy(
         url: String = _uiState.value.proxyBaseUrl,
         onResult: ((Boolean, List<AiModel>?, String) -> Unit)? = null
     ) {
         viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshingModels = true) }
             val params = listOf(
                 "OPENAI_MODEL_GPT",
                 "OPENAI_MODEL_GPT_MINI",
@@ -503,95 +544,85 @@ class ChatViewModel(
             result.onSuccess { configMap ->
                 val newModels = mutableListOf<AiModel>()
 
-                // 1. GPT
-                configMap["OPENAI_MODEL_GPT"]?.let { c ->
-                    val targetModel = c["targetModel"]?.takeIf { it.isNotBlank() } ?: "gpt-5-2025-08-07"
-                    newModels.add(
-                        AiModel(
-                            displayName = "GPT",
-                            apiValue = targetModel,
-                            subtitle = "OpenAI flagship reasoning model",
-                            provider = "OpenAI",
-                            isPro = false,
-                            tokenPrice = "Free"
-                        )
+                fun buildProxyModel(
+                    key: String,
+                    displayName: String,
+                    defaultApiValue: String,
+                    defaultSubtitle: String,
+                    provider: String,
+                    defaultCostPer250Words: Double
+                ): AiModel? {
+                    val c = configMap[key] ?: return null
+                    val targetModel = c["targetModel"]?.takeIf { it.isNotBlank() }
+                        ?: c["modelId"]?.takeIf { it.isNotBlank() }
+                        ?: defaultApiValue
+                    val description = c["description"]?.takeIf { it.isNotBlank() }
+                        ?: defaultSubtitle
+                    val (resolvedCost, resolvedPriceLabel) = resolveProxyModelCost(c, defaultCostPer250Words)
+                    return AiModel(
+                        displayName = displayName,
+                        apiValue = targetModel,
+                        subtitle = description,
+                        provider = provider,
+                        isPro = false,
+                        tokenPrice = resolvedPriceLabel,
+                        costPer250Words = resolvedCost
                     )
                 }
 
-                // 2. GPT mini
-                configMap["OPENAI_MODEL_GPT_MINI"]?.let { c ->
-                    val targetModel = c["targetModel"]?.takeIf { it.isNotBlank() } ?: "gpt-5-mini-2025-08-07"
-                    newModels.add(
-                        AiModel(
-                            displayName = "GPT mini",
-                            apiValue = targetModel,
-                            subtitle = "OpenAI fast lightweight reasoning model",
-                            provider = "OpenAI",
-                            isPro = false,
-                            tokenPrice = "Free"
-                        )
-                    )
-                }
+                buildProxyModel(
+                    key = "OPENAI_MODEL_GPT",
+                    displayName = "GPT",
+                    defaultApiValue = "gpt-5-2025-08-07",
+                    defaultSubtitle = "OpenAI flagship reasoning model",
+                    provider = "OpenAI",
+                    defaultCostPer250Words = 2.5
+                )?.let { newModels.add(it) }
 
-                // 3. Claude Opus
-                configMap["ANTHROPIC_MODEL_OPUS"]?.let { c ->
-                    val targetModel = c["targetModel"]?.takeIf { it.isNotBlank() } ?: "claude-opus-5"
-                    newModels.add(
-                        AiModel(
-                            displayName = "Claude Opus",
-                            apiValue = targetModel,
-                            subtitle = "Anthropic deep reasoning & synthesis model",
-                            provider = "Anthropic",
-                            isPro = false,
-                            tokenPrice = "Free"
-                        )
-                    )
-                }
+                buildProxyModel(
+                    key = "OPENAI_MODEL_GPT_MINI",
+                    displayName = "GPT mini",
+                    defaultApiValue = "gpt-5-mini-2025-08-07",
+                    defaultSubtitle = "OpenAI fast lightweight reasoning model",
+                    provider = "OpenAI",
+                    defaultCostPer250Words = 0.166875
+                )?.let { newModels.add(it) }
 
-                // 4. Claude Sonnet
-                configMap["ANTHROPIC_MODEL_SONET"]?.let { c ->
-                    val targetModel = c["targetModel"]?.takeIf { it.isNotBlank() } ?: "claude-sonnet-5"
-                    newModels.add(
-                        AiModel(
-                            displayName = "Claude Sonnet",
-                            apiValue = targetModel,
-                            subtitle = "Anthropic high-intelligence balanced model",
-                            provider = "Anthropic",
-                            isPro = false,
-                            tokenPrice = "Free"
-                        )
-                    )
-                }
+                buildProxyModel(
+                    key = "ANTHROPIC_MODEL_OPUS",
+                    displayName = "Claude Opus",
+                    defaultApiValue = "claude-opus-5",
+                    defaultSubtitle = "Anthropic deep reasoning & synthesis model",
+                    provider = "Anthropic",
+                    defaultCostPer250Words = 0.9375
+                )?.let { newModels.add(it) }
 
-                // 5. Deepseek
-                configMap["DEEPSEEK_MODEL"]?.let { c ->
-                    val targetModel = c["targetModel"]?.takeIf { it.isNotBlank() } ?: "deepseek-chat"
-                    newModels.add(
-                        AiModel(
-                            displayName = "Deepseek",
-                            apiValue = targetModel,
-                            subtitle = "DeepSeek code & reasoning intelligence",
-                            provider = "Deepseek",
-                            isPro = false,
-                            tokenPrice = "Free"
-                        )
-                    )
-                }
+                buildProxyModel(
+                    key = "ANTHROPIC_MODEL_SONET",
+                    displayName = "Claude Sonnet",
+                    defaultApiValue = "claude-sonnet-5",
+                    defaultSubtitle = "Anthropic high-intelligence balanced model",
+                    provider = "Anthropic",
+                    defaultCostPer250Words = 0.9375
+                )?.let { newModels.add(it) }
 
-                // 6. Grok
-                configMap["XAI_MODEL_GROK"]?.let { c ->
-                    val targetModel = c["targetModel"]?.takeIf { it.isNotBlank() } ?: "grok-4.3"
-                    newModels.add(
-                        AiModel(
-                            displayName = "Grok",
-                            apiValue = targetModel,
-                            subtitle = "xAI conversational intelligence",
-                            provider = "Xai",
-                            isPro = false,
-                            tokenPrice = "Free"
-                        )
-                    )
-                }
+                buildProxyModel(
+                    key = "DEEPSEEK_MODEL",
+                    displayName = "Deepseek",
+                    defaultApiValue = "deepseek-chat",
+                    defaultSubtitle = "DeepSeek code & reasoning intelligence",
+                    provider = "Deepseek",
+                    defaultCostPer250Words = 0.025
+                )?.let { newModels.add(it) }
+
+                buildProxyModel(
+                    key = "XAI_MODEL_GROK",
+                    displayName = "Grok",
+                    defaultApiValue = "grok-4.3",
+                    defaultSubtitle = "xAI conversational intelligence",
+                    provider = "Xai",
+                    defaultCostPer250Words = 0.6875
+                )?.let { newModels.add(it) }
 
                 if (newModels.isNotEmpty()) {
                     availableModels = newModels
@@ -599,17 +630,25 @@ class ChatViewModel(
 
                     _uiState.update { state ->
                         val currentSelected = state.selectedModel
-                        val updatedSelected = newModels.firstOrNull { it.displayName == currentSelected.displayName || it.apiValue == currentSelected.apiValue }
+                        val updatedSelected = newModels.firstOrNull {
+                            it.displayName == currentSelected.displayName || it.apiValue == currentSelected.apiValue
+                        } ?: state.customModels.firstOrNull { it.apiValue == currentSelected.apiValue }
                             ?: newModels.firstOrNull()
                             ?: currentSelected
-                        state.copy(selectedModel = updatedSelected)
+                        state.copy(
+                            availableModels = newModels,
+                            selectedModel = updatedSelected,
+                            isRefreshingModels = false
+                        )
                     }
 
                     onResult?.invoke(true, newModels, "Loaded ${newModels.size} models from Eddie proxy successfully!")
                 } else {
+                    _uiState.update { it.copy(isRefreshingModels = false) }
                     onResult?.invoke(false, null, "No models found from proxy.")
                 }
             }.onFailure { err ->
+                _uiState.update { it.copy(isRefreshingModels = false) }
                 onResult?.invoke(false, null, BackendProxyClient.sanitizeForDisplay(err.localizedMessage ?: "Failed to load models from proxy.", url))
             }
         }
@@ -718,6 +757,7 @@ class ChatViewModel(
         _uiState.update { state ->
             state.copy(
                 currentUserProfile = initialProfile,
+                availableModels = availableModels,
                 customModels = loadedCustomModels,
                 selectedModel = initialSelectedModel,
                 customApiKey = "",
@@ -1508,6 +1548,9 @@ class ChatViewModel(
                     put("provider", m.provider)
                     put("isPro", m.isPro)
                     put("tokenPrice", m.tokenPrice)
+                    if (m.costPer250Words != null) {
+                        put("costPer250Words", m.costPer250Words)
+                    }
                 }
                 arr.put(obj)
             }
@@ -1525,6 +1568,7 @@ class ChatViewModel(
             val arr = JSONArray(json)
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
+                val savedCost = obj.optDouble("costPer250Words", Double.NaN).takeIf { !it.isNaN() }
                 list.add(
                     AiModel(
                         displayName = obj.optString("displayName", ""),
@@ -1532,7 +1576,8 @@ class ChatViewModel(
                         subtitle = obj.optString("subtitle", ""),
                         provider = obj.optString("provider", "OpenAI"),
                         isPro = obj.optBoolean("isPro", false),
-                        tokenPrice = obj.optString("tokenPrice", "Free")
+                        tokenPrice = obj.optString("tokenPrice", formatTokenCostPer250Words(savedCost)),
+                        costPer250Words = savedCost
                     )
                 )
             }
@@ -1555,6 +1600,9 @@ class ChatViewModel(
                     put("provider", m.provider)
                     put("isPro", m.isPro)
                     put("tokenPrice", m.tokenPrice)
+                    if (m.costPer250Words != null) {
+                        put("costPer250Words", m.costPer250Words)
+                    }
                 }
                 arr.put(obj)
             }
@@ -1572,14 +1620,33 @@ class ChatViewModel(
             val arr = JSONArray(json)
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
+                val displayName = obj.optString("displayName", "")
+                val apiValue = obj.optString("apiValue", "")
+                val fallbackDefault = defaultDynamicModels.firstOrNull {
+                    it.displayName.equals(displayName, ignoreCase = true) ||
+                        it.apiValue.equals(apiValue, ignoreCase = true)
+                }
+                val hasSavedCost = obj.has("costPer250Words") && !obj.isNull("costPer250Words")
+                val savedCost = if (hasSavedCost) {
+                    obj.optDouble("costPer250Words", Double.NaN).takeIf { !it.isNaN() }
+                } else {
+                    fallbackDefault?.costPer250Words
+                }
+                val rawPrice = obj.optString("tokenPrice", "").trim()
+                val resolvedPrice = if (!hasSavedCost && (rawPrice.isBlank() || rawPrice.equals("Free", ignoreCase = true)) && savedCost != null) {
+                    formatTokenCostPer250Words(savedCost)
+                } else {
+                    rawPrice.ifBlank { formatTokenCostPer250Words(savedCost) }
+                }
                 list.add(
                     AiModel(
-                        displayName = obj.optString("displayName", ""),
-                        apiValue = obj.optString("apiValue", ""),
-                        subtitle = obj.optString("subtitle", ""),
-                        provider = obj.optString("provider", "OpenAI"),
+                        displayName = displayName,
+                        apiValue = apiValue,
+                        subtitle = obj.optString("subtitle", fallbackDefault?.subtitle.orEmpty()),
+                        provider = obj.optString("provider", fallbackDefault?.provider ?: "OpenAI"),
                         isPro = obj.optBoolean("isPro", false),
-                        tokenPrice = obj.optString("tokenPrice", "Free")
+                        tokenPrice = resolvedPrice,
+                        costPer250Words = savedCost
                     )
                 )
             }
@@ -2921,6 +2988,13 @@ class ChatViewModel(
     fun calculateTextResponseTokenCost(apiValue: String, text: String): Double {
         val words = countWords(text)
         if (words == 0) return 0.0
+        val matchedModel = (_uiState.value.availableModels + _uiState.value.customModels)
+            .firstOrNull { it.apiValue.equals(apiValue, ignoreCase = true) }
+        val dynamicCostPer250 = matchedModel?.costPer250Words
+        if (dynamicCostPer250 != null) {
+            if (dynamicCostPer250 <= 0.0) return 0.0
+            return kotlin.math.ceil(words.toDouble() / 25.0) * (dynamicCostPer250 / 10.0)
+        }
         val v = apiValue.lowercase()
         return when {
             v.contains("mini") -> {
