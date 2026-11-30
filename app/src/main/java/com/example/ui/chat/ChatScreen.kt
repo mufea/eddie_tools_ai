@@ -945,23 +945,6 @@ fun ChatScreen(
                     onProviderChange = { provider -> viewModel.selectVisionProvider(provider) },
                     onModelChange = { model -> viewModel.selectVisionModel(model) }
                 )
-            } else if (activeTab == "photo_tourism_ar_guide") {
-                EddiePhotoTourismView(
-                    uiState = uiState,
-                    paddingValues = paddingValues,
-                    onImageSelected = { uri, bitmap ->
-                        viewModel.selectArImage(uri, bitmap)
-                    },
-                    onScanClick = { prompt ->
-                        viewModel.scanArImage(prompt)
-                    },
-                    onSearchFactClick = { query ->
-                        viewModel.searchArFact(query)
-                    },
-                    onSetTtsSpeaking = { speaking ->
-                        viewModel.setArTtsSpeaking(speaking)
-                    }
-                )
             } else if (activeTab == "doc_intelligence") {
                 EddieDocumentIntelligenceView(
                     uiState = uiState,
@@ -1011,15 +994,6 @@ fun ChatScreen(
                     onClear = { viewModel.clearResearch() },
                     onShare = { report -> shareMessage(report) }
                 )
-            } else if (activeTab == "sfx_generator") {
-                EddieSfxGeneratorView(
-                    uiState = uiState,
-                    paddingValues = paddingValues,
-                    onGenerateSfx = { prompt, cat, dur -> viewModel.generateSfx(prompt, cat, dur) },
-                    onPlaySfx = { viewModel.playSynthesizedSfx() },
-                    onClear = { viewModel.clearSfx() }
-                )
-
             } else if (activeTab == "ai_writer") {
                 EddieAiWriterView(
                     uiState = uiState,
