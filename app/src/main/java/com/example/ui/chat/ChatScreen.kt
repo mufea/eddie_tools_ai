@@ -11106,7 +11106,7 @@ fun EddieMusicGeneratorView(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "🪙 $estimatedTokens Tokens",
+                        text = "$estimatedTokens Tokens",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -11122,7 +11122,7 @@ fun EddieMusicGeneratorView(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(
-                    text = "Start AI Music Generation 🎵 ($estimatedTokens Tokens)",
+                    text = "Start AI Music Generation ($estimatedTokens Tokens)",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -11175,7 +11175,7 @@ fun EddieMusicGeneratorView(
 
         // Music Studio Debug Window
         StudioDebugToggleBar(
-            title = "🛠️ Debug Window (Music Studio)",
+            title = "Debug Window (Music Studio)",
             isOpen = showMusicDebugWindow,
             onToggle = { showMusicDebugWindow = !showMusicDebugWindow },
             hasLogs = uiState.musicGenLog.isNotBlank(),
@@ -11365,7 +11365,7 @@ fun EddieMusicGeneratorView(
                                             Toast.makeText(context, "Downloading music...", Toast.LENGTH_SHORT).show()
                                             downloadAndroidMusic(context, music.musicUrl, music.id) { path ->
                                                 if (path != null) {
-                                                    Toast.makeText(context, "Saved music to $path 📥", Toast.LENGTH_LONG).show()
+                                                    Toast.makeText(context, "Saved music to $path", Toast.LENGTH_LONG).show()
                                                 } else {
                                                     Toast.makeText(context, "Failed to download music", Toast.LENGTH_SHORT).show()
                                                 }
@@ -11533,13 +11533,13 @@ fun EddieImageEditorDialog(
     val textColors = listOf("White", "Black", "Gold", "Neon Green", "Hot Pink", "Cyan")
     val aspects = listOf("Original", "1:1 Square", "16:9 Landscape", "9:16 Portrait", "4:3 Classic")
     val frames = listOf("None", "Polaroid", "Film Strip", "Classic Gold", "Neon Border", "Cyber Outline", "Vibrant Rainbow")
-    val stickers = listOf("None", "🔥 TRENDING", "🎨 AI MASTERPIECE", "🔒 EXCLUSIVE", "🕶️ RETRO", "✨ GLOW", "🌟 ULTRA PRO")
+    val stickers = listOf("None", "TRENDING", "AI MASTERPIECE", "EXCLUSIVE", "RETRO", "GLOW", "ULTRA PRO")
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismissRequest() },
         title = {
             Text(
-                text = "Eddie AI Image Studio Pro 🎨",
+                text = "Eddie AI Image Studio Pro",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             )
         },
@@ -11721,7 +11721,7 @@ fun EddieImageEditorDialog(
                                     .fillMaxSize()
                                     .background(
                                         when (activeOverlayTexture) {
-                                            "Light Leak ⚡" -> androidx.compose.ui.graphics.Brush.radialGradient(
+                                            "Light Leak" -> androidx.compose.ui.graphics.Brush.radialGradient(
                                                 colors = listOf(
                                                     Color(0xFFFF8A00).copy(alpha = overlayTextureOpacity * 0.8f),
                                                     Color(0xFFFF007F).copy(alpha = overlayTextureOpacity * 0.4f),
@@ -11730,7 +11730,7 @@ fun EddieImageEditorDialog(
                                                 center = androidx.compose.ui.geometry.Offset(0f, 0f),
                                                 radius = 600f
                                             )
-                                            "Starry Galaxy 🌌" -> androidx.compose.ui.graphics.Brush.radialGradient(
+                                            "Starry Galaxy" -> androidx.compose.ui.graphics.Brush.radialGradient(
                                                 colors = listOf(
                                                     Color(0xFF8B00FF).copy(alpha = overlayTextureOpacity * 0.5f),
                                                     Color(0xFF00FFFF).copy(alpha = overlayTextureOpacity * 0.3f),
@@ -11739,14 +11739,14 @@ fun EddieImageEditorDialog(
                                                 ),
                                                 radius = 800f
                                             )
-                                            "Rain Droplets 💧" -> androidx.compose.ui.graphics.Brush.verticalGradient(
+                                            "Rain Droplets" -> androidx.compose.ui.graphics.Brush.verticalGradient(
                                                 colors = listOf(
                                                     Color(0xFFD0E1FD).copy(alpha = overlayTextureOpacity * 0.3f),
                                                     Color(0xFF4A90E2).copy(alpha = overlayTextureOpacity * 0.15f),
                                                     Color(0xFF1F3B68).copy(alpha = overlayTextureOpacity * 0.4f)
                                                 )
                                             )
-                                            "Vintage Film Grain 📽️" -> androidx.compose.ui.graphics.Brush.linearGradient(
+                                            "Vintage Film Grain" -> androidx.compose.ui.graphics.Brush.linearGradient(
                                                 colors = listOf(
                                                     Color(0xFF5A4D41).copy(alpha = overlayTextureOpacity * 0.25f),
                                                     Color(0xFFE4D3C1).copy(alpha = overlayTextureOpacity * 0.15f),
@@ -12020,7 +12020,7 @@ fun EddieImageEditorDialog(
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                                     ) {
-                                        Text("🔄 Rotate 90°", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                        Text("Rotate 90°", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                     }
                                     // Flip Horizontal
                                     Button(
@@ -12031,7 +12031,7 @@ fun EddieImageEditorDialog(
                                             contentColor = if (isFlippedHorizontal) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     ) {
-                                        Text("↔️ Flip H", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                        Text("Flip H", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                     }
                                     // Flip Vertical
                                     Button(
@@ -12042,7 +12042,7 @@ fun EddieImageEditorDialog(
                                             contentColor = if (isFlippedVertical) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     ) {
-                                        Text("↕️ Flip V", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                                        Text("Flip V", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                                     }
                                 }
                             }
@@ -12221,7 +12221,7 @@ fun EddieImageEditorDialog(
 
                     "Brush & Draw" -> {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Interactive Studio Brush 🖌️", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                            Text("Interactive Studio Brush", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                             Text("Drag on the preview canvas above to add vector layers, signatures or annotations.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             
                             // Brush color options
@@ -12286,7 +12286,7 @@ fun EddieImageEditorDialog(
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
                                 ) {
-                                    Text("↩️ Undo Stroke")
+                                    Text("Undo Stroke")
                                 }
                                 Button(
                                     onClick = { drawingStrokes.clear() },
@@ -12294,7 +12294,7 @@ fun EddieImageEditorDialog(
                                     modifier = Modifier.weight(1f),
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer)
                                 ) {
-                                    Text("🗑️ Clear Canvas")
+                                    Text("Clear Canvas")
                                 }
                             }
                         }
@@ -12302,10 +12302,10 @@ fun EddieImageEditorDialog(
 
                     "Overlays" -> {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Text("Double Exposure Texture Overlays 🌌", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                            Text("Double Exposure Texture Overlays", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                             Text("Infuse artistic camera flares and ambient exposure patterns onto your artwork.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             
-                            val overlayTextures = listOf("None", "Light Leak ⚡", "Starry Galaxy 🌌", "Rain Droplets 💧", "Vintage Film Grain 📽️")
+                            val overlayTextures = listOf("None", "Light Leak", "Starry Galaxy", "Rain Droplets", "Vintage Film Grain")
                             
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -12360,7 +12360,7 @@ fun EddieImageEditorDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("Edge Vignette Shadow 🖤", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                                    Text("Edge Vignette Shadow", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
                                     Text("Add photographic dark radial shadow around borders", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(checked = vignetteEnabled, onCheckedChange = { vignetteEnabled = it })
@@ -12377,7 +12377,7 @@ fun EddieImageEditorDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("Lens Tilt-Shift Blur 💧", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                                    Text("Lens Tilt-Shift Blur", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
                                     Text("Softly defocus top and bottom areas to create depth of field", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Switch(checked = blurOverlayEnabled, onCheckedChange = { blurOverlayEnabled = it })
@@ -12508,7 +12508,7 @@ fun EddieImageEditorDialog(
                         }
                     }
                 ) {
-                    Text("Export & Save 🎨")
+                    Text("Export & Save")
                 }
             }
         },
@@ -13273,13 +13273,13 @@ fun EddieVideoEditorDialog(
 
     val speeds = listOf("0.5x (Slow-mo)", "1.0x (Normal)", "1.5x (Fast)", "2.0x (Hyperlapse)")
     val transitions = listOf("None", "Fade In/Out", "Cross Dissolve", "Glitch Shift", "Zoom Wave")
-    val soundtracks = listOf("Mute Sound", "Synthwave Pulse ⚡", "Lofi Sunset Chill 🌅", "Cinematic Orchestral 🎻", "Heavy Cyber Techno 🎹")
+    val soundtracks = listOf("Mute Sound", "Synthwave Pulse", "Lofi Sunset Chill", "Cinematic Orchestral", "Heavy Cyber Techno")
 
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismissRequest() },
         title = {
             Text(
-                text = "Eddie AI Video Editing Studio 🎬",
+                text = "Eddie AI Video Editing Studio",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
         },
@@ -13533,7 +13533,7 @@ fun EddieVideoEditorDialog(
                         }
                     }
                 ) {
-                    Text("Compile & Save 🚀")
+                    Text("Compile & Save")
                 }
             }
         },
@@ -13573,7 +13573,7 @@ fun EddieMusicEditorDialog(
 
     val scope = rememberCoroutineScope()
 
-    val eqs = listOf("Balanced", "Bass Booster 🔥", "Vocal Clarity 🎤", "Treble Sparkle ✨", "Room Echo Delay 📻")
+    val eqs = listOf("Balanced", "Bass Booster", "Vocal Clarity", "Treble Sparkle", "Room Echo Delay")
     val tempos = listOf("85% (Slow Mix)", "100% (Normal)", "115% (Double-Pulse)", "130% (Speedup)")
 
     AlertDialog(
@@ -13655,7 +13655,7 @@ fun EddieMusicEditorDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Main Vocal Volume 🎤", style = MaterialTheme.typography.labelMedium)
+                            Text("Main Vocal Volume", style = MaterialTheme.typography.labelMedium)
                             Text("${(vocalVolume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         Slider(value = vocalVolume, onValueChange = { vocalVolume = it }, valueRange = 0f..1.2f)
@@ -13667,7 +13667,7 @@ fun EddieMusicEditorDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Drums / Percussion Beats 🥁", style = MaterialTheme.typography.labelMedium)
+                            Text("Drums / Percussion Beats", style = MaterialTheme.typography.labelMedium)
                             Text("${(beatVolume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         Slider(value = beatVolume, onValueChange = { beatVolume = it }, valueRange = 0f..1.2f)
@@ -13679,7 +13679,7 @@ fun EddieMusicEditorDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Melody / Instrumental Leads 🎹", style = MaterialTheme.typography.labelMedium)
+                            Text("Melody / Instrumental Leads", style = MaterialTheme.typography.labelMedium)
                             Text("${(melodyVolume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         Slider(value = melodyVolume, onValueChange = { melodyVolume = it }, valueRange = 0f..1.2f)
@@ -13691,7 +13691,7 @@ fun EddieMusicEditorDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Ambience Pads & FX 🌌", style = MaterialTheme.typography.labelMedium)
+                            Text("Ambience Pads & FX", style = MaterialTheme.typography.labelMedium)
                             Text("${(ambienceVolume * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                         Slider(value = ambienceVolume, onValueChange = { ambienceVolume = it }, valueRange = 0f..1.2f)
@@ -13832,7 +13832,7 @@ fun EddieMusicEditorDialog(
                         }
                     }
                 ) {
-                    Text("Remix & Save Track 🎚️")
+                    Text("Remix & Save Track")
                 }
             }
         },
@@ -14210,7 +14210,7 @@ fun AlibabaWanParametersCard(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.height(56.dp)
                 ) {
-                    Text("Random 🎲")
+                    Text("Random")
                 }
             }
         }
@@ -14342,7 +14342,7 @@ fun PixVerseEngineParametersCard(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.height(56.dp)
                 ) {
-                    Text("Random 🎲")
+                    Text("Random")
                 }
             }
         }
@@ -15006,7 +15006,7 @@ fun VeoEngineParametersCard(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.height(56.dp)
                 ) {
-                    Text("Random 🎲")
+                    Text("Random")
                 }
             }
         }
@@ -15256,7 +15256,7 @@ fun KlingEngineParametersCard(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = "Voice Control 🎙️",
+                                    text = "Voice Control",
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -15324,7 +15324,7 @@ fun KlingEngineParametersCard(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Custom Elements 🧱",
+                                    text = "Custom Elements",
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -15488,7 +15488,7 @@ fun KlingEngineParametersCard(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = "Voice Control 🎙️",
+                                    text = "Voice Control",
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
