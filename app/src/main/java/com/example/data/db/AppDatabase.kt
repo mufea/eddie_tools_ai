@@ -105,7 +105,7 @@ interface ChatDao {
     @Query("SELECT * FROM chat_sessions WHERE userEmail = :email ORDER BY timestamp DESC")
     fun getSessionsForUser(email: String): Flow<List<ChatSessionEntity>>
 
-    // Menggunakan Upsert agar update sesi tidak memicu DELETE + CASCADE pada chat_messages
+    // Use Upsert so session updates do not trigger DELETE + CASCADE on chat_messages
     @Upsert
     suspend fun insertSession(session: ChatSessionEntity)
 
@@ -121,7 +121,7 @@ interface ChatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessageInternal(message: ChatMessageEntity)
 
-    // Menjamin parent ChatSessionEntity selalu ada sebelum menyimpan ChatMessageEntity
+    // Ensure parent ChatSessionEntity exists before inserting ChatMessageEntity
     @Transaction
     suspend fun insertMessage(message: ChatMessageEntity) {
         insertSessionIfAbsent(

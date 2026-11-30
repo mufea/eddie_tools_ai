@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -114,7 +115,12 @@ fun EddieAiCodeStudioView(
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("🛠️", fontSize = 24.sp)
+                        Icon(
+                            imageVector = Icons.Default.Build,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -158,10 +164,13 @@ fun EddieAiCodeStudioView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (uiState.isSubscribed) "👑" else "⚡",
-                                fontSize = 16.sp,
-                                modifier = Modifier.padding(end = 8.dp)
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = null,
+                                tint = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFD48200),
+                                modifier = Modifier
+                                    .padding(end = 6.dp)
+                                    .size(18.dp)
                             )
                             Text(
                                 text = if (uiState.isSubscribed) "Status: Eddie Developer PRO" else "Status: Free Trial",
@@ -200,7 +209,7 @@ fun EddieAiCodeStudioView(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
 
-            // STEP 1: PILIH BAHASA PEMROGRAMAN
+            // STEP 1: CHOOSE PROGRAMMING LANGUAGE
             Text(
                 text = "1. Choose Programming Language",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
@@ -263,7 +272,7 @@ fun EddieAiCodeStudioView(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // STEP 2: PILIH KATAGORI TUGAS / ACTION
+            // STEP 2: CHOOSE TASK / ACTION CATEGORY
             Text(
                 text = "2. Choose AI-Code Task Type",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),

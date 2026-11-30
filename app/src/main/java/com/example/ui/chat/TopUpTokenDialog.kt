@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -90,7 +91,12 @@ fun TopUpTokenDialog(
                             modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("🪙", fontSize = 20.sp)
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFFB100),
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -174,7 +180,7 @@ fun TopUpTokenDialog(
                             )
                         }
                         Text(
-                            text = "${uiState.getFormattedTokens()}",
+                            text = "${uiState.getFormattedTokens()} Tokens",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = Color(0xFFFFB100)
                         )
@@ -184,7 +190,7 @@ fun TopUpTokenDialog(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 // Step 1: Select 5 Proxy Packages
-                FlowStepHeader(stepNumber = 1, title = "Select a Token Top-Up Package")
+                FlowStepHeader(stepNumber = 1, title = "Select Token Top-Up Package")
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,7 +206,7 @@ fun TopUpTokenDialog(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Step 2: Payment Method Selection
-                FlowStepHeader(stepNumber = 2, title = "Payment Methods (Sandbox)")
+                FlowStepHeader(stepNumber = 2, title = "Payment Method (Sandbox)")
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
@@ -286,9 +292,9 @@ fun TopUpTokenDialog(
                         ) {
                             Text(
                                 text = if (uiState.currentUserProfile == null) {
-                                    "AUTHENTICATION REQUIRED!\n\n> You must Sign In / Sign Up first before doing a Token Top Up."
+                                    "AUTHENTICATION REQUIRED!\n\n> You must sign in or register an account before topping up tokens."
                                 } else if (simulationLog.isEmpty()) {
-                                    "Ready for sandbox top-up checkout...\nPackage: ${selectedPackage.name} (+${selectedPackage.tokens} Tokens)\n Press the button below to process."
+                                    "Ready for sandbox top-up checkout...\nPackage: ${selectedPackage.name} (+${selectedPackage.tokens} Tokens)\nPress the button below to process."
                                 } else {
                                     simulationLog
                                 },
@@ -333,7 +339,7 @@ fun TopUpTokenDialog(
                                         isSimulating = false
                                         Toast.makeText(
                                             context,
-                                            "Top-up successful! +${selectedPackage.tokens} token added to your account.",
+                                            "Top-up successful! +${selectedPackage.tokens} tokens added to your account.",
                                             Toast.LENGTH_LONG
                                         ).show()
                                         onDismiss()
@@ -385,7 +391,7 @@ fun TopUpTokenDialog(
                         Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Secure Sandbox • The package list is automatically synchronized from the proxy server. No real-money withdrawals.",
+                            text = "Secure Sandbox • Package list is automatically synced from the proxy server. No real charges are made.",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 14.sp

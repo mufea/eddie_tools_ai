@@ -7,15 +7,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -56,7 +61,12 @@ fun AgenticGuideDialog(
                             modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("⚡", fontSize = 20.sp)
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = Color(0xFF0F766E),
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
                         Column {
@@ -66,7 +76,7 @@ fun AgenticGuideDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Prof. Eddie’s autonomous features & smart shortcuts",
+                                text = "Autonomous capabilities & smart shortcuts in Prof Eddie",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -81,7 +91,7 @@ fun AgenticGuideDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Tutup",
+                            contentDescription = "Close",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -99,10 +109,10 @@ fun AgenticGuideDialog(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AgenticFeatureCard(
-                        icon = "🌐",
-                        title = "Auto Web Search (Independent Browsing)",
-                        description = "Automatically searches for real-time information on the internet when a prompt discusses current events, weather, stocks, or markets, or when it uses keywords such as search, news, weather, or stock.",
-                        triggerHint = "Keyword: search, news, weather, stock, market",
+                        icon = Icons.Default.Search,
+                        title = "Auto Web Search (Autonomous Browsing)",
+                        description = "Automatically searches for real-time web information when your prompt asks about breaking news, weather, stocks, markets, or keywords such as search, news, weather, or stock.",
+                        triggerHint = "Keywords: search, news, weather, stock, market",
                         samplePrompt = "Search latest AI technology news today",
                         accentColor = Color(0xFF0F766E),
                         testTag = "try_agentic_search_button",
@@ -113,11 +123,11 @@ fun AgenticGuideDialog(
                     )
 
                     AgenticFeatureCard(
-                        icon = "🧠",
+                        icon = Icons.Default.Info,
                         title = "Smart Long-Term Memory",
-                        description = "Automatically extracts and remembers your important preferences or context in the background for future conversations. Manage stored memories via the Memory button in the sidebar.",
+                        description = "Automatically extracts and remembers your key preferences and context in the background for future conversations. Manage saved memories via the Memory button in the sidebar.",
                         triggerHint = "Automatically active in the background",
-                        samplePrompt = "Keep in mind that I prefer concise explanations with Kotlin code examples",
+                        samplePrompt = "Remember that I prefer concise explanations with Kotlin code examples",
                         accentColor = Color(0xFF4F46E5),
                         testTag = "try_agentic_memory_button",
                         onTryPrompt = {
@@ -127,11 +137,11 @@ fun AgenticGuideDialog(
                     )
 
                     AgenticFeatureCard(
-                        icon = "✉️",
+                        icon = Icons.Default.Email,
                         title = "Action-to-API Automation (Email & WhatsApp)",
-                        description = "Detects the intent to draft an email or a WhatsApp message, then displays a quick-action button (Open Email Draft / Send to WhatsApp) directly below the AI's response.",
-                        triggerHint = "Keywords: email, message, letter, WhatsApp, WA",
-                        samplePrompt = "Draft an email to my manager providing a project progress update",
+                        description = "Detects intent to draft an email or WhatsApp message, then surfaces quick-action buttons (Open Email Draft / Send to WhatsApp) right below the AI response.",
+                        triggerHint = "Keywords: email, mail, letter, whatsapp, wa",
+                        samplePrompt = "Draft a project progress update email for my manager",
                         accentColor = Color(0xFFD97706),
                         testTag = "try_agentic_action_button",
                         onTryPrompt = {
@@ -141,10 +151,10 @@ fun AgenticGuideDialog(
                     )
 
                     AgenticFeatureCard(
-                        icon = "🎨",
+                        icon = Icons.Default.Create,
                         title = "Inline Commands & Multimodal (+)",
-                        description = "Use the /draw <description> (or /image) command to generate images directly within the chat, or tap the + button to attach photos from your camera or gallery, or documents from your files.",
-                        triggerHint = "Commands: /draw, /image, or the + button",
+                        description = "Use /draw <description> (or /image) to create images directly inside chat, or tap + to attach photos from Camera, Gallery, and documents from Files.",
+                        triggerHint = "Commands: /draw, /image, or + button",
                         samplePrompt = "/draw Minimalist futuristic desk workspace with warm morning sunlight",
                         accentColor = Color(0xFF0284C7),
                         testTag = "try_agentic_draw_button",
@@ -173,7 +183,7 @@ fun AgenticGuideDialog(
 
 @Composable
 private fun AgenticFeatureCard(
-    icon: String,
+    icon: ImageVector,
     title: String,
     description: String,
     triggerHint: String,
@@ -198,7 +208,12 @@ private fun AgenticFeatureCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(text = icon, fontSize = 18.sp)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp)
+                )
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),

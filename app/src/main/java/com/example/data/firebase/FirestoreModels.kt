@@ -29,7 +29,7 @@ data class FirestoreUserProfile(
 data class FirestoreChatSession(
     @DocumentId val id: String = "",
     val userId: String = "",
-    val title: String = "New Chat",
+    val title: String = "New Conversation",
     val modelValue: String = "gpt-5-2025-08-07",
     val clientTimestamp: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,

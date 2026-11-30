@@ -217,7 +217,7 @@ fun ChatGptTopBar(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Delete,
-                                                    contentDescription = "Hapus Model",
+                                                    contentDescription = "Delete Model",
                                                     tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
                                                     modifier = Modifier.size(16.dp)
                                                 )
@@ -247,7 +247,7 @@ fun ChatGptTopBar(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Tambah Model AI Baru",
+                                    text = "Add New AI Model",
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -273,7 +273,7 @@ fun ChatGptTopBar(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = "Hapus Semua Model",
+                                        text = "Delete All Models",
                                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                         color = MaterialTheme.colorScheme.error
                                     )
