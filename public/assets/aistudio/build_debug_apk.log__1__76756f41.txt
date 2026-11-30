@@ -1,0 +1,142 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+Warning: SDK processing. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered. This can happen if you use versions of Android Studio and the command-line tools that were released at different times.
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResources
+> Task :app:processDebugGoogleServices
+> Task :app:packageDebugResources
+> Task :app:processDebugNavigationResources
+> Task :app:parseDebugLocalResources
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:generateDebugRFile
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:checkDebugDuplicateClasses
+> Task :app:checkDebugAarMetadata
+> Task :app:kspDebugKotlin
+> Task :app:mergeExtDexDebug
+> Task :app:mapDebugSourceSetPaths
+> Task :app:mergeLibDexDebug
+> Task :app:compileDebugNavigationResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:mergeDebugJniLibFolders
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugNativeLibs
+> Task :app:stripDebugDebugSymbols
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:processDebugResources
+> Task :app:compileDebugKotlin
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:58:24 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:139:28 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:139:28 Argument type mismatch: actual type is 'List<uninferred T (of fun <T> listOf)>', but 'List<ERROR CLASS: Symbol not found for ArHotspot>' was expected.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:140:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:141:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:142:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:158:28 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:158:28 Argument type mismatch: actual type is 'List<uninferred T (of fun <T> listOf)>', but 'List<ERROR CLASS: Symbol not found for ArHotspot>' was expected.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:159:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:160:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:161:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:177:28 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:177:28 Argument type mismatch: actual type is 'List<uninferred T (of fun <T> listOf)>', but 'List<ERROR CLASS: Symbol not found for ArHotspot>' was expected.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:178:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:179:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:180:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:196:28 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:196:28 Argument type mismatch: actual type is 'List<uninferred T (of fun <T> listOf)>', but 'List<ERROR CLASS: Symbol not found for ArHotspot>' was expected.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:197:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:198:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:199:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:215:28 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:215:28 Argument type mismatch: actual type is 'List<uninferred T (of fun <T> listOf)>', but 'List<ERROR CLASS: Symbol not found for ArHotspot>' was expected.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:216:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:217:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:218:21 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:236:47 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:244:28 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:244:28 Not enough information to infer type argument for 'T'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:244:54 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:244:66 Null cannot be a value of a non-null type 'uninferred T (of fun <T> mutableStateOf)'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:388:25 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:454:29 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:457:42 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:551:57 Unresolved reference 'arIsScanning'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:554:48 Unresolved reference 'arIsScanning'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:562:33 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:580:54 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:580:88 Unresolved reference 'arHotspots'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:580:131 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:582:46 Unresolved reference 'ArHotspot'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:583:21 @Composable invocations can only happen from the context of a @Composable function
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:595:55 Unresolved reference 'title'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:604:55 Unresolved reference 'title'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:610:47 Unresolved reference 'xPercent'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:610:63 Unresolved reference 'toInt'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:611:47 Unresolved reference 'yPercent'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:611:63 Unresolved reference 'toInt'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:639:65 Unresolved reference 'description'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:650:29 Unresolved reference 'arIsScanning'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:707:38 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:707:38 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+fun <T, R> T.let(block: (T) -> R): R
+    [R|Contract description]
+     <
+        CallsInPlace(block, EXACTLY_ONCE)
+    >
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:707:44 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:722:53 Unresolved reference 'title'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:726:53 Unresolved reference 'description'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:789:33 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:796:48 Unresolved reference 'arIsScanning'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:815:50 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:815:84 Unresolved reference 'arLandmarkName'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:816:54 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:816:88 Unresolved reference 'arLandmarkLocation'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:817:50 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:817:84 Unresolved reference 'arLandmarkDescription'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:818:55 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:818:89 Unresolved reference 'arNarrativeText'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:860:45 Unresolved reference 'arTtsIsSpeaking'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:879:53 Unresolved reference 'arTtsIsSpeaking'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:886:70 Unresolved reference 'arTtsIsSpeaking'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:894:67 Unresolved reference 'arTtsIsSpeaking'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:899:54 Unresolved reference 'arTtsIsSpeaking'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:971:49 Unresolved reference 'arIsSearchingFacts'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:993:63 Unresolved reference 'arSelectedBitmap'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:993:97 Unresolved reference 'arFactsList'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:994:45 Unresolved reference 'arFactsList'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:994:79 Unresolved reference 'arFactsList'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:1031:25 Unresolved reference 'arSearchError'.
+e: file:///Users/builder/clone/app/src/main/java/com/example/ui/chat/EddiePhotoTourismView.kt:1037:40 Unresolved reference 'arSearchError'.
+
+> Task :app:compileDebugKotlin FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 2m 30s
+32 actionable tasks: 32 executed
+
+
+Build failed :|
+Step 4 script `Build Debug APK` exited with status code 1
