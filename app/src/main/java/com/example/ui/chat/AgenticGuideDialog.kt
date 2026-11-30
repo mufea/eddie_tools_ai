@@ -66,7 +66,7 @@ fun AgenticGuideDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Fitur otonom & pintasan pintar Prof Eddie",
+                                text = "Prof. Eddie’s autonomous features & smart shortcuts",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -100,9 +100,9 @@ fun AgenticGuideDialog(
                 ) {
                     AgenticFeatureCard(
                         icon = "🌐",
-                        title = "Auto Web Search (Browsing Mandiri)",
-                        description = "Otomatis mencari informasi real-time di internet saat prompt membahas berita terkini, cuaca, saham, pasar, atau memakai kata kunci seperti search, news, weather, stock.",
-                        triggerHint = "Kata kunci: search, news, weather, stock, market",
+                        title = "Auto Web Search (Independent Browsing)",
+                        description = "Automatically searches for real-time information on the internet when a prompt discusses current events, weather, stocks, or markets, or when it uses keywords such as "search," "news," "weather," or "stock."",
+                        triggerHint = "Keyword: search, news, weather, stock, market",
                         samplePrompt = "Search latest AI technology news today",
                         accentColor = Color(0xFF0F766E),
                         testTag = "try_agentic_search_button",
@@ -115,9 +115,9 @@ fun AgenticGuideDialog(
                     AgenticFeatureCard(
                         icon = "🧠",
                         title = "Smart Long-Term Memory",
-                        description = "Mengekstrak dan mengingat preferensi atau konteks penting Anda secara otomatis di latar belakang untuk percakapan berikutnya. Kelola memori tersimpan melalui tombol Memory di sidebar.",
-                        triggerHint = "Otomatis aktif di latar belakang",
-                        samplePrompt = "Ingat bahwa saya suka penjelasan ringkas dengan contoh kode Kotlin",
+                        description = "Automatically extracts and remembers your important preferences or context in the background for future conversations. Manage stored memories via the Memory button in the sidebar.",
+                        triggerHint = "Automatically active in the background",
+                        samplePrompt = "Keep in mind that I prefer concise explanations with Kotlin code examples",
                         accentColor = Color(0xFF4F46E5),
                         testTag = "try_agentic_memory_button",
                         onTryPrompt = {
@@ -129,9 +129,9 @@ fun AgenticGuideDialog(
                     AgenticFeatureCard(
                         icon = "✉️",
                         title = "Action-to-API Automation (Email & WhatsApp)",
-                        description = "Mendeteksi niat membuat draf email atau pesan WhatsApp, lalu memunculkan tombol aksi cepat (Open Email Draft / Send to WhatsApp) tepat di bawah jawaban AI.",
-                        triggerHint = "Kata kunci: email, surel, surat, whatsapp, wa",
-                        samplePrompt = "Buatkan draf email update progres proyek untuk manajer saya",
+                        description = "Detects the intent to draft an email or a WhatsApp message, then displays a quick-action button (Open Email Draft / Send to WhatsApp) directly below the AI's response.",
+                        triggerHint = "Keywords: email, message, letter, WhatsApp, WA",
+                        samplePrompt = "Draft an email to my manager providing a project progress update",
                         accentColor = Color(0xFFD97706),
                         testTag = "try_agentic_action_button",
                         onTryPrompt = {
@@ -143,8 +143,8 @@ fun AgenticGuideDialog(
                     AgenticFeatureCard(
                         icon = "🎨",
                         title = "Inline Commands & Multimodal (+)",
-                        description = "Gunakan perintah /draw <deskripsi> (atau /image) untuk membuat gambar langsung di chat, atau ketuk tombol + untuk melampirkan foto dari Camera, Gallery, dan dokumen dari Files.",
-                        triggerHint = "Perintah: /draw, /image, atau tombol +",
+                        description = "Use the /draw <description> (or /image) command to generate images directly within the chat, or tap the + button to attach photos from your camera or gallery, or documents from your files.",
+                        triggerHint = "Commands: /draw, /image, or the + button",
                         samplePrompt = "/draw Minimalist futuristic desk workspace with warm morning sunlight",
                         accentColor = Color(0xFF0284C7),
                         testTag = "try_agentic_draw_button",
@@ -234,7 +234,7 @@ private fun AgenticFeatureCard(
                     .testTag(testTag)
             ) {
                 Text(
-                    text = "Coba Prompt: \"${if (samplePrompt.length > 42) samplePrompt.take(39) + "..." else samplePrompt}\"",
+                    text = "Try Prompt: \"${if (samplePrompt.length > 42) samplePrompt.take(39) + "..." else samplePrompt}\"",
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1
                 )
