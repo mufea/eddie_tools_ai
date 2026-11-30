@@ -301,8 +301,6 @@ fun ChatGptTopBar(
                 "ai_writer" -> "Copywriter"
                 "social_gen" -> "Social Studio"
                 "token_history" -> "Token History"
-                "photo_tourism_ar_guide" -> "Photo Tourism AR"
-                "sfx_generator" -> "SFX Studio"
                 else -> "Prof Eddie"
             }
 
