@@ -208,7 +208,6 @@ fun EddieDocumentIntelligenceView(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text("✅", fontSize = 11.sp)
                                     Text(
                                         text = "UPLOADED & READY",
                                         style = MaterialTheme.typography.labelSmall.copy(
@@ -238,13 +237,28 @@ fun EddieDocumentIntelligenceView(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            val fileIcon = when {
-                                uiState.docSelectedName.lowercase().endsWith(".pdf") -> "📕"
-                                uiState.docSelectedName.lowercase().endsWith(".docx") || uiState.docSelectedName.lowercase().endsWith(".doc") -> "📘"
-                                uiState.docSelectedName.lowercase().endsWith(".txt") || uiState.docSelectedName.lowercase().endsWith(".md") -> "📄"
-                                else -> "📑"
+                            val fileBadgeLabel = when {
+                                uiState.docSelectedName.lowercase().endsWith(".pdf") -> "PDF"
+                                uiState.docSelectedName.lowercase().endsWith(".docx") || uiState.docSelectedName.lowercase().endsWith(".doc") -> "DOC"
+                                uiState.docSelectedName.lowercase().endsWith(".txt") || uiState.docSelectedName.lowercase().endsWith(".md") -> "TXT"
+                                else -> "FILE"
                             }
-                            Text(fileIcon, fontSize = 28.sp)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = fileBadgeLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = FontFamily.Monospace
+                                        ),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

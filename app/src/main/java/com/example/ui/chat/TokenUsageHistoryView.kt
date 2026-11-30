@@ -11,9 +11,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -284,10 +288,13 @@ fun TokenUsageHistoryView(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(24.dp)
                     ) {
-                        Text(
-                            text = "🪙",
-                            fontSize = 62.sp,
-                            modifier = Modifier.padding(bottom = 16.dp)
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                            modifier = Modifier
+                                .padding(bottom = 16.dp)
+                                .size(52.dp)
                         )
                         Text(
                             text = "No Usage Records Found",
@@ -354,20 +361,22 @@ fun TokenUsageItem(
     dateFormatter: SimpleDateFormat
 ) {
     val icon = when {
-        usage.featureType.contains("text", ignoreCase = true) -> "💬"
-        usage.featureType.contains("image", ignoreCase = true) -> "🎨"
-        usage.featureType.contains("video", ignoreCase = true) -> "🎬"
-        usage.featureType.contains("music", ignoreCase = true) -> "🎵"
-        else -> "🪙"
+        usage.featureType.contains("text", ignoreCase = true) -> Icons.Default.Edit
+        usage.featureType.contains("image", ignoreCase = true) -> Icons.Default.Star
+        usage.featureType.contains("video", ignoreCase = true) -> Icons.Default.PlayArrow
+        usage.featureType.contains("music", ignoreCase = true) -> Icons.Default.Notifications
+        else -> Icons.Default.Info
     }
 
-    val iconBgColor = when {
-        usage.featureType.contains("text", ignoreCase = true) -> Color(0xFF007BFF).copy(alpha = 0.12f)
-        usage.featureType.contains("image", ignoreCase = true) -> Color(0xFFE83E8C).copy(alpha = 0.12f)
-        usage.featureType.contains("video", ignoreCase = true) -> Color(0xFFFD7E14).copy(alpha = 0.12f)
-        usage.featureType.contains("music", ignoreCase = true) -> Color(0xFF28A745).copy(alpha = 0.12f)
-        else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    val iconTintColor = when {
+        usage.featureType.contains("text", ignoreCase = true) -> Color(0xFF007BFF)
+        usage.featureType.contains("image", ignoreCase = true) -> Color(0xFFE83E8C)
+        usage.featureType.contains("video", ignoreCase = true) -> Color(0xFFFD7E14)
+        usage.featureType.contains("music", ignoreCase = true) -> Color(0xFF28A745)
+        else -> MaterialTheme.colorScheme.primary
     }
+
+    val iconBgColor = iconTintColor.copy(alpha = 0.12f)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -391,7 +400,12 @@ fun TokenUsageItem(
                     .background(iconBgColor),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = icon, fontSize = 20.sp)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTintColor,
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
             Spacer(modifier = Modifier.width(12.dp))

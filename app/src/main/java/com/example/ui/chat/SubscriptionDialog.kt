@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -83,7 +84,12 @@ fun SubscriptionFlowDialog(
                             modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("👑", fontSize = 20.sp)
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFFB100),
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -154,7 +160,7 @@ fun SubscriptionFlowDialog(
                                 onClick = onOpenTopUp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Top Up Token Tambahan")
+                                Text("Additional Token Top Up")
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(
@@ -179,7 +185,7 @@ fun SubscriptionFlowDialog(
                             .fillMaxWidth()
                             .padding(bottom = 14.dp)
                     ) {
-                        Text("atau Top Up Token Satuan (5 Paket)")
+                        Text("Or Individual Token Top Up (5 Packages)")
                     }
 
                     // Subscription Flow Scheme

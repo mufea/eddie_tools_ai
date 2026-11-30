@@ -7,7 +7,7 @@ data class SearchSnippet(
     val link: String,
     val snippet: String,
     val source: String,
-    val date: String = "30 Mei 2026"
+    val date: String = "May 30, 2026"
 )
 
 object WebSearchService {
@@ -15,77 +15,77 @@ object WebSearchService {
         val q = query.lowercase().trim()
         val results = mutableListOf<SearchSnippet>()
 
-        if (q.contains("saham") || q.contains("goto") || q.contains("asii") || q.contains("bbri") || q.contains("ihsg") || q.contains("stock")) {
+        if (q.contains("stock") || q.contains("share") || q.contains("market") || q.contains("nasdaq") || q.contains("sp500") || q.contains("finance")) {
             results.add(SearchSnippet(
-                title = "Analisis IHSG Akhir Pekan - Pergerakan Saham Finansial & Otomotif",
-                link = "https://www.cnbcindonesia.com/market/20260530-ihsg-analisis",
-                snippet = "IHSG pada perdagangan Sabtu, 30 Mei 2026 ditutup menguat di level 7.210,12 (+0,45%). Saham BBRI stabil di Rp 4.850, GOTO menguat tipis ke Rp 64, dan ASII rebound ke Rp 5.300 setelah rilis laporan penjualan kuartal pertama yang solid.",
-                source = "CNBC Indonesia"
+                title = "Global Market Wrap - Financials & Tech Sector Momentum",
+                link = "https://www.reuters.com/markets/2026-05-30-global-market-wrap",
+                snippet = "On Saturday, May 30, 2026, major equity indices closed higher (+0.45%) supported by steady banking earnings and industrial rebounds following strong first-quarter revenue guidance.",
+                source = "Reuters Markets"
             ))
             results.add(SearchSnippet(
-                title = "Harga Saham Hari Ini & Data Real-time Pasar Bursa Efek Indonesia",
-                link = "https://www.idx.co.id/en-us/market-data/stock-data",
-                snippet = "Informasi saham terkini per 30 Mei 2026: BBCA ditransaksikan di Rp 10.150, ASII Rp 5.300, BBRI Rp 4.850, TLKM Rp 3.420. Volume perdagangan meningkat didorong oleh aksi beli asing di sektor perbankan dan infrastruktur digital.",
-                source = "Bursa Efek Indonesia (IDX)"
+                title = "Live Equity Quotes & Real-Time Market Exchange Summary",
+                link = "https://www.wsj.com/market-data/stocks",
+                snippet = "Latest stock snapshot as of May 30, 2026: Blue-chip banking, telecom, and digital infrastructure equities recorded steady institutional accumulation throughout the final trading session.",
+                source = "Wall Street Journal"
             ))
             results.add(SearchSnippet(
-                title = "Indeks S&P 500 dan Saham Teknologi Global Meningkat di Wall Street",
+                title = "S&P 500 and Global Tech Equities Rise on AI Infrastructure Demand",
                 link = "https://www.bloomberg.com/news/stocks/2026-05-30-wallscreen",
-                snippet = "S&P 500 naik 0.8% mencapai rekor baru digerakkan oleh peningkatan saham chip AI utama. Analis menyatakan permintaan modal infrastruktur kecerdasan buatan masih terus melesat hingga pertengahan tahun 2026.",
+                snippet = "The S&P 500 gained 0.8% to reach a fresh high driven by leading AI semiconductor stocks. Analysts note capital expenditure on AI infrastructure continues accelerating through mid-2026.",
                 source = "Bloomberg Tech"
             ))
-        } else if (q.contains("skor") || q.contains("bola") || q.contains("pertandingan") || q.contains("liga") || q.contains("madrid") || q.contains("barca") || q.contains("mu") || q.contains("sports")) {
+        } else if (q.contains("score") || q.contains("football") || q.contains("soccer") || q.contains("match") || q.contains("league") || q.contains("madrid") || q.contains("barca") || q.contains("sports")) {
             results.add(SearchSnippet(
-                title = "Hasil Pertandingan Bola Akhir Pekan: Real Madrid & Barcelona Menang Tipis",
-                link = "https://sport.detik.com/sepakbola/hasil-pertandingan-30-mei-2026",
-                snippet = "Sabtu, 30 Mei 2026: Real Madrid berhasil menaklukkan lawannya dengan skor amat ketat 2-1 di Santiago Bernabeu, disusul keunggulan Barcelona 1-0 atas Atletico Madrid berkat gol di babak kedua. Pertandingan memanas menjelang babak final liga.",
-                source = "DetikSport"
+                title = "Weekend Football Results: Real Madrid & Barcelona Secure Narrow Wins",
+                link = "https://www.espn.com/soccer/results-may-30-2026",
+                snippet = "May 30, 2026: Real Madrid edged out a tight 2-1 victory at the Santiago Bernabeu, followed by a 1-0 win for Barcelona over Atletico Madrid thanks to a decisive second-half strike.",
+                source = "ESPN Soccer"
             ))
             results.add(SearchSnippet(
-                title = "Klasemen Sementara Liga Inggris & Hasil Manchester United",
-                link = "https://www.bola.net/inggris/klasemen-update-mei-2026",
-                snippet = "Update berita olahraga terkini: Manchester United menempati posisi 4 besar setelah kemenangan krusial 3-2. Persaingan ketat memperebutkan peringkat pertama antara Manchester City dan Arsenal semakin sengit di minggu-minggu akhir musim ini.",
-                source = "Bola.net"
+                title = "Premier League Standings & Manchester United Match Recap",
+                link = "https://www.bbc.com/sport/football/tables-may-2026",
+                snippet = "Latest sports update: Manchester United climbed into the top 4 after a crucial 3-2 triumph as the title race between Manchester City and Arsenal intensifies in the closing weeks.",
+                source = "BBC Sport"
             ))
-        } else if (q.contains("cuaca") || q.contains("hujan") || q.contains("panas") || q.contains("weather")) {
+        } else if (q.contains("weather") || q.contains("rain") || q.contains("forecast") || q.contains("temperature") || q.contains("climate")) {
             results.add(SearchSnippet(
-                title = "Prakiraan Cuaca Indonesia Hari Ini - BMKG Mengeluarkan Peringatan Dini",
-                link = "https://www.bmkg.go.id/cuaca/prakiraan-cuaca-30-mei-2026",
-                snippet = "BMKG melaporkan cuaca di DKI Jakarta hari Sabtu, 30 Mei 2026 diperkirakan cerah berawan pada pagi hari dengan suhu 26°C-33°C, namun ada potensi hujan ringan disertai petir di wilayah Jakarta Selatan dan Timur pada siang menjelang sore hari.",
-                source = "BMKG Indonesia"
+                title = "Daily Regional Weather Forecast & Meteorological Advisory",
+                link = "https://weather.gov/forecast-may-30-2026",
+                snippet = "Meteorological agencies report partly sunny morning skies on Saturday, May 30, 2026 with temperatures between 26°C and 33°C, with possible light afternoon showers and scattered storms.",
+                source = "National Weather Service"
             ))
             results.add(SearchSnippet(
-                title = "Kondisi Suhu Udara Global & Pola Iklim Tropis Terkini",
-                link = "https://weather.com/id-ID/weather/today/jakarta",
-                snippet = "Prakiraan kelembaban udara mencapai 75% di wilayah Jabodetabek. Angin bertiup dari tenggara dengan kecepatan 15 km/jam. Cuaca kota-kota besar lain seperti Surabaya cerah panas 34°C dan Bandung berpotensi hujan lokal.",
+                title = "Global Temperature Conditions & Current Atmospheric Trends",
+                link = "https://weather.com/weather/today",
+                snippet = "Average humidity sits near 75% with gentle southeast winds around 15 km/h. Clear warm sunshine around 34°C is expected in coastal hubs while inland valleys see localized showers.",
                 source = "Weather Channel"
             ))
-        } else if (q.contains("berita") || q.contains("indo") || q.contains("politik") || q.contains("presiden") || q.contains("news")) {
+        } else if (q.contains("news") || q.contains("politics") || q.contains("president") || q.contains("policy") || q.contains("economy")) {
             results.add(SearchSnippet(
-                title = "Kabar Utama Nusantara Hari Ini: Proyek Infrastruktur Berkelanjutan Ditingkatkan",
-                link = "https://www.kompas.com/nasional/berita-30-mei-2026",
-                snippet = "Sabtu, 30 Mei 2026 - Pemerintah secara resmi memulai fase lanjutan percepatan digitalisasi kota pintar serta pembangunan berkelanjutan demi mengurangi jejak karbon. Program ini didominasi integrasi stasiun pengisian kendaraan listrik cerdas.",
-                source = "Kompas News"
+                title = "Top Headlines Today: Sustainable Smart-City Infrastructure Expands",
+                link = "https://apnews.com/article/sustainable-infrastructure-2026",
+                snippet = "May 30, 2026 - Authorities launched the next phase of smart-city digital modernization and sustainable transit expansion to curb emissions through integrated EV fast-charging networks.",
+                source = "Associated Press"
             ))
             results.add(SearchSnippet(
-                title = "Agenda Nasional & Kebijakan Ekonomi Kuartal II Tahun 2026",
-                link = "https://www.tempo.co/nasional/ekonomi-kemajuan",
-                snippet = "Menteri Keuangan memproyeksikan stabilitas ekonomi nasional tetap terjaga pada angka 5,1% di semester pertama 2026. Dukungan dari perluasan pembiayaan UMKM digital menjadi pilar utama pertumbuhan daya beli lokal.",
-                source = "Tempo.co"
+                title = "National Economic Agenda & Q2 2026 Growth Outlook",
+                link = "https://www.ft.com/content/q2-2026-economic-outlook",
+                snippet = "Finance ministers project steady GDP growth around 5.1% for the first half of 2026, supported by expanded digital SME financing and resilient domestic consumer demand.",
+                source = "Financial Times"
             ))
         } else {
             val encodedQuery = try { URLEncoder.encode(query, "UTF-8") } catch (e: Exception) { query }
             results.add(SearchSnippet(
-                title = "Hasil Penelusuran Terkini untuk: '${query}'",
+                title = "Latest Web Search Results for: '${query}'",
                 link = "https://www.google.com/search?q=$encodedQuery",
-                snippet = "Menampilkan data penelusuran web real-time teratas untuk '${query}' per 30 Mei 2026. Topik ini sedang banyak dibahas di media berita, forum diskusi teknologi, rilis pers industri, serta laporan kemajuan digital regional.",
+                snippet = "Top real-time web search results for '${query}' as of May 30, 2026. This topic is actively covered across technology publications, industry press releases, and research briefings.",
                 source = "Google Search Index"
             ))
             results.add(SearchSnippet(
-                title = "Rangkuman Diskusi Dunia & Referensi Artikel Publikasi Mei 2026",
+                title = "Global Overview & Reference Articles - May 2026",
                 link = "https://wikipedia.org/wiki/$encodedQuery",
-                snippet = "Definisi, perkembangan mutakhir, serta analisis komparatif mengenai '${query}' yang paling relevan saat ini. Menyediakan ringkasan referensi tepercaya yang mencakup studi kasus terbaru, riset akademis, dan panduan praktis.",
-                source = "Wikipedia Terbuka"
+                snippet = "Definitions, latest developments, and comparative analysis for '${query}'. Provides trusted background references including recent case studies, academic research, and practical guides.",
+                source = "Wikipedia"
             ))
         }
 

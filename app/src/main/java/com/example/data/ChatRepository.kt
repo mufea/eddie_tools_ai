@@ -64,7 +64,7 @@ data class Flux2FlexInput(
 )
 
 class ChatRepository {
-    private val defaultSystemInstruction = "You are Prof Eddie, a helpful and expert AI Assistant. Please use Indonesian if requested, or Markdown formatting for easy reading."
+    private val defaultSystemInstruction = "You are Prof Eddie, a helpful and expert AI Assistant. Please use English by default or the user's requested language, with Markdown formatting for easy reading."
     
     // Lazy HTTP client to preserve resources
     private val client by lazy {
@@ -169,7 +169,7 @@ class ChatRepository {
                 }
 
                 if (resultMap.isEmpty()) {
-                    Result.failure(Exception("Gagal mengambil konfigurasi model dari proxy."))
+                    Result.failure(Exception("Failed to fetch model configuration from proxy."))
                 } else {
                     Result.success(resultMap)
                 }
@@ -203,7 +203,7 @@ class ChatRepository {
                 name = directName,
                 tokens = directTokens,
                 price = directPrice,
-                description = directDesc.ifBlank { "+$directTokens tokens untuk chat & studio AI" },
+                description = directDesc.ifBlank { "+$directTokens tokens for chat & AI studio" },
                 badge = directBadge
             )
         }
@@ -216,7 +216,7 @@ class ChatRepository {
                 val pName = parts[0]
                 val pTokens = parts[1].filter { it.isDigit() }.toIntOrNull() ?: 0
                 val pPrice = parts[2]
-                val pDesc = parts.getOrNull(3).orEmpty().ifBlank { "+$pTokens tokens untuk chat & studio AI" }
+                val pDesc = parts.getOrNull(3).orEmpty().ifBlank { "+$pTokens tokens for chat & AI studio" }
                 val pBadge = parts.getOrNull(4)?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
                 if (pName.isNotBlank() && pTokens > 0 && pPrice.isNotBlank()) {
                     return TopUpPackage(
@@ -317,7 +317,7 @@ class ChatRepository {
                 if (queriedPackages.isNotEmpty()) {
                     Result.success(queriedPackages.take(5))
                 } else {
-                    Result.failure(Exception("Paket top up dari proxy belum tersedia."))
+                    Result.failure(Exception("Top-up packages from the proxy are not available yet."))
                 }
             } catch (e: Exception) {
                 Result.failure(e)
@@ -425,8 +425,11 @@ class ChatRepository {
             // Sanitize conversation history to prevent models from seeing and mimicking 
             // system-level Token Usage or Pemakaian Token status notifications previously written to DB
             val sanitizedHistory = history.map { msg ->
-                val idx = msg.text.indexOf("\n\n---\n*🪙")
-                val cleanText = if (idx != -1) msg.text.substring(0, idx) else msg.text
+                val cleanIdx = listOf(
+                    msg.text.indexOf("\n\n---\n*Deducted Price:"),
+                    msg.text.indexOf("\n\n---\n*🪙")
+                ).filter { it != -1 }.minOrNull() ?: -1
+                val cleanText = if (cleanIdx != -1) msg.text.substring(0, cleanIdx) else msg.text
                 msg.copy(text = cleanText)
             }
 
@@ -598,19 +601,28 @@ class ChatRepository {
             bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, outputStream)
             val base64Data = android.util.Base64.encodeToString(outputStream.toByteArray(), android.util.Base64.NO_WRAP)
 
-            val customUrl = (providerUrls[provider] ?: providerUrls["OpenAI"])?.trim().orEmpty().trimEnd('/')
+            val normalizedProvider = provider.lowercase().trim().ifBlank { "openai" }
+            val customUrl = when (normalizedProvider) {
+                "anthropic", "claude" -> providerUrls["Anthropic"] ?: providerUrls["Claude"] ?: providerUrls["anthropic"] ?: providerUrls["claude"]
+                "xai", "grok" -> providerUrls["Xai"] ?: providerUrls["XAI"] ?: providerUrls["xai"]
+                else -> providerUrls["OpenAI"] ?: providerUrls["openai"]
+            }?.trim()?.ifBlank { null }
+                ?: providerUrls[provider]?.trim()?.ifBlank { null }
+                ?: BackendProxyClient.DEFAULT_PROXY_ROOT
+            val cleanUrl = BackendProxyClient.normalizeProxyRoot(customUrl).trimEnd('/')
             val resolvedUrl = when {
-                customUrl.endsWith("/v1/chat/completions", ignoreCase = true) -> customUrl
-                customUrl.endsWith("/v1", ignoreCase = true) -> "$customUrl/chat/completions"
-                else -> BackendProxyClient.resolveEndpoint(customUrl.ifBlank { null }, "/api/chat")
+                cleanUrl.endsWith("/v1/chat/completions", ignoreCase = true) -> cleanUrl
+                cleanUrl.endsWith("/v1", ignoreCase = true) -> "$cleanUrl/chat/completions"
+                else -> BackendProxyClient.resolveEndpoint(cleanUrl, "/api/chat")
             }
             val firebaseToken = BackendProxyClient.getFirebaseIdToken()
             val resolvedModel = if (model.isBlank()) "gpt-4o-mini" else model
 
             try {
                 val jsonBody = JSONObject().apply {
-                    put("provider", provider.lowercase().trim().ifBlank { "openai" })
+                    put("provider", normalizedProvider)
                     put("model", resolvedModel)
+                    put("temperature", 1)
                     val messagesArray = JSONArray().apply {
                         put(JSONObject().apply {
                             put("role", "system")
@@ -2344,9 +2356,9 @@ class ChatRepository {
                     val errorBody = response.body?.string().orEmpty()
                     val parsedMsg = extractElevenLabsError(errorBody, response.message)
                     val hint = when (response.code) {
-                        404 -> " (Endpoint POST /api/music belum aktif di proxy atau URL tidak ditemukan)"
-                        422 -> " (Parameter ditolak ElevenLabs — pastikan proxy hanya meneruskan model_id, prompt, music_length_ms & menghapus field 'provider')"
-                        401, 403 -> " (API key ElevenLabs tidak valid atau akun ElevenLabs belum berlangganan Music API)"
+                        404 -> " (Endpoint POST /api/music is not active on the proxy or URL not found)"
+                        422 -> " (Parameters rejected by ElevenLabs — ensure proxy only forwards model_id, prompt, music_length_ms and removes the 'provider' field)"
+                        401, 403 -> " (Invalid ElevenLabs API key or account is not subscribed to Music API)"
                         else -> ""
                     }
                     throw IllegalStateException("ElevenLabs Error HTTP ${response.code}: ${BackendProxyClient.sanitizeForDisplay(parsedMsg, customBaseUrl)}$hint")

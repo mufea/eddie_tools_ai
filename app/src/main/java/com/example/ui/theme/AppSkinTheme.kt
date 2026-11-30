@@ -13,7 +13,7 @@ enum class AppSkinTheme(
     val id: String,
     val title: String,
     val subtitle: String,
-    val iconEmoji: String,
+    val badgeLabel: String,
     val primaryColor: Color,
     val surfaceColor: Color,
     val isDark: Boolean
@@ -21,8 +21,8 @@ enum class AppSkinTheme(
     DEFAULT_SLATE(
         id = "slate",
         title = "Modern Light",
-        subtitle = "Clean, minimalist white & modern contrast",
-        iconEmoji = "⚪",
+        subtitle = "Clean minimalist white & modern contrast",
+        badgeLabel = "ML",
         primaryColor = Color(0xFF0D0D0D),
         surfaceColor = Color(0xFFFFFFFF),
         isDark = false
@@ -30,8 +30,8 @@ enum class AppSkinTheme(
     MIDNIGHT_CYBER(
         id = "midnight_cyber",
         title = "Midnight Cyber",
-        subtitle = "Pitch black with neon cyan accents",
-        iconEmoji = "🌌",
+        subtitle = "Deep dark surface with neon cyan accents",
+        badgeLabel = "MC",
         primaryColor = Color(0xFF06B6D4),
         surfaceColor = Color(0xFF0F172A),
         isDark = true
@@ -39,8 +39,8 @@ enum class AppSkinTheme(
     EMERALD_MINT(
         id = "emerald_mint",
         title = "Emerald Forest",
-        subtitle = "Emerald green is fresh and soothing",
-        iconEmoji = "🍃",
+        subtitle = "Fresh emerald green & calming contrast",
+        badgeLabel = "EF",
         primaryColor = Color(0xFF059669),
         surfaceColor = Color(0xFFF0FDF4),
         isDark = false
@@ -48,8 +48,8 @@ enum class AppSkinTheme(
     ROYAL_AMETHYST(
         id = "royal_amethyst",
         title = "Royal Amethyst",
-        subtitle = "Rich, luxurious, and distinctive deep purple",
-        iconEmoji = "🔮",
+        subtitle = "Rich luxury purple with refined character",
+        badgeLabel = "RA",
         primaryColor = Color(0xFF7C3AED),
         surfaceColor = Color(0xFFFAF5FF),
         isDark = false
@@ -57,8 +57,8 @@ enum class AppSkinTheme(
     SUNSET_EMBER(
         id = "sunset_ember",
         title = "Sunset Amber",
-        subtitle = "Orange and coral twilight sky",
-        iconEmoji = "🌅",
+        subtitle = "Warm sunset orange & coral tones",
+        badgeLabel = "SA",
         primaryColor = Color(0xFFEA580C),
         surfaceColor = Color(0xFFFFF7ED),
         isDark = false
@@ -66,8 +66,8 @@ enum class AppSkinTheme(
     AMOLED_NOIR(
         id = "amoled_noir",
         title = "Modern Dark (AMOLED)",
-        subtitle = "Elegant pure black and battery-efficient",
-        iconEmoji = "🖤",
+        subtitle = "Sleek pure black & battery friendly",
+        badgeLabel = "AD",
         primaryColor = Color(0xFFECECEC),
         surfaceColor = Color(0xFF000000),
         isDark = true

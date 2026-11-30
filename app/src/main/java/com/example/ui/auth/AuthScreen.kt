@@ -109,7 +109,7 @@ fun onGoogleSignInClicked(
     val clientId = try {
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
-        onAuthError("Konfigurasi Google Sign-In belum tersedia (default_web_client_id tidak ditemukan).")
+        onAuthError("Google Sign-In configuration is not available (default_web_client_id not found).")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
@@ -126,14 +126,14 @@ fun onGoogleSignInClicked(
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Tipe kredensial tidak valid.")
+                onAuthError("Invalid credential type.")
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Gagal masuk dengan Google.")
+            onAuthError(e.localizedMessage ?: "Failed to sign in with Google.")
         }
     }
 }
@@ -192,7 +192,7 @@ fun GoogleSignInButton(
                 scope = scope,
                 onAuthCancelled = {
                     isLoading = false
-                    onAuthError("Sign-in dibatalkan. Silakan pilih akun Google untuk melanjutkan.")
+                    onAuthError("Sign-in cancelled. Please select a Google account to continue.")
                 }
             )
         },

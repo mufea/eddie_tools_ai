@@ -42,7 +42,6 @@ fun EddieSocialMediaGeneratorView(
     var ideaInput by remember { mutableStateOf("") }
     var selectedTone by remember { mutableStateOf("Professional") }
     val toneOptions = listOf("Professional", "Witty", "Urgent")
-    val toneIcons = listOf("💼", "🎭", "⚡")
 
     // Active sub-tab to preview platform drafts
     var selectedPlatformTab by remember { mutableStateOf("LinkedIn") }
@@ -116,7 +115,12 @@ fun EddieSocialMediaGeneratorView(
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("🌐", style = TextStyle(fontSize = 24.sp))
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                     Spacer(modifier = Modifier.width(16.dp))
                     Column {
@@ -147,7 +151,6 @@ fun EddieSocialMediaGeneratorView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("🪄 ", style = TextStyle(fontSize = 18.sp))
                                 Text(
                                     text = "SIMULTANEOUS DRAFTS",
                                     style = MaterialTheme.typography.labelSmall.copy(
@@ -322,7 +325,7 @@ fun EddieSocialMediaGeneratorView(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        toneOptions.forEachIndexed { i, tone ->
+                        toneOptions.forEach { tone ->
                             val isSel = tone == selectedTone
                             Card(
                                 modifier = Modifier.clickable { selectedTone = tone },
@@ -337,7 +340,6 @@ fun EddieSocialMediaGeneratorView(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(toneIcons[i] + "  ", style = TextStyle(fontSize = 14.sp))
                                     Text(
                                         text = tone,
                                         style = MaterialTheme.typography.bodySmall.copy(
@@ -488,7 +490,7 @@ fun PlatformDraftPreview(
                 shape = RoundedCornerShape(8.dp),
                 contentPadding = PaddingValues(vertical = 12.dp)
             ) {
-                Text("📋 Copy Draft", fontWeight = FontWeight.Bold)
+                Text("Copy Draft", fontWeight = FontWeight.Bold)
             }
             Button(
                 onClick = onShare,

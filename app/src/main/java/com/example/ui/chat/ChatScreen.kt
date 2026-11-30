@@ -47,7 +47,9 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -241,7 +243,7 @@ fun ChatScreen(
                             val langName = missingLocale.displayLanguage.ifBlank { missingLocale.language }
                             Toast.makeText(
                                 context,
-                                "The TTS voice package ($langName) is not installed on the device; using the default voice.",
+                                "TTS voice pack ($langName) is not installed on this device; using the default voice.",
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -550,7 +552,7 @@ fun ChatScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "Eddie is exploring Google Search in real-time...",
+                                    text = "Eddie is searching Google in real time...",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -577,7 +579,12 @@ fun ChatScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("⚡", fontSize = 16.sp)
+                                    Icon(
+                                        imageVector = Icons.Default.Info,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "Eddie Action Automation (Action-to-API)",
@@ -741,7 +748,7 @@ fun ChatScreen(
                             flux2FlexInput = flux2FlexInput,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
-                                Toast.makeText(context, "Features or models labeled PRO require an Eddie Pro subscription!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "PRO-labeled features or models require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
                             },
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
@@ -817,7 +824,7 @@ fun ChatScreen(
                             hunyuanFrames = hunyFrames,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
-                                Toast.makeText(context, "Models, resolutions, durations, or styles labeled PRO require an Eddie Pro subscription!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "PRO-labeled models, resolutions, durations, or styles require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
                             },
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
@@ -880,7 +887,7 @@ fun ChatScreen(
                             tempo = tempo,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
-                                Toast.makeText(context, "Models, genres, or durations labeled PRO require an Eddie Pro subscription!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "PRO-labeled models, genres, or durations require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
                             },
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
@@ -938,6 +945,23 @@ fun ChatScreen(
                     onProviderChange = { provider -> viewModel.selectVisionProvider(provider) },
                     onModelChange = { model -> viewModel.selectVisionModel(model) }
                 )
+            } else if (activeTab == "photo_tourism_ar_guide") {
+                EddiePhotoTourismView(
+                    uiState = uiState,
+                    paddingValues = paddingValues,
+                    onImageSelected = { uri, bitmap ->
+                        viewModel.selectArImage(uri, bitmap)
+                    },
+                    onScanClick = { prompt ->
+                        viewModel.scanArImage(prompt)
+                    },
+                    onSearchFactClick = { query ->
+                        viewModel.searchArFact(query)
+                    },
+                    onSetTtsSpeaking = { speaking ->
+                        viewModel.setArTtsSpeaking(speaking)
+                    }
+                )
             } else if (activeTab == "doc_intelligence") {
                 EddieDocumentIntelligenceView(
                     uiState = uiState,
@@ -987,6 +1011,15 @@ fun ChatScreen(
                     onClear = { viewModel.clearResearch() },
                     onShare = { report -> shareMessage(report) }
                 )
+            } else if (activeTab == "sfx_generator") {
+                EddieSfxGeneratorView(
+                    uiState = uiState,
+                    paddingValues = paddingValues,
+                    onGenerateSfx = { prompt, cat, dur -> viewModel.generateSfx(prompt, cat, dur) },
+                    onPlaySfx = { viewModel.playSynthesizedSfx() },
+                    onClear = { viewModel.clearSfx() }
+                )
+
             } else if (activeTab == "ai_writer") {
                 EddieAiWriterView(
                     uiState = uiState,
@@ -1015,7 +1048,7 @@ fun ChatScreen(
         }
     }
 
-    // 1. Dialog Edit Sistem Instruksi
+    // 1. Edit System Instructions Dialog
     if (showInstructionDialog) {
         var tempInstruction by remember { mutableStateOf(uiState.customSystemInstruction) }
         AlertDialog(
@@ -1062,7 +1095,7 @@ fun ChatScreen(
         )
     }
 
-    // 1b. Dialog Memori Pintar Eddie
+    // 1b. Eddie Smart Memory Dialog
     if (showMemoriesDialog) {
         var newKey by remember { mutableStateOf("") }
         var newVal by remember { mutableStateOf("") }
@@ -1073,7 +1106,12 @@ fun ChatScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("🧠", fontSize = 24.sp)
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
                     Text(
                         text = "Eddie Smart Memory",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
@@ -1222,7 +1260,7 @@ fun ChatScreen(
         )
     }
 
-    // 3. Dialog Bantuan & Tentang Aplikasi
+    // 3. Help & About Dialog
     if (showHelpDialog) {
         AlertDialog(
             onDismissRequest = { showHelpDialog = false },
@@ -1415,7 +1453,7 @@ fun ChatScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Google Account and Cloud Sync",
+                        text = "Google Account & Cloud Sync",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -1426,7 +1464,7 @@ fun ChatScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Sign in with your Google account to save your profile and permanently sync your entire history in Cloud Firestore.",
+                        text = "Sign in with Google to save your profile and permanently sync all history in Cloud Firestore.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1464,13 +1502,13 @@ fun ChatScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Closed")
+                    Text("Close")
                 }
             }
         )
     }
 
-    // 5. dialog Pesan Favorit (Bookmark Viewer)
+    // 5. Saved Bookmarks Dialog
     if (showBookmarksDialog) {
         val bookmarks by viewModel.bookmarkedMessages.collectAsStateWithLifecycle()
         AlertDialog(
@@ -1495,7 +1533,12 @@ fun ChatScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text("❤️", fontSize = 36.sp)
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(36.dp)
+                            )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = "No Bookmarks Yet",
@@ -1503,7 +1546,7 @@ fun ChatScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Mark the best assistant messages by pressing the option 'Save' inside the chat.",
+                                text = "Mark the best assistant messages by pressing 'Save' inside the chat.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -1617,7 +1660,7 @@ fun ChatScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "Enter the information for the AI ​​model you wish to use.",
+                        "Enter the details of the AI model you want to use.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1642,7 +1685,7 @@ fun ChatScreen(
 
                     Column {
                         Text(
-                            "Provider / Penyedia:",
+                            "Provider:",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -1681,7 +1724,7 @@ fun ChatScreen(
                                 provider = selectedProvider
                             )
                             showAddModelDialog = false
-                            Toast.makeText(context, "Model ${inputModelName.ifBlank { inputApiValue }} has been successfully added", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Model ${inputModelName.ifBlank { inputApiValue }} added successfully", Toast.LENGTH_SHORT).show()
                         } else {
                             Toast.makeText(context, "Model ID cannot be empty", Toast.LENGTH_SHORT).show()
                         }
@@ -1784,8 +1827,9 @@ fun ChatMessageBubble(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
-                            text = "✦",
+                            text = "E",
                             fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -1813,8 +1857,10 @@ fun ChatMessageBubble(
             tonalElevation = 0.dp,
             shadowElevation = 0.dp
         ) {
-            val delimiter = "\n\n---\n*🪙"
-            val tokenIndex = message.text.indexOf(delimiter)
+            val tokenIndex = listOf("\n\n---\n*Deducted Price:", "\n\n---\n*🪙")
+                .map { message.text.indexOf(it) }
+                .filter { it != -1 }
+                .minOrNull() ?: -1
             if (message.text.contains("[IMAGE_URL]") && message.text.contains("[IMAGE_URL_END]")) {
                 val start = message.text.indexOf("[IMAGE_URL]") + 11
                 val end = message.text.indexOf("[IMAGE_URL_END]")
@@ -1994,7 +2040,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(30.dp)
                 ) {
                     Text(
-                        text = "↗ Share",
+                        text = "Share",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2010,7 +2056,7 @@ fun TypingIndicator(uiState: ChatUiState) {
     val isImageLoading = lastMessage != null && lastMessage.role == Role.MODEL && (
         lastMessage.text.contains("Generating masterpiece", ignoreCase = true) ||
         lastMessage.text.contains("creating artwork", ignoreCase = true) ||
-        lastMessage.text.contains("🎨", ignoreCase = true)
+        lastMessage.text.contains("Synthesizing", ignoreCase = true)
     )
 
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -2186,8 +2232,9 @@ fun TypingIndicator(uiState: ChatUiState) {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "🤖",
-                            style = MaterialTheme.typography.labelSmall
+                            text = "E",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                     Text(
@@ -2301,7 +2348,12 @@ fun AgenticTooltipBanner(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("💡", fontSize = 20.sp)
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
                     Text(
                         text = "Agentic Chat Features",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -2351,11 +2403,15 @@ fun AgenticTooltipBanner(
                         onSelectPreset("Please write an email to the manager explaining my team updates")
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Email,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
                     label = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("📧")
-                            Text("Draft Email Action")
-                        }
+                        Text("Draft Email Action")
                     },
                     colors = AssistChipDefaults.assistChipColors(
                         labelColor = MaterialTheme.colorScheme.primary
@@ -2368,11 +2424,15 @@ fun AgenticTooltipBanner(
                         onSelectPreset("Send a whatsapp message with birthday greetings to grandpa")
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
                     label = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("💬")
-                            Text("WhatsApp Share")
-                        }
+                        Text("WhatsApp Share")
                     },
                     colors = AssistChipDefaults.assistChipColors(
                         labelColor = MaterialTheme.colorScheme.primary
@@ -2385,11 +2445,15 @@ fun AgenticTooltipBanner(
                         onSelectPreset("Create a detailed prompt for a beautiful fantasy hidden valley waterfall")
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
                     label = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("🎨")
-                            Text("Creative Image Concept Prompt")
-                        }
+                        Text("Creative Image Concept Prompt")
                     },
                     colors = AssistChipDefaults.assistChipColors(
                         labelColor = MaterialTheme.colorScheme.secondary
@@ -2402,11 +2466,15 @@ fun AgenticTooltipBanner(
                         onSelectPreset("What tasks can you automatically automate or draft?")
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Build,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
                     label = {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("✨")
-                            Text("Learn Automation")
-                        }
+                        Text("Learn Automation")
                     },
                     colors = AssistChipDefaults.assistChipColors(
                         labelColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2498,7 +2566,7 @@ fun ChatInputBar(
                                 if (priceText.isNotEmpty()) {
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = if (priceText.contains("Free", ignoreCase = true)) "Free" else "$priceText",
+                                        text = if (priceText.contains("Free", ignoreCase = true)) "Free" else priceText,
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                         fontWeight = FontWeight.Medium
@@ -2541,7 +2609,7 @@ fun ChatInputBar(
 
                 drawModelDesc?.let { description ->
                     Text(
-                        text = "$description",
+                        text = description,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -2701,7 +2769,7 @@ fun ChatInputBar(
 
                 if (isDrawMode || isWebSearchEnabled) {
                     Text(
-                        text = if (isDrawMode) "🎨 Image active" else "🌐 Search active",
+                        text = if (isDrawMode) "Image active" else "Search active",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -2857,7 +2925,12 @@ fun ProStudioGateScreen(
                     modifier = Modifier.size(64.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(text = emoji, fontSize = 30.sp)
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = Color(0xFFD48200),
+                            modifier = Modifier.size(30.dp)
+                        )
                     }
                 }
 
@@ -2905,10 +2978,11 @@ fun ProStudioGateScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "✓",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = Color(0xFFD48200)
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = Color(0xFFD48200),
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = item,
@@ -3060,25 +3134,25 @@ fun EddieImageGeneratorView(
     }
 
     val styles = listOf(
-        "Photorealistic" to "📸",
-        "Oil Painting" to "🎨",
-        "Black and White" to "🏁",
-        "Gaming" to "🎮",
-        "3D Render" to "🧱",
-        "Hand Drawn" to "✏️",
-        "Anime" to "🌸",
-        "Editorial" to "📰",
-        "Minimal Photoshot" to "🏺",
-        "Cinematic" to "🎬",
-        "Sci-Fi" to "🚀",
-        "Digital Painting" to "🖥️",
-        "PIxel Art" to "👾",
-        "Analog Camera" to "🎞️",
-        "Classic Art" to "🏛️",
-        "Cartoonify" to "🧸",
-        "Cyberpunk" to "🌆",
-        "Fantasy" to "🔮",
-        "3D Character" to "🤖"
+        "Photorealistic",
+        "Oil Painting",
+        "Black and White",
+        "Gaming",
+        "3D Render",
+        "Hand Drawn",
+        "Anime",
+        "Editorial",
+        "Minimal Photoshot",
+        "Cinematic",
+        "Sci-Fi",
+        "Digital Painting",
+        "PIxel Art",
+        "Analog Camera",
+        "Classic Art",
+        "Cartoonify",
+        "Cyberpunk",
+        "Fantasy",
+        "3D Character"
     )
 
     val aspectRatios = listOf(
@@ -3267,7 +3341,7 @@ fun EddieImageGeneratorView(
                         Triple("SD3.5 Large (37.5 Tokens)", "sd3.5-large", "Stability"),
                         Triple("SD3.5 Large Turbo (50 Tokens)", "sd3.5-large-turbo", "Stability")
                     )),
-                    Pair("Fal AI" to "🔮", listOf(
+                    Pair("Fal AI" to "", listOf(
                         Triple("Flux Schnell (0.75 Token)", "flux/schnell", "Fal AI"),
                         Triple("Nano Banana (9.75 Tokens)", "nano-banana", "Fal AI"),
                         Triple("Nano Banana Pro (9.75 Tokens)", "nano-banana-pro", "Fal AI"),
@@ -3507,7 +3581,7 @@ fun EddieImageGeneratorView(
                                         }
                                         if (priceText.isNotEmpty()) {
                                             Text(
-                                                text = if (priceText.contains("Free", ignoreCase = true)) "Free" else "$priceText",
+                                                text = if (priceText.contains("Free", ignoreCase = true)) "Free" else priceText,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                                 fontWeight = FontWeight.Medium
@@ -3870,7 +3944,6 @@ fun EddieImageGeneratorView(
             )
 
             var styleDropdownExpanded by remember { mutableStateOf(false) }
-            val selectedStyleEmoji = styles.firstOrNull { it.first == selectedStyle }?.second ?: "🎨"
 
             ExposedDropdownMenuBox(
                 expanded = styleDropdownExpanded,
@@ -3878,7 +3951,7 @@ fun EddieImageGeneratorView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 OutlinedTextField(
-                    value = "$selectedStyleEmoji $selectedStyle",
+                    value = selectedStyle,
                     onValueChange = {},
                     readOnly = true,
                     label = { Text("Artistic Style") },
@@ -3904,13 +3977,13 @@ fun EddieImageGeneratorView(
                     expanded = styleDropdownExpanded,
                     onDismissRequest = { styleDropdownExpanded = false }
                 ) {
-                    styles.forEach { (styleName, emoji) ->
+                    styles.forEach { styleName ->
                         val isSelected = selectedStyle == styleName
                         DropdownMenuItem(
                             modifier = Modifier.testTag("image_studio_style_option_$styleName"),
                             text = {
                                 Text(
-                                    text = "$emoji $styleName",
+                                    text = styleName,
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     ),
@@ -4081,7 +4154,7 @@ fun EddieImageGeneratorView(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Text(
-                        text = "Painting Masterpiece... ",
+                        text = "Painting Masterpiece...",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -5236,7 +5309,7 @@ fun SocialDistributionDialog(
                                     }
                                 }
                             ) {
-                                Text("📋 Copy Full Text", style = MaterialTheme.typography.labelSmall)
+                                Text("Copy Full Text", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -5437,7 +5510,7 @@ fun SocialDistributionDialog(
         var tempHandle by remember { mutableStateOf(socialHandle) }
         AlertDialog(
             onDismissRequest = { showLinkDialog = false },
-            title = { Text("Link Social Creator Channel 🔗", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
+            title = { Text("Link Social Creator Channel", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -5847,7 +5920,12 @@ fun VideoPlayerDialog(
                                 .border(1.dp, dynamicColors[0].copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            Text("🎬", fontSize = 30.sp)
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = dynamicColors[0],
+                                modifier = Modifier.size(30.dp)
+                            )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Cinematic Render Studio Previews",
@@ -6173,7 +6251,7 @@ fun VideoPlayerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text(if (forceVisualizerOnly) "Enable Native Video stream" else "Show High-Fidelity Studio Visualizer")
+                    Text(if (forceVisualizerOnly) "Enable Native Video Stream" else "Show High-Fidelity Studio Visualizer")
                 }
             }
         },
@@ -7589,7 +7667,13 @@ fun EddieVideoGeneratorView(
                                                 modifier = Modifier.height(32.dp),
                                                 shape = RoundedCornerShape(6.dp)
                                             ) {
-                                                Text("${shot.second.value} seconds ▾", style = MaterialTheme.typography.bodySmall)
+                                                Text("${shot.second.value} seconds", style = MaterialTheme.typography.bodySmall)
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Icon(
+                                                    imageVector = Icons.Default.ArrowDropDown,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
                                             }
                                             DropdownMenu(
                                                 expanded = expandedDurationDropdown,
@@ -8149,7 +8233,7 @@ fun EddieVideoGeneratorView(
                                         }
                                         if (priceText.isNotEmpty()) {
                                             Text(
-                                                text = if (priceText.contains("Free", ignoreCase = true)) "Free" else "$priceText",
+                                                text = if (priceText.contains("Free", ignoreCase = true)) "Free" else priceText,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                                 fontWeight = FontWeight.Medium
@@ -9105,9 +9189,11 @@ fun EddieVideoGeneratorView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "💡",
-                            style = MaterialTheme.typography.bodyLarge
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = getLumaVideoCostHint(
@@ -9159,9 +9245,11 @@ fun EddieVideoGeneratorView(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "🪙",
-                            style = MaterialTheme.typography.bodyLarge
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = getVeoSoraVideoCostHint(
@@ -9199,9 +9287,11 @@ fun EddieVideoGeneratorView(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(bottom = 12.dp)
                         ) {
-                            Text(
-                                text = "⚙️",
-                                fontSize = 20.sp
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 text = if (isOpenAiSora2Pro) "OpenAI Sora 2 Pro Advanced Parameters" else "OpenAI Sora 2 Advanced Parameters",
@@ -9966,7 +10056,12 @@ fun EddieVideoGeneratorView(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("💡", fontSize = 28.sp)
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(28.dp)
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "No videos rendered yet.",
@@ -10280,7 +10375,7 @@ fun EddieMusicGeneratorView(
     }
 
     LaunchedEffect(uiState.musicGenLog, uiState.musicGenIsLoading) {
-        if (!uiState.musicGenIsLoading && uiState.musicGenLog.contains("❌")) {
+        if (!uiState.musicGenIsLoading && (uiState.musicGenLog.contains("❌") || uiState.musicGenLog.contains("Generation Failed") || uiState.musicGenLog.contains("Error"))) {
             showMusicDebugWindow = true
         }
     }
@@ -10363,7 +10458,7 @@ fun EddieMusicGeneratorView(
                 isAudioPlaying = false
                 playingMusicId = null
                 playPercent = 0f
-                val detail = "Gagal memutar audio (${error.errorCodeName}): ${error.localizedMessage ?: "Format atau sumber audio tidak valid"}"
+                val detail = "Failed to play audio (${error.errorCodeName}): ${error.localizedMessage ?: "Invalid audio format or source"}"
                 playbackError = detail
                 Toast.makeText(context, detail, Toast.LENGTH_LONG).show()
             }
@@ -10410,7 +10505,7 @@ fun EddieMusicGeneratorView(
         try {
             val trimmedUrl = url.trim()
             if (trimmedUrl.isBlank()) {
-                playbackError = "URL audio kosong — musik tidak memiliki sumber audio."
+                playbackError = "Empty audio URL — this track has no audio source."
                 Toast.makeText(context, playbackError, Toast.LENGTH_SHORT).show()
                 return
             }
@@ -10419,7 +10514,7 @@ fun EddieMusicGeneratorView(
                 trimmedUrl.startsWith("data:", ignoreCase = true) -> {
                     val b64 = trimmedUrl.substringAfter("base64,", "")
                     if (b64.isBlank()) {
-                        throw IllegalArgumentException("Data audio base64 tidak valid.")
+                        throw IllegalArgumentException("Invalid base64 audio data.")
                     }
                     val decoded = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
                     val tempFile = java.io.File(context.cacheDir, "music_play_${id}.mp3")
@@ -10434,7 +10529,7 @@ fun EddieMusicGeneratorView(
                     }
                     val localFile = java.io.File(filePath)
                     if (!localFile.exists() || localFile.length() == 0L) {
-                        val msg = "File audio tidak ditemukan di penyimpanan lokal perangkat ini."
+                        val msg = "Audio file not found in local device storage."
                         playbackError = msg
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                         return
@@ -10443,7 +10538,7 @@ fun EddieMusicGeneratorView(
                     java.io.FileInputStream(localFile).use { it.read(headerBytes) }
                     val headerPreview = runCatching { String(headerBytes).trimStart().lowercase() }.getOrDefault("")
                     if (headerPreview.startsWith("<!doctype") || headerPreview.startsWith("<html") || headerPreview.startsWith("{")) {
-                        val msg = "File audio rusak atau berisi respons error server (bukan file audio valid)."
+                        val msg = "Audio file is corrupted or contains a server error response (not a valid audio file)."
                         playbackError = msg
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                         return
@@ -10468,7 +10563,7 @@ fun EddieMusicGeneratorView(
             isAudioPlaying = false
             playingMusicId = null
             playPercent = 0f
-            val msg = "Gagal memulai pemutar musik: ${e.localizedMessage ?: "Terjadi kesalahan"}"
+            val msg = "Failed to start music player: ${e.localizedMessage ?: "An error occurred"}"
             playbackError = msg
             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
@@ -10530,7 +10625,7 @@ fun EddieMusicGeneratorView(
                     .padding(vertical = 12.dp)
             ) {
                 Text(
-                    text = "Eddie AI Music Studio 🎵",
+                    text = "Eddie AI Music Studio",
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -11127,9 +11222,12 @@ fun EddieMusicGeneratorView(
                 )
             }
 
-            if (uiState.musicGenLog.contains("❌")) {
+            if (uiState.musicGenLog.contains("❌") || uiState.musicGenLog.contains("Generation Failed") || uiState.musicGenLog.contains("Error")) {
                 val errorSummary = remember(uiState.musicGenLog) {
-                    val idx = uiState.musicGenLog.indexOf("❌")
+                    val idx = listOf("❌", "Generation Failed", "Error")
+                        .map { uiState.musicGenLog.indexOf(it) }
+                        .filter { it >= 0 }
+                        .minOrNull() ?: 0
                     uiState.musicGenLog.substring(idx).trim()
                 }
                 Surface(
@@ -11519,13 +11617,13 @@ fun EddieImageEditorDialog(
     val scope = rememberCoroutineScope()
 
     val subTabs = listOf(
-        Pair("Color", "🎨"),
-        Pair("Crop", "📐"),
-        Pair("Frames", "🖼️"),
-        Pair("Text/Badge", "✍️"),
-        Pair("Brush & Draw", "🖌️"),
-        Pair("Overlays", "🌌"),
-        Pair("Lens FX", "✨")
+        "Color",
+        "Crop",
+        "Frames",
+        "Text/Badge",
+        "Brush & Draw",
+        "Overlays",
+        "Lens FX"
     )
 
     val tones = listOf("Original", "Cyberpunk", "Vintage Lofi", "Emerald Green", "Cinema Warm", "B&W", "Cosmic Violet", "Cool Neon", "Golden Hour", "Faded Matte")
@@ -11868,21 +11966,20 @@ fun EddieImageEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     subTabs.forEach { tab ->
-                        val isSelected = activeSubTab == tab.first
+                        val isSelected = activeSubTab == tab
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                             border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
-                            modifier = Modifier.clickable { activeSubTab = tab.first }
+                            modifier = Modifier.clickable { activeSubTab = tab }
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(tab.second, fontSize = 14.sp)
                                 Text(
-                                    text = tab.first,
+                                    text = tab,
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -13304,7 +13401,12 @@ fun EddieVideoEditorDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("🎬", fontSize = 42.sp)
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(42.dp)
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Edit: ${videoItem.prompt}",
@@ -13580,7 +13682,7 @@ fun EddieMusicEditorDialog(
         onDismissRequest = { if (!isSaving) onDismissRequest() },
         title = {
             Text(
-                text = "Eddie AI Music Mixer & Console 🎵",
+                text = "Eddie AI Music Mixer & Console",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
         },
@@ -13604,7 +13706,12 @@ fun EddieMusicEditorDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(12.dp)
                     ) {
-                        Text("🎧", fontSize = 32.sp)
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(32.dp)
+                        )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = musicItem.prompt,

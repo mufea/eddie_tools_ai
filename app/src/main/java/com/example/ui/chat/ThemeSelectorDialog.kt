@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -65,17 +66,22 @@ fun ThemeSelectorDialog(
                             modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("🎨", fontSize = 22.sp)
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
                         }
                         Column {
                             Text(
-                                text = "Skin Theme Options",
+                                text = "Theme & Skin Selection",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Customize the app's appearance and colors",
+                                text = "Customize app appearance & color palette",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -84,7 +90,7 @@ fun ThemeSelectorDialog(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Tutup",
+                            contentDescription = "Close",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -140,14 +146,8 @@ fun ThemeSelectorDialog(
                                         modifier = Modifier
                                             .size(24.dp)
                                             .clip(CircleShape)
-                                            .background(skin.primaryColor),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = skin.iconEmoji,
-                                            fontSize = 11.sp
-                                        )
-                                    }
+                                            .background(skin.primaryColor)
+                                    )
                                 }
 
                                 // Details
@@ -214,7 +214,7 @@ fun ThemeSelectorDialog(
                         .padding(top = 4.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Finish")
+                    Text("Done")
                 }
             }
         }

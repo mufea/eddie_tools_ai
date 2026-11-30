@@ -60,11 +60,11 @@ fun EddieMathScienceSolverView(
     var selectedSubject by remember { mutableStateOf("Math & Calculus") }
 
     val subjects = listOf(
-        "Math & Calculus" to "📐",
-        "Physics & Mechanics" to "⚛️",
-        "Chemistry & Formulas" to "🧪",
-        "Algebra & Equations" to "📊",
-        "Geometry & Trigonometry" to "📏"
+        "Math & Calculus",
+        "Physics & Mechanics",
+        "Chemistry & Formulas",
+        "Algebra & Equations",
+        "Geometry & Trigonometry"
     )
 
     val studentLevels = listOf(
@@ -151,7 +151,13 @@ fun EddieMathScienceSolverView(
                             .background(MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("📐", fontSize = 24.sp)
+                        Text(
+                            text = "fx",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Serif,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
                     }
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -194,13 +200,13 @@ fun EddieMathScienceSolverView(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                subjects.forEach { (subj, emoji) ->
+                subjects.forEach { subj ->
                     val isSelected = selectedSubject == subj
                     FilterChip(
                         selected = isSelected,
                         onClick = { selectedSubject = subj },
                         modifier = Modifier.testTag("math_subject_chip_$subj"),
-                        label = { Text("$emoji $subj", fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
+                        label = { Text(subj, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor = MaterialTheme.colorScheme.onPrimary
@@ -639,7 +645,12 @@ fun EddieMathScienceSolverView(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("🧑‍🏫", fontSize = 18.sp)
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(

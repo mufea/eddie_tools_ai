@@ -102,7 +102,7 @@ val defaultTopUpPackages: List<ChatRepository.TopUpPackage> = listOf(
         name = "Starter Pack",
         tokens = 250,
         price = "$0.99",
-        description = "Cocok untuk mencoba chat, gambar AI, dan musik singkat.",
+        description = "Great for trying AI chat, images, and short music tracks.",
         badge = null
     ),
     ChatRepository.TopUpPackage(
@@ -110,7 +110,7 @@ val defaultTopUpPackages: List<ChatRepository.TopUpPackage> = listOf(
         name = "Plus Pack",
         tokens = 600,
         price = "$1.99",
-        description = "Lebih leluasa untuk generasi gambar HD & beberapa video pendek.",
+        description = "More room for HD image generation & multiple short videos.",
         badge = null
     ),
     ChatRepository.TopUpPackage(
@@ -118,7 +118,7 @@ val defaultTopUpPackages: List<ChatRepository.TopUpPackage> = listOf(
         name = "Pro Pack",
         tokens = 1500,
         price = "$4.99",
-        description = "Pilihan populer untuk Image Studio, Video Studio & Musik AI.",
+        description = "Popular choice for Image Studio, Video Studio & AI Music.",
         badge = "POPULAR"
     ),
     ChatRepository.TopUpPackage(
@@ -126,7 +126,7 @@ val defaultTopUpPackages: List<ChatRepository.TopUpPackage> = listOf(
         name = "Ultra Pack",
         tokens = 4000,
         price = "$11.99",
-        description = "Paket hemat intensif untuk video panjang & proyek kreatif.",
+        description = "Intensive value pack for longer videos & creative projects.",
         badge = "BEST VALUE"
     ),
     ChatRepository.TopUpPackage(
@@ -134,7 +134,7 @@ val defaultTopUpPackages: List<ChatRepository.TopUpPackage> = listOf(
         name = "Enterprise Pack",
         tokens = 10000,
         price = "$24.99",
-        description = "Kapasitas maksimal untuk kreator & pemakaian harian berat.",
+        description = "Maximum capacity for creators & heavy daily usage.",
         badge = "MAX SAVER"
     )
 )
@@ -197,7 +197,7 @@ data class ChatUiState(
     val isLoading: Boolean = false,
     val selectedModel: AiModel = availableModels[0],
     val customModels: List<AiModel> = emptyList(),
-    val customSystemInstruction: String = "You are Prof Eddie, a helpful and expert AI Assistant. Please use Indonesian if requested, or Markdown formatting for easy reading.",
+    val customSystemInstruction: String = "You are Prof Eddie, a helpful and expert AI Assistant. Please use English by default or the user's requested language, with Markdown formatting for easy reading.",
     val customApiKey: String = "",
     val proxyBaseUrl: String = "https://geminiaitools.com/",
     val openaiApiKey: String = "",
@@ -237,7 +237,7 @@ data class ChatUiState(
     val musicGenIsLoading: Boolean = false,
     val musicGenLog: String = "",
     val codeSelectedLanguage: String = "Kotlin",
-    val codeSelectedTask: String = "Generasi Kode",
+    val codeSelectedTask: String = "Code Generation",
     val codeTargetLanguage: String = "Python",
     val codeOutput: String = "",
     val codeIsLoading: Boolean = false,
@@ -253,7 +253,7 @@ data class ChatUiState(
     val languageSuggestedVocabulary: List<Pair<String, String>> = emptyList(),
     val languageError: String = "",
     
-    // Asisten Suara
+    // Voice Assistant
     val voiceIsSpeakActive: Boolean = false,
     val voiceRecognizedText: String = "",
     val voiceAssistantResponse: String = "",
@@ -503,13 +503,13 @@ class ChatViewModel(
                     }
                 }
                 val msg = if (resolvedElevenLabsKey.isNotBlank()) {
-                    "Terhubung ke backend proxy aman! ELEVENLABS_API_KEY berhasil dimuat."
+                    "Connected to secure backend proxy! ELEVENLABS_API_KEY loaded successfully."
                 } else {
-                    "Terhubung ke backend proxy aman! Semua API key dikelola di server."
+                    "Connected to secure backend proxy! All API keys are managed on the server."
                 }
                 onResult(true, keyMap, msg)
             }.onFailure { err ->
-                onResult(false, null, BackendProxyClient.sanitizeForDisplay(err.localizedMessage ?: "Gagal terhubung ke backend proxy.", url))
+                onResult(false, null, BackendProxyClient.sanitizeForDisplay(err.localizedMessage ?: "Failed to connect to backend proxy.", url))
             }
         }
     }
@@ -634,12 +634,12 @@ class ChatViewModel(
                         state.copy(selectedModel = updatedSelected)
                     }
 
-                    onResult?.invoke(true, newModels, "Berhasil memuat ${newModels.size} model dari proxy eddie!")
+                    onResult?.invoke(true, newModels, "Loaded ${newModels.size} models from Eddie proxy successfully!")
                 } else {
-                    onResult?.invoke(false, null, "Tidak ada model yang ditemukan dari proxy.")
+                    onResult?.invoke(false, null, "No models found from proxy.")
                 }
             }.onFailure { err ->
-                onResult?.invoke(false, null, BackendProxyClient.sanitizeForDisplay(err.localizedMessage ?: "Gagal memuat model dari proxy.", url))
+                onResult?.invoke(false, null, BackendProxyClient.sanitizeForDisplay(err.localizedMessage ?: "Failed to load models from proxy.", url))
             }
         }
     }
@@ -787,7 +787,7 @@ class ChatViewModel(
             try {
                 chatDao.insertSession(ChatSessionEntity(
                     id = startSessionId,
-                    title = "New Chat",
+                    title = "New Conversation",
                     modelValue = _uiState.value.selectedModel.apiValue,
                     userEmail = activeUserScopeKey
                 ))
@@ -1748,7 +1748,7 @@ class ChatViewModel(
         viewModelScope.launch {
             chatDao.insertSession(ChatSessionEntity(
                 id = newSessionId,
-                title = "New Chat",
+                title = "New Conversation",
                 modelValue = _uiState.value.selectedModel.apiValue,
                 userEmail = _uiState.value.currentUserProfile?.email
             ))
@@ -1854,11 +1854,11 @@ class ChatViewModel(
 
         val displayPrompt = when {
             attachedBitmap != null -> {
-                val tag = "📷 [${attachedLabel ?: "Attached Image"}]"
+                val tag = "[Image: ${attachedLabel ?: "Attached Image"}]"
                 if (prompt.isBlank()) "$tag\nAnalyze this image." else "$tag\n$prompt"
             }
             attachedFileName != null -> {
-                val tag = "📄 [$attachedFileName]"
+                val tag = "[File: $attachedFileName]"
                 if (prompt.isBlank()) "$tag\nAnalyze and summarize this file." else "$tag\n$prompt"
             }
             else -> prompt
@@ -1918,7 +1918,7 @@ class ChatViewModel(
 
                     val replyId = UUID.randomUUID().toString()
                     val replyTs = System.currentTimeMillis()
-                    val replyText = "🎨 **How to Use Image Generation Commands**:\nYou can use any of the following shortcut commands to instantly generate state-of-the-art AI images:\n\n• `/draw <your prompt>`\n• `/image <your prompt>`\n• `/generate <your prompt>`\n\nOr simply click the 🎨 button on the input bar to toggle **Image Mode**.\n\n*Example*:\n`/image a gorgeous futuristic city floating above clouds, synthwave aesthetic`"
+                    val replyText = "**How to Use Image Generation Commands**:\nYou can use any of the following shortcut commands to instantly generate state-of-the-art AI images:\n\n• `/draw <your prompt>`\n• `/image <your prompt>`\n• `/generate <your prompt>`\n\nOr simply tap the Image button on the input bar to toggle **Image Mode**.\n\n*Example*:\n`/image a gorgeous futuristic city floating above clouds, synthwave aesthetic`"
                     chatDao.insertMessage(ChatMessageEntity(
                         id = replyId,
                         sessionId = activeSessionId,
@@ -2009,7 +2009,7 @@ class ChatViewModel(
                         id = UUID.randomUUID().toString(),
                         sessionId = sessionId,
                         role = "MODEL",
-                        text = "**Insufficient Tokens**: Using the super reasoning model `${selectedModel.displayName}` requires a minimum of **${minTokensNeeded.formatTokens()} Tokens** in your balance. Your current token balance is: **🪙 ${_uiState.value.getFormattedTokens()}**. Please top up in the Subscription tab.",
+                        text = "**Insufficient Tokens**: Using the super reasoning model `${selectedModel.displayName}` requires a minimum of **${minTokensNeeded.formatTokens()} Tokens** in your balance. Your current token balance is: **${_uiState.value.getFormattedTokens()}**. Please top up in the Subscription tab.",
                         timestamp = System.currentTimeMillis()
                     ))
                 } catch (e: Exception) {
@@ -2045,7 +2045,7 @@ class ChatViewModel(
                     val existingSession = _uiState.value.sessions.find { it.id == sessionId }
                     val ts = System.currentTimeMillis()
                     val modelVal = _uiState.value.selectedModel.apiValue
-                    val resolvedTitle = if (existingSession != null && existingSession.title == "New Chat") {
+                    val resolvedTitle = if (existingSession != null && (existingSession.title == "New Conversation" || existingSession.title == "Percakapan Baru")) {
                         val newTitle = if (displayPrompt.length > 25) displayPrompt.take(22) + "..." else displayPrompt
                         chatDao.insertSession(ChatSessionEntity(
                             id = sessionId,
@@ -2056,7 +2056,7 @@ class ChatViewModel(
                         ))
                         newTitle
                     } else {
-                        existingSession?.title ?: "Chat"
+                        existingSession?.title ?: "Conversation"
                     }
                     firestoreSync?.upsertSession(sessionId, resolvedTitle, modelVal, ts)
                 }
@@ -2128,7 +2128,7 @@ class ChatViewModel(
                             searchSummaryText = snippets.joinToString("\n\n") {
                                 "[SOURCE: ${it.source}] - ${it.title} (${it.date})\nLink: ${it.link}\nSummary: ${it.snippet}"
                             }
-                            injectedPrompt = "Here are the latest real-time Google search results (Today is Saturday, May 30, 2026) for the query '${prompt}':\n\n$searchSummaryText\n\nPlease use the latest data above to respond to the user's questions intelligently and accurately. Please include a flag icon 🌐 and a brief search reference at the beginning of your response so the user knows you have performed a real-time Google Search exploration!\n\nUser Question: $injectedPrompt"
+                            injectedPrompt = "Here are the latest real-time Google search results (Today is Saturday, May 30, 2026) for the query '${prompt}':\n\n$searchSummaryText\n\nPlease use the latest data above to respond to the user's questions intelligently and accurately. Please include a brief search reference at the beginning of your response so the user knows you have performed a real-time Google Search exploration!\n\nUser Question: $injectedPrompt"
                         }
 
                         _uiState.update { state ->
@@ -2199,23 +2199,23 @@ class ChatViewModel(
 
                 // 7. AI Agentic Task Automation (Action-to-API) Detection
                 val cleanLower = prompt.lowercase().trim()
-                if (cleanLower.contains("email") || cleanLower.contains("surel") || cleanLower.contains("surat")) {
+                if (cleanLower.contains("email") || cleanLower.contains("letter") || cleanLower.contains("mail")) {
                     val emailCleanBody = responseText.replace(Regex("<[^>]*>"), "")
-                    val extractedRecipient = if (cleanLower.contains("klien")) "klien@company.com" else "manager@company.com"
+                    val extractedRecipient = if (cleanLower.contains("client")) "client@company.com" else "manager@company.com"
                     _uiState.update { state ->
                         state.copy(
                             activeAutomationType = "EMAIL",
-                            activeAutomationPayload = "subject:Draf Surat Elektronik dari Eddie AI|recipient:$extractedRecipient|body:$emailCleanBody",
-                            activeAutomationStatus = "Layanan otomasi draf email terdeteksi! Siap beralih ke Gmail."
+                            activeAutomationPayload = "subject:Email Draft from Eddie AI|recipient:$extractedRecipient|body:$emailCleanBody",
+                            activeAutomationStatus = "Email draft automation detected! Ready to switch to Gmail."
                         )
                     }
-                } else if (cleanLower.contains("whatsapp") || cleanLower.contains(" wa ") || cleanLower.contains("kirim ke wa") || cleanLower.contains("membagikan ke wa")) {
+                } else if (cleanLower.contains("whatsapp") || cleanLower.contains(" wa ") || cleanLower.contains("send to wa") || cleanLower.contains("share to wa")) {
                     val waCleanBody = responseText.replace(Regex("<[^>]*>"), "")
                     _uiState.update { state ->
                         state.copy(
                             activeAutomationType = "WHATSAPP",
                             activeAutomationPayload = waCleanBody,
-                            activeAutomationStatus = "Tindakan Berbagi WhatsApp Terdeteksi! Siap meluncurkan WhatsApp."
+                            activeAutomationStatus = "WhatsApp Share Action Detected! Ready to launch WhatsApp."
                         )
                     }
                 }
@@ -2228,7 +2228,7 @@ class ChatViewModel(
             } catch (e: Exception) {
                 _uiState.update { state -> state.copy(isLoading = false) }
                 val safeErr = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), _uiState.value.proxyBaseUrl)
-                val errorMsg = "Koneksi terputus atau batas waktu habis (timeout) saat menghubungi server: $safeErr. Silakan periksa koneksi internet Anda dan coba lagi."
+                val errorMsg = "Connection lost or timed out while contacting the server: $safeErr. Please check your internet connection and try again."
                 
                 if (sessionId.isBlank()) {
                     val newSessionId = UUID.randomUUID().toString()
@@ -2239,7 +2239,7 @@ class ChatViewModel(
                     try {
                         chatDao.insertSession(ChatSessionEntity(
                             id = newSessionId,
-                            title = "Koneksi Terputus",
+                            title = "Connection Lost",
                             modelValue = _uiState.value.selectedModel.apiValue,
                             userEmail = _uiState.value.currentUserProfile?.email
                         ))
@@ -2366,7 +2366,7 @@ class ChatViewModel(
                     )
                 }
 
-                val successMessageText = "[IMAGE_URL]$cachedImageUrl[IMAGE_URL_END]$promptText\n\n🪙 **Deducted Price:** `${tokenCost} Tokens`"
+                val successMessageText = "[IMAGE_URL]$cachedImageUrl[IMAGE_URL_END]$promptText\n\n**Deducted Price:** `${tokenCost} Tokens`"
                 val successTs = System.currentTimeMillis()
                 chatDao.insertMessage(ChatMessageEntity(
                     id = modelMessageId,
@@ -3520,7 +3520,7 @@ class ChatViewModel(
                 _uiState.update { state ->
                     state.copy(
                         imageGenIsLoading = false,
-                        imageGenLog = state.imageGenLog + "\n> Image generation failed${lastErrorMsg?.let { ": $it" } ?: ""}.\n> 🪙 0 Tokens deducted."
+                        imageGenLog = state.imageGenLog + "\n> Image generation failed${lastErrorMsg?.let { ": $it" } ?: ""}.\n> 0 Tokens deducted."
                     )
                 }
             }
@@ -4241,7 +4241,7 @@ class ChatViewModel(
                 _uiState.update { state ->
                     state.copy(
                         videoGenIsLoading = false,
-                        videoGenLog = state.videoGenLog + "\n$provider Video Generation Failed:\n${errorOccurred ?: "Empty video URL returned"}\n> 🪙 0 Tokens deducted.\n"
+                        videoGenLog = state.videoGenLog + "\n$provider Video Generation Failed:\n${errorOccurred ?: "Empty video URL returned"}\n> 0 Tokens deducted.\n"
                     )
                 }
                 return@launch
@@ -4444,7 +4444,7 @@ class ChatViewModel(
             } catch (e: Exception) {
                 val errorMsg = when (e) {
                     is java.net.SocketTimeoutException ->
-                        "Request timeout saat menunggu musik dari server/ElevenLabs. Coba durasi lebih pendek (15s/30s) atau pastikan Render proxy tidak time-out."
+                        "Request timed out while waiting for music from server/ElevenLabs. Try a shorter duration (15s/30s) or ensure the Render proxy does not time out."
                     else -> BackendProxyClient.sanitizeForDisplay(
                         e.message ?: e.localizedMessage ?: "Unknown ElevenLabs API error",
                         _uiState.value.proxyBaseUrl
@@ -4477,7 +4477,7 @@ class ChatViewModel(
 
         val isSubscribed = _uiState.value.isSubscribed
         val isPremiumLanguage = language in listOf("Go", "Rust", "C++", "TypeScript", "C#", "Swift", "JavaScript")
-        val isPremiumTask = task in listOf("Refactor & Optimasi", "Konverter Bahasa")
+        val isPremiumTask = task in listOf("Refactor & Optimization", "Language Converter")
         val isDailyLimitReached = _uiState.value.codeFreeQueriesLeft <= 0
 
         if (!isSubscribed) {
@@ -4682,7 +4682,7 @@ class ChatViewModel(
 
     // --- NEW FEATURES IN COMPLIANCE WITH USER_REQUEST ---
 
-    // 1. Asisten Suara (Conversational Voice AI)
+    // 1. Voice Assistant (Conversational Voice AI)
     fun selectVoiceProvider(provider: String = "OpenAI") {
         val normalizedProvider = when (provider.trim().lowercase()) {
             "anthropic", "claude" -> "Anthropic"
@@ -5068,11 +5068,20 @@ class ChatViewModel(
     }
 
     // 2. Vision & Image Analyzer
-    fun selectVisionProvider(provider: String) {
-        val defaultModel = "gpt-4o-mini"
+    fun selectVisionProvider(provider: String = "OpenAI") {
+        val normalizedProvider = when (provider.trim().lowercase()) {
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (normalizedProvider) {
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            else -> "gpt-4o-mini"
+        }
         _uiState.update { state ->
             state.copy(
-                selectedVisionProvider = provider,
+                selectedVisionProvider = normalizedProvider,
                 selectedVisionModel = defaultModel
             )
         }
@@ -5111,19 +5120,29 @@ class ChatViewModel(
             
             val finalPrompt = if (promptText.isNotBlank()) "$promptPrefix Additional instructions: $promptText" else promptPrefix
             
-            val keysMap = mapOf(
-                "OpenAI" to _uiState.value.openaiApiKey
-            )
-            val urlsMap = mapOf(
-                "OpenAI" to _uiState.value.openaiBaseUrl
-            )
+            val activeProvider = when (_uiState.value.selectedVisionProvider.trim().lowercase()) {
+                "anthropic", "claude" -> "Anthropic"
+                "xai", "grok" -> "Xai"
+                else -> "OpenAI"
+            }
+            val defaultModel = when (activeProvider) {
+                "Anthropic" -> "claude-sonnet-5"
+                "Xai" -> "grok-4.3"
+                else -> "gpt-4o-mini"
+            }
+            val activeModel = _uiState.value.selectedVisionModel
+                .takeIf { it.isNotBlank() && !it.contains("gemini", ignoreCase = true) }
+                ?: defaultModel
+
+            val keysMap = getActiveKeysMap()
+            val urlsMap = getActiveUrlsMap()
             
             try {
                 val result = repository.sendVisionRequest(
                     bitmap = bitmap,
                     prompt = finalPrompt,
-                    provider = _uiState.value.selectedVisionProvider,
-                    model = _uiState.value.selectedVisionModel,
+                    provider = activeProvider,
+                    model = activeModel,
                     providerKeys = keysMap,
                     providerUrls = urlsMap
                 )
@@ -5692,7 +5711,7 @@ class ChatViewModel(
                 val safeErr = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), _uiState.value.proxyBaseUrl)
                 _uiState.update { it.copy(
                     docIsLoading = false,
-                    docSummaryResult = "Error: Connection failed or timeout occurred while summarizing the document: $safeErr. Silakan periksa koneksi internet Anda dan coba lagi."
+                    docSummaryResult = "Error: Connection failed or timeout occurred while summarizing the document: $safeErr. Please check your internet connection and try again."
                 )}
             }
         }
@@ -5849,7 +5868,7 @@ class ChatViewModel(
             
             val crawledSources = allResults.map { it.source }.distinct().take(4)
             val crawledLogs = crawledSources.mapIndexed { index, source ->
-                "📄 Crawling & Scraping [${index + 1}/4]: Reading $source ... Extracting article body, metadata, and verifying authenticity..."
+                "Crawling & Scraping [${index + 1}/4]: Reading $source ... Extracting article body, metadata, and verifying authenticity..."
             }
             
             _uiState.update { it.copy(
@@ -6255,9 +6274,9 @@ class ChatViewModel(
                 }
                 if (instagramText.isBlank()) {
                     instagramText = "**Instagram Draft on: $idea** ($tone Tone)\n\n" +
-                            "Elevate your perspective of $idea Every detail matters when building for the long-term.\n\n" +
-                            "Design & Strategy\n" +
-                            "Growth & Resilience\n\n" +
+                            "Elevate your perspective of $idea. Every detail matters when building for the long-term.\n\n" +
+                            "• Design & Strategy\n" +
+                            "• Growth & Resilience\n\n" +
                             "#Instagram #Aesthetic #Inspiration #Explore"
                 }
                 
@@ -6284,18 +6303,18 @@ class ChatViewModel(
                     socialLinkedInPost = "**LinkedIn Draft on: $idea** ($tone Tone)\n\n" +
                             "I've been reflecting heavily on the implications of $idea in our current industry landscape.\n\n" +
                             "**Top 3 Actionable Strategies:**\n" +
-                            "**Framework Alignment**: Adapt modern structures early to prevent downstream architectural debt.\n" +
-                            "**Skill Density**: Focus on cross-functional training to amplify individual output.\n" +
-                            "**Strategic Patience**: Balance short-term rapid prototyping with long-term security.\n\n" +
+                            "1. **Framework Alignment**: Adapt modern structures early to prevent downstream architectural debt.\n" +
+                            "2. **Skill Density**: Focus on cross-functional training to amplify individual output.\n" +
+                            "3. **Strategic Patience**: Balance short-term rapid prototyping with long-term security.\n\n" +
                             "How is your team responding to this? Let's discuss in the comments below! #Leadership #Efficiency",
                     socialTwitterPost = "**Twitter/X Draft on: $idea** ($tone Tone)\n\n" +
                             "The reality is simple: $idea is no longer optional. It's a strategic imperative.\n\n" +
                             "Keep iterating. Keep refining. #GrowthMindset #Innovation",
                     socialInstagramPost = "**Instagram Draft on: $idea** ($tone Tone)\n\n" +
-                            "Finding inspiration in the details of $idea Every journey begins with a single bold concept.\n\n" +
-                            "Craftmanship\n" +
-                            "Innovation\n" +
-                            "Excellence\n\n" +
+                            "Finding inspiration in the details of $idea. Every journey begins with a single bold concept.\n\n" +
+                            "• Craftsmanship\n" +
+                            "• Innovation\n" +
+                            "• Excellence\n\n" +
                             "#Mindset #Aesthetic #CreativeLife #Studio #Excellence",
                     socialLinkedInImageUrl = "https://images.unsplash.com/featured/1200x630/?${fallbackKeywords.ifBlank { "office" }},professional",
                     socialTwitterImageUrl = "https://images.unsplash.com/featured/1200x675/?${fallbackKeywords.ifBlank { "growth" }},news",
@@ -6366,7 +6385,7 @@ class ChatViewModel(
             _uiState.update { it.copy(
                 sfxIsLoading = false,
                 sfxWaveformData = mockWave,
-                sfxSuccessMessage = "Efek suara '${prompt}' berhasil disintesis menggunakan mesin AI SFX WaveGen v2!"
+                sfxSuccessMessage = "Sound effect '${prompt}' synthesized successfully using AI SFX WaveGen v2!"
             ) }
         }
     }
@@ -6474,7 +6493,7 @@ class ChatViewModel(
                 audioTrack.stop()
                 audioTrack.release()
             } catch (e: Exception) {
-                android.util.Log.e("EddieSFX", "Gagal melakukan sintesis audio fisik.", e)
+                android.util.Log.e("EddieSFX", "Failed to synthesize physical audio.", e)
             }
         }
     }
