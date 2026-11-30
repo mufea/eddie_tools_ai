@@ -422,9 +422,9 @@ fun EddieAiCodeStudioView(
                     )
                 },
                 textStyle = TextStyle(
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = JetBrainsMonoFontFamily,
                     fontSize = 13.sp,
-                    lineHeight = 17.sp
+                    lineHeight = 18.sp
                 ),
                 maxLines = 15,
                 shape = RoundedCornerShape(12.dp),
@@ -560,7 +560,7 @@ fun EddieAiCodeStudioView(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "$selectedLanguage - IDE Viewer",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
                                         color = Color.LightGray
                                     )
                                 }
@@ -586,9 +586,9 @@ fun EddieAiCodeStudioView(
                                     text = uiState.codeOutput,
                                     color = Color(0xFFA9B7C6), // High contrast IDE white/gray style text
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = JetBrainsMonoFontFamily,
                                         fontSize = 12.5.sp,
-                                        lineHeight = 16.sp
+                                        lineHeight = 17.5.sp
                                     )
                                 )
                             }

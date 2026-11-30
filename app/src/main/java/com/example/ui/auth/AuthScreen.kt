@@ -31,6 +31,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.R
+import com.example.ui.theme.PlayfairDisplayFontFamily
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -256,9 +257,10 @@ fun AuthScreen(
                 ) {
                     Text(
                         text = "PE",
-                        style = MaterialTheme.typography.headlineMedium.copy(
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontFamily = PlayfairDisplayFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 24.sp
+                            fontSize = 26.sp
                         ),
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -270,7 +272,11 @@ fun AuthScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.auth_welcome_title),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.displayMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                            lineHeight = 33.sp
+                        ),
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center
                     )

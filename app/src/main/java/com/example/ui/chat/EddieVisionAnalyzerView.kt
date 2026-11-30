@@ -33,6 +33,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.InputStream
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.PlusJakartaSansFontFamily
 
 private data class VisionProviderOption(
     val id: String,
@@ -493,7 +495,7 @@ fun EddieVisionAnalyzerView(
                                 Text(
                                     text = uiState.visionResult,
                                     style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontFamily = if (selectedTaskMode == "code") FontFamily.Monospace else FontFamily.Default,
+                                        fontFamily = if (selectedTaskMode == "code") JetBrainsMonoFontFamily else PlusJakartaSansFontFamily,
                                         lineHeight = 22.sp
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface

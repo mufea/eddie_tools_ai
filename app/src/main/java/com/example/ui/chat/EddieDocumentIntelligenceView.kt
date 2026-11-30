@@ -30,6 +30,7 @@ import java.io.InputStreamReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.ui.theme.JetBrainsMonoFontFamily
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -253,7 +254,7 @@ fun EddieDocumentIntelligenceView(
                                         text = fileBadgeLabel,
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
-                                            fontFamily = FontFamily.Monospace
+                                            fontFamily = JetBrainsMonoFontFamily
                                         ),
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
