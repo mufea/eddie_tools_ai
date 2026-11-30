@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.JetBrainsMonoFontFamily
 
 @Composable
 fun StudioDebugToggleBar(
@@ -199,7 +200,7 @@ fun StudioDebugConsole(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFE6EDF3)
                         )
@@ -276,13 +277,13 @@ fun StudioDebugConsole(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "> $title terminal active.",
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.sp,
                             color = Color(0xFF58A6FF)
                         )
                         Text(
                             text = "> Waiting for AI generation request...\n> Every API connection step, parameter negotiation, token status, and render response will be logged here in real time.",
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.sp,
                             color = Color(0xFF8B949E),
                             lineHeight = 15.sp
@@ -302,7 +303,7 @@ fun StudioDebugConsole(
                                 }
                                 Text(
                                     text = line,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = JetBrainsMonoFontFamily,
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp,
                                     color = textColor
@@ -336,7 +337,7 @@ fun StudioDebugConsole(
                         )
                         Text(
                             text = "AI pipeline is actively executing on the server...",
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 10.sp,
                             color = Color(0xFF7EE787)
                         )

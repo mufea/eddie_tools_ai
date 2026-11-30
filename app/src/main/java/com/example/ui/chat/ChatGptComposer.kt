@@ -6,9 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -246,37 +244,76 @@ fun ChatGptComposer(
                 }
 
                 if (isDrawMode) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    val engines = listOf(
+                        Triple("Flux Schnell", "flux/schnell", "Fal AI"),
+                        Triple("Nano Banana", "nano-banana", "Fal AI"),
+                        Triple("Nano Banana Pro", "nano-banana-pro", "Fal AI"),
+                        Triple("Flux Realism", "flux-realism", "Fal AI"),
+                        Triple("Imagen 4", "imagen4", "Fal AI"),
+                        Triple("Stable SD3", "sd3", "Stability"),
+                        Triple("Core", "core", "Stability"),
+                        Triple("Ultra", "ultra", "Stability")
+                    )
+                    var drawEngineDropdownExpanded by remember { mutableStateOf(false) }
+                    val selectedEngine = engines.firstOrNull { (_, modelId, provider) ->
+                        selectedImageProvider == provider && selectedImageModel == modelId
+                    } ?: engines.first()
+
+                    ExposedDropdownMenuBox(
+                        expanded = drawEngineDropdownExpanded,
+                        onExpandedChange = { drawEngineDropdownExpanded = !drawEngineDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        val engines = listOf(
-                            Triple("Flux Schnell", "flux/schnell", "Fal AI"),
-                            Triple("Nano Banana", "nano-banana", "Fal AI"),
-                            Triple("Nano Banana Pro", "nano-banana-pro", "Fal AI"),
-                            Triple("Flux Realism", "flux-realism", "Fal AI"),
-                            Triple("Imagen 4", "imagen4", "Fal AI"),
-                            Triple("Stable SD3", "sd3", "Stability"),
-                            Triple("Core", "core", "Stability"),
-                            Triple("Ultra", "ultra", "Stability")
+                        OutlinedTextField(
+                            value = "${selectedEngine.first} (${selectedEngine.third})",
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            label = { Text("Image Engine") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = drawEngineDropdownExpanded)
+                            },
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                            shape = RoundedCornerShape(14.dp),
+                            textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor()
+                                .testTag("composer_draw_engine_dropdown")
                         )
-                        engines.forEach { (displayName, modelId, provider) ->
-                            val isSelected = selectedImageProvider == provider && selectedImageModel == modelId
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onEngineSelected(provider, modelId) },
-                                label = {
-                                    Text(
-                                        text = displayName,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                                        )
-                                    )
-                                }
-                            )
+                        ExposedDropdownMenu(
+                            expanded = drawEngineDropdownExpanded,
+                            onDismissRequest = { drawEngineDropdownExpanded = false }
+                        ) {
+                            engines.forEach { (displayName, modelId, provider) ->
+                                val isSelected = selectedImageProvider == provider && selectedImageModel == modelId
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = displayName,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = provider,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        onEngineSelected(provider, modelId)
+                                        drawEngineDropdownExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }

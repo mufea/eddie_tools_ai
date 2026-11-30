@@ -112,6 +112,7 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.PointerInputChange
+import com.example.ui.theme.JetBrainsMonoFontFamily
 
 data class KlingV3ComboElementInput(
     val id: String = java.util.UUID.randomUUID().toString(),
@@ -2459,6 +2460,7 @@ fun AgenticTooltipBanner(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatInputBar(
     inputText: String,
@@ -2487,66 +2489,83 @@ fun ChatInputBar(
                 .imePadding(),
         ) {
             if (isDrawMode) {
-                Row(
+                val engines = listOf(
+                    Triple("Flux Schnell (0.75 Token)", "flux/schnell", "Fal AI"),
+                    Triple("Nano Banana (9.75 Tokens)", "nano-banana", "Fal AI"),
+                    Triple("Nano Banana Pro (9.75 Tokens)", "nano-banana-pro", "Fal AI"),
+                    Triple("Nano Banana 2 (9.75 Tokens)", "nano-banana-2", "Fal AI"),
+                    Triple("Flux Realism (10 Tokens)", "flux-realism", "Fal AI"),
+                    Triple("Imagen 4 (10 Tokens)", "imagen4", "Fal AI"),
+                    Triple("Stable (SD3) (15 Tokens)", "sd3", "Stability"),
+                    Triple("Core (15 Tokens)", "core", "Stability"),
+                    Triple("Ultra (15 Tokens)", "ultra", "Stability")
+                )
+                var drawEngineDropdownExpanded by remember { mutableStateOf(false) }
+                val selectedEngine = engines.firstOrNull { (_, modelId, provider) ->
+                    selectedImageProvider == provider && selectedImageModel == modelId
+                } ?: engines.first()
+
+                ExposedDropdownMenuBox(
+                    expanded = drawEngineDropdownExpanded,
+                    onExpandedChange = { drawEngineDropdownExpanded = !drawEngineDropdownExpanded },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Engine:",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = 4.dp)
+                    OutlinedTextField(
+                        value = selectedEngine.first,
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Image Engine (${selectedEngine.third})") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = drawEngineDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
                     )
-                    
-                    val engines = listOf(
-                        Triple("Flux Schnell (0.75 Token)", "flux/schnell", "Fal AI"),
-                        Triple("Nano Banana (9.75 Tokens)", "nano-banana", "Fal AI"),
-                        Triple("Nano Banana Pro (9.75 Tokens)", "nano-banana-pro", "Fal AI"),
-                        Triple("Nano Banana 2 (9.75 Tokens)", "nano-banana-2", "Fal AI"),
-                        Triple("Flux Realism (10 Tokens)", "flux-realism", "Fal AI"),
-                        Triple("Imagen 4 (10 Tokens)", "imagen4", "Fal AI"),
-                        Triple("Stable (SD3) (15 Tokens)", "sd3", "Stability"),
-                        Triple("Core (15 Tokens)", "core", "Stability"),
-                        Triple("Ultra (15 Tokens)", "ultra", "Stability")
-                    )
-                    engines.forEach { (displayName, modelId, provider) ->
-                        val isSelected = selectedImageProvider == provider && selectedImageModel == modelId
-                        val priceStartIndex = displayName.lastIndexOf('(')
-                        val baseName = if (priceStartIndex != -1) displayName.substring(0, priceStartIndex).trim() else displayName
-                        val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
+                    ExposedDropdownMenu(
+                        expanded = drawEngineDropdownExpanded,
+                        onDismissRequest = { drawEngineDropdownExpanded = false }
+                    ) {
+                        engines.forEach { (displayName, modelId, provider) ->
+                            val isSelected = selectedImageProvider == provider && selectedImageModel == modelId
+                            val priceStartIndex = displayName.lastIndexOf('(')
+                            val baseName = if (priceStartIndex != -1) displayName.substring(0, priceStartIndex).trim() else displayName
+                            val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
 
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.secondary else Color.Transparent),
-                            modifier = Modifier
-                                .clickable { onEngineSelected(provider, modelId) }
-                                .padding(vertical = 2.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = baseName,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (priceText.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = if (priceText.contains("Free", ignoreCase = true)) "Free" else priceText,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                        fontWeight = FontWeight.Medium
-                                    )
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "$baseName ($provider)",
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (priceText.isNotEmpty()) {
+                                            Text(
+                                                text = if (priceText.contains("Free", ignoreCase = true)) "Free" else priceText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    onEngineSelected(provider, modelId)
+                                    drawEngineDropdownExpanded = false
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -2832,19 +2851,27 @@ fun MarkdownText(
     color: Color = Color.Unspecified,
     style: TextStyle = MaterialTheme.typography.bodyLarge
 ) {
-    val parts = text.split("(?<=\\*\\*)|(?=\\*\\*)".toRegex())
+    val parts = text.split("(?<=\\*\\*)|(?=\\*\\*)|(?<=`)|(?=`)".toRegex())
     val annotatedString = buildAnnotatedString {
         var isBold = false
+        var isCode = false
         for (part in parts) {
-            if (part == "**") {
-                isBold = !isBold
-            } else {
-                if (isBold) {
-                    withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+            when (part) {
+                "**" -> if (!isCode) isBold = !isBold else append(part)
+                "`" -> isCode = !isCode
+                else -> when {
+                    isCode -> withStyle(
+                        style = SpanStyle(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontWeight = FontWeight.Medium
+                        )
+                    ) {
                         append(part)
                     }
-                } else {
-                    append(part)
+                    isBold -> withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
+                        append(part)
+                    }
+                    else -> append(part)
                 }
             }
         }
@@ -3250,33 +3277,52 @@ fun EddieImageGeneratorView(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = "Quick Inspiration:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                var imageQuickPromptExpanded by remember { mutableStateOf(false) }
+                val matchedImageQuickPrompt = shuffledImageQuickPrompts.firstOrNull { it == prompt }
+                ExposedDropdownMenuBox(
+                    expanded = imageQuickPromptExpanded,
+                    onExpandedChange = { imageQuickPromptExpanded = !imageQuickPromptExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    shuffledImageQuickPrompts.forEach { text ->
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.clickable { prompt = text }
-                        ) {
-                            Text(
-                                text = text,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                color = MaterialTheme.colorScheme.primary
+                    OutlinedTextField(
+                        value = matchedImageQuickPrompt ?: "Choose a quick inspiration prompt...",
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Quick Inspiration") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = imageQuickPromptExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("image_quick_inspiration_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = imageQuickPromptExpanded,
+                        onDismissRequest = { imageQuickPromptExpanded = false }
+                    ) {
+                        shuffledImageQuickPrompts.forEach { text ->
+                            val isSelected = prompt == text
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = text,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                onClick = {
+                                    prompt = text
+                                    imageQuickPromptExpanded = false
+                                }
                             )
                         }
                     }
@@ -4553,57 +4599,63 @@ fun EddieImageGeneratorView(
                                 Text("Prev", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                             }
 
+                            var imagePageDropdownExpanded by remember { mutableStateOf(false) }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(horizontal = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    onClick = { imagePageDropdownExpanded = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 40.dp)
+                                        .testTag("image_page_dropdown")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Page $imageCurrentPage / $totalImagePages",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowDropDown,
+                                            contentDescription = "Select Image Page",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = imagePageDropdownExpanded,
+                                    onDismissRequest = { imagePageDropdownExpanded = false }
                                 ) {
                                     (1..totalImagePages).forEach { p ->
                                         val isCurrent = p == imageCurrentPage
-                                        Surface(
-                                            onClick = { imageCurrentPage = p },
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = if (isCurrent) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.surface
-                                            },
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (isCurrent) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                                                }
-                                            ),
-                                            modifier = Modifier
-                                                .defaultMinSize(minWidth = 34.dp, minHeight = 34.dp)
-                                                .testTag("image_page_chip_$p")
-                                        ) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                                            ) {
+                                        DropdownMenuItem(
+                                            modifier = Modifier.testTag("image_page_chip_$p"),
+                                            text = {
                                                 Text(
-                                                    text = "$p",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
+                                                    text = "Page $p of $totalImagePages",
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
                                                     ),
-                                                    color = if (isCurrent) {
-                                                        MaterialTheme.colorScheme.onPrimary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurface
-                                                    },
-                                                    maxLines = 1
+                                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                                 )
+                                            },
+                                            onClick = {
+                                                imageCurrentPage = p
+                                                imagePageDropdownExpanded = false
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -5427,7 +5479,7 @@ fun SocialDistributionDialog(
                             text = publishingSteps[currentPublishStepIndex],
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = JetBrainsMonoFontFamily
                         )
                     }
                 } else if (publishSuccess) {
@@ -5910,7 +5962,7 @@ fun VideoPlayerDialog(
                             Text(
                                 text = "FPS: 60 • H.264 High-Profile Client Simulation Active",
                                 color = dynamicColors[1],
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
                                 textAlign = TextAlign.Center
                             )
                             Spacer(modifier = Modifier.height(2.dp))
@@ -6051,7 +6103,7 @@ fun VideoPlayerDialog(
 
                             Text(
                                 text = "$currentSecondsText / ${totalSeconds}s",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 9.sp),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily, fontSize = 9.sp),
                                 color = Color.White
                             )
                         }
@@ -7700,33 +7752,52 @@ fun EddieVideoGeneratorView(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = "Quick Inspiration:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                var videoQuickPromptExpanded by remember { mutableStateOf(false) }
+                val matchedVideoQuickPrompt = shuffledQuickPrompts.firstOrNull { it == prompt }
+                ExposedDropdownMenuBox(
+                    expanded = videoQuickPromptExpanded,
+                    onExpandedChange = { videoQuickPromptExpanded = !videoQuickPromptExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    shuffledQuickPrompts.forEach { text ->
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.clickable { prompt = text }
-                        ) {
-                            Text(
-                                text = text,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                color = MaterialTheme.colorScheme.primary
+                    OutlinedTextField(
+                        value = matchedVideoQuickPrompt ?: "Choose a quick inspiration prompt...",
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Quick Inspiration") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoQuickPromptExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("video_quick_inspiration_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = videoQuickPromptExpanded,
+                        onDismissRequest = { videoQuickPromptExpanded = false }
+                    ) {
+                        shuffledQuickPrompts.forEach { text ->
+                            val isSelected = prompt == text
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = text,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                onClick = {
+                                    prompt = text
+                                    videoQuickPromptExpanded = false
+                                }
                             )
                         }
                     }
@@ -7848,41 +7919,70 @@ fun EddieVideoGeneratorView(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Mode Selection
-                Text(
-                    text = "Generation Mode:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // Mode Selection Dropdown
+                val modes = listOf("Text to Video", "Image to Video")
+                var videoModeDropdownExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = videoModeDropdownExpanded,
+                    onExpandedChange = { videoModeDropdownExpanded = !videoModeDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    val modes = listOf("Text to Video", "Image to Video")
-                    modes.forEach { mode ->
-                        val isSelected = uiState.selectedVideoMode == mode
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onModeChange(mode) },
-                            label = { Text(mode) },
-                            leadingIcon = {
-                                val icon = if (mode == "Text to Video") Icons.Default.Edit else Icons.Default.Face
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    OutlinedTextField(
+                        value = uiState.selectedVideoMode,
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Generation Mode") },
+                        leadingIcon = {
+                            val icon = if (uiState.selectedVideoMode == "Text to Video") Icons.Default.Edit else Icons.Default.Face
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
-                        )
+                        },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoModeDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("video_studio_mode_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = videoModeDropdownExpanded,
+                        onDismissRequest = { videoModeDropdownExpanded = false }
+                    ) {
+                        modes.forEach { mode ->
+                            val isSelected = uiState.selectedVideoMode == mode
+                            val icon = if (mode == "Text to Video") Icons.Default.Edit else Icons.Default.Face
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = mode,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    onModeChange(mode)
+                                    videoModeDropdownExpanded = false
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -8833,6 +8933,14 @@ fun EddieVideoGeneratorView(
                 }
             }
         } else if (aspectRatios.isNotEmpty() && !isKlingV3Standard && !isKlingV3Pro && !isKlingV26Pro && !isKlingV25TurboStandard && !isKlingV25TurboPro && !isKlingV3TurboStandard && !isKlingV3TurboPro && !isKlingV3_4k && !isKlingO3Standard && !isKlingO3Pro && !isKlingO3_4k && uiState.selectedVideoModel != "fal-ai/pixverse/v5.6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/v6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video") {
+            var aspectRatioDropdownExpanded by remember { mutableStateOf(false) }
+            val selectedAspectEntry = aspectRatios.firstOrNull { it.first.first == selectedAspectRatio } ?: aspectRatios.first()
+            val selectedAspectSummary = buildString {
+                append(selectedAspectEntry.first.first)
+                if (selectedAspectEntry.first.second) append(" [PRO]")
+                if (selectedAspectEntry.second.isNotBlank()) append(" • ${selectedAspectEntry.second}")
+            }
+
             Column {
                 Text(
                     text = "Video Aspect Ratio",
@@ -8841,68 +8949,86 @@ fun EddieVideoGeneratorView(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                ExposedDropdownMenuBox(
+                    expanded = aspectRatioDropdownExpanded,
+                    onExpandedChange = { aspectRatioDropdownExpanded = !aspectRatioDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    aspectRatios.forEach { item ->
-                        val ratioPair = item.first
-                        val ratio = ratioPair.first
-                        val isPro = ratioPair.second
-                        val label = item.second
-                        val isSelected = selectedAspectRatio == ratio
-                        val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                        val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
+                    OutlinedTextField(
+                        value = selectedAspectSummary,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Video Aspect Ratio") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = aspectRatioDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("video_studio_aspect_ratio_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = aspectRatioDropdownExpanded,
+                        onDismissRequest = { aspectRatioDropdownExpanded = false }
+                    ) {
+                        aspectRatios.forEach { item ->
+                            val ratioPair = item.first
+                            val ratio = ratioPair.first
+                            val isPro = ratioPair.second
+                            val label = item.second
+                            val isSelected = selectedAspectRatio == ratio
+                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
-                        Surface(
-                            modifier = Modifier
-                                .width(135.dp)
-                                .clickable { selectedAspectRatio = ratio },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = ratio,
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (isPro) {
-                                        Surface(
-                                            color = badgeColor,
-                                            shape = RoundedCornerShape(4.dp)
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
-                                                text = "PRO",
-                                                color = badgeTextColor,
-                                                fontSize = 7.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                                text = ratio,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            if (isPro) {
+                                                Surface(
+                                                    color = badgeColor,
+                                                    shape = RoundedCornerShape(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "PRO",
+                                                        color = badgeTextColor,
+                                                        fontSize = 8.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (label.isNotBlank()) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
+                                },
+                                onClick = {
+                                    selectedAspectRatio = ratio
+                                    aspectRatioDropdownExpanded = false
                                 }
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                            )
                         }
                     }
                 }
@@ -10220,55 +10346,62 @@ fun EddieVideoGeneratorView(
                                 Text("Prev", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                             }
 
+                            var videoPageDropdownExpanded by remember { mutableStateOf(false) }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .padding(horizontal = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    onClick = { videoPageDropdownExpanded = true },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 40.dp)
+                                        .testTag("video_page_dropdown")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Page $videoCurrentPage / $totalVideoPages",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowDropDown,
+                                            contentDescription = "Select Video Page",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = videoPageDropdownExpanded,
+                                    onDismissRequest = { videoPageDropdownExpanded = false }
                                 ) {
                                     (1..totalVideoPages).forEach { p ->
                                         val isCurrent = p == videoCurrentPage
-                                        Surface(
-                                            onClick = { videoCurrentPage = p },
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = if (isCurrent) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.surface
-                                            },
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (isCurrent) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                                                }
-                                            ),
-                                            modifier = Modifier.defaultMinSize(minWidth = 34.dp, minHeight = 34.dp)
-                                        ) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                                            ) {
+                                        DropdownMenuItem(
+                                            text = {
                                                 Text(
-                                                    text = "$p",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
+                                                    text = "Page $p of $totalVideoPages",
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
                                                     ),
-                                                    color = if (isCurrent) {
-                                                        MaterialTheme.colorScheme.onPrimary
-                                                    } else {
-                                                        MaterialTheme.colorScheme.onSurface
-                                                    },
-                                                    maxLines = 1
+                                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                                 )
+                                            },
+                                            onClick = {
+                                                videoCurrentPage = p
+                                                videoPageDropdownExpanded = false
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -11136,13 +11269,13 @@ fun EddieMusicGeneratorView(
                     Text(
                         text = "Eddie Music Studio - Resonating Track Synthesis...",
                         color = Color.Green,
-                        style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        style = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = uiState.musicGenLog,
                         color = Color.White,
-                        style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp)
+                        style = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, lineHeight = 16.sp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     LinearProgressIndicator(
@@ -11542,6 +11675,7 @@ data class DrawingStroke(
     val width: Float
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EddieImageEditorDialog(
     imageItem: com.example.data.db.GeneratedImageEntity,
@@ -11931,33 +12065,50 @@ fun EddieImageEditorDialog(
                     }
                 }
 
-                // Sub-navigator row
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Sub-navigator dropdown
+                var editorTabDropdownExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = editorTabDropdownExpanded,
+                    onExpandedChange = { editorTabDropdownExpanded = !editorTabDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    subTabs.forEach { tab ->
-                        val isSelected = activeSubTab == tab
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent),
-                            modifier = Modifier.clickable { activeSubTab = tab }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = tab,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                    OutlinedTextField(
+                        value = activeSubTab,
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Editor Tool") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = editorTabDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = editorTabDropdownExpanded,
+                        onDismissRequest = { editorTabDropdownExpanded = false }
+                    ) {
+                        subTabs.forEach { tab ->
+                            val isSelected = activeSubTab == tab
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = tab,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    activeSubTab = tab
+                                    editorTabDropdownExpanded = false
+                                }
+                            )
                         }
                     }
                 }
@@ -12007,28 +12158,49 @@ fun EddieImageEditorDialog(
                                 Slider(value = warmth, onValueChange = { warmth = it }, valueRange = -0.5f..0.5f)
                             }
 
-                            // Tone filters
-                            Column {
-                                Text("Tone LUT Filters", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(bottom = 6.dp))
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            // Tone filters dropdown
+                            var toneDropdownExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = toneDropdownExpanded,
+                                onExpandedChange = { toneDropdownExpanded = !toneDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedTone,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Tone LUT Filters") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = toneDropdownExpanded)
+                                    },
+                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = toneDropdownExpanded,
+                                    onDismissRequest = { toneDropdownExpanded = false }
                                 ) {
                                     tones.forEach { tone ->
                                         val isSelected = selectedTone == tone
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                            border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                                            modifier = Modifier.clickable { selectedTone = tone }
-                                        ) {
-                                            Text(
-                                                text = tone,
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = tone,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                    ),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                selectedTone = tone
+                                                toneDropdownExpanded = false
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -12052,28 +12224,49 @@ fun EddieImageEditorDialog(
 
                     "Crop" -> {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            // Aspect Ratios
-                            Column {
-                                Text("Aspect Ratio Presets", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(bottom = 6.dp))
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            // Aspect Ratios dropdown
+                            var editorAspectDropdownExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = editorAspectDropdownExpanded,
+                                onExpandedChange = { editorAspectDropdownExpanded = !editorAspectDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedAspect,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Aspect Ratio Presets") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = editorAspectDropdownExpanded)
+                                    },
+                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = editorAspectDropdownExpanded,
+                                    onDismissRequest = { editorAspectDropdownExpanded = false }
                                 ) {
                                     aspects.forEach { aspect ->
                                         val isSelected = selectedAspect == aspect
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                            border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                                            modifier = Modifier.clickable { selectedAspect = aspect }
-                                        ) {
-                                            Text(
-                                                text = aspect,
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = aspect,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                    ),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                selectedAspect = aspect
+                                                editorAspectDropdownExpanded = false
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -12122,24 +12315,47 @@ fun EddieImageEditorDialog(
 
                     "Frames" -> {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Artistic Framing Borders", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(bottom = 4.dp))
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            var frameDropdownExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = frameDropdownExpanded,
+                                onExpandedChange = { frameDropdownExpanded = !frameDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                frames.forEach { frame ->
-                                    val isSelected = selectedFrame == frame
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                                        modifier = Modifier.clickable { selectedFrame = frame }
-                                    ) {
-                                        Text(
-                                            text = frame,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                OutlinedTextField(
+                                    value = selectedFrame,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Artistic Framing Borders") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = frameDropdownExpanded)
+                                    },
+                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = frameDropdownExpanded,
+                                    onDismissRequest = { frameDropdownExpanded = false }
+                                ) {
+                                    frames.forEach { frame ->
+                                        val isSelected = selectedFrame == frame
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = frame,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                    ),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                selectedFrame = frame
+                                                frameDropdownExpanded = false
+                                            }
                                         )
                                     }
                                 }
@@ -12190,23 +12406,49 @@ fun EddieImageEditorDialog(
                                         }
 
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("Text Color", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(bottom = 4.dp))
-                                            Row(
-                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            var textColorDropdownExpanded by remember { mutableStateOf(false) }
+                                            ExposedDropdownMenuBox(
+                                                expanded = textColorDropdownExpanded,
+                                                onExpandedChange = { textColorDropdownExpanded = !textColorDropdownExpanded },
+                                                modifier = Modifier.fillMaxWidth()
                                             ) {
-                                                textColors.forEach { colorStr ->
-                                                    val isSel = selectedTextColor == colorStr
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .background(
-                                                                if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                                                RoundedCornerShape(6.dp)
-                                                            )
-                                                            .clickable { selectedTextColor = colorStr }
-                                                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                                                    ) {
-                                                        Text(text = colorStr, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                                                OutlinedTextField(
+                                                    value = selectedTextColor,
+                                                    onValueChange = {},
+                                                    readOnly = true,
+                                                    singleLine = true,
+                                                    label = { Text("Text Color") },
+                                                    trailingIcon = {
+                                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = textColorDropdownExpanded)
+                                                    },
+                                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    textStyle = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .menuAnchor()
+                                                )
+                                                ExposedDropdownMenu(
+                                                    expanded = textColorDropdownExpanded,
+                                                    onDismissRequest = { textColorDropdownExpanded = false }
+                                                ) {
+                                                    textColors.forEach { colorStr ->
+                                                        val isSel = selectedTextColor == colorStr
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Text(
+                                                                    text = colorStr,
+                                                                    style = MaterialTheme.typography.bodySmall.copy(
+                                                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
+                                                                    ),
+                                                                    color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                                )
+                                                            },
+                                                            onClick = {
+                                                                selectedTextColor = colorStr
+                                                                textColorDropdownExpanded = false
+                                                            }
+                                                        )
                                                     }
                                                 }
                                             }
@@ -12220,24 +12462,50 @@ fun EddieImageEditorDialog(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text("Font Style", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(bottom = 4.dp))
-                                            Row(
-                                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            val fontFamilies = listOf("Sans-Serif", "Serif", "Monospace", "Cursive")
+                                            var fontStyleDropdownExpanded by remember { mutableStateOf(false) }
+                                            ExposedDropdownMenuBox(
+                                                expanded = fontStyleDropdownExpanded,
+                                                onExpandedChange = { fontStyleDropdownExpanded = !fontStyleDropdownExpanded },
+                                                modifier = Modifier.fillMaxWidth()
                                             ) {
-                                                val fontFamilies = listOf("Sans-Serif", "Serif", "Monospace", "Cursive")
-                                                fontFamilies.forEach { style ->
-                                                    val isSel = textFontStyle == style
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .background(
-                                                                if (isSel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                                                RoundedCornerShape(6.dp)
-                                                            )
-                                                            .clickable { textFontStyle = style }
-                                                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                                                    ) {
-                                                        Text(text = style, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                                                OutlinedTextField(
+                                                    value = textFontStyle,
+                                                    onValueChange = {},
+                                                    readOnly = true,
+                                                    singleLine = true,
+                                                    label = { Text("Font Style") },
+                                                    trailingIcon = {
+                                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = fontStyleDropdownExpanded)
+                                                    },
+                                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    textStyle = MaterialTheme.typography.bodySmall,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .menuAnchor()
+                                                )
+                                                ExposedDropdownMenu(
+                                                    expanded = fontStyleDropdownExpanded,
+                                                    onDismissRequest = { fontStyleDropdownExpanded = false }
+                                                ) {
+                                                    fontFamilies.forEach { style ->
+                                                        val isSel = textFontStyle == style
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Text(
+                                                                    text = style,
+                                                                    style = MaterialTheme.typography.bodySmall.copy(
+                                                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
+                                                                    ),
+                                                                    color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                                )
+                                                            },
+                                                            onClick = {
+                                                                textFontStyle = style
+                                                                fontStyleDropdownExpanded = false
+                                                            }
+                                                        )
                                                     }
                                                 }
                                             }
@@ -12262,28 +12530,49 @@ fun EddieImageEditorDialog(
                                 }
                             }
 
-                            // Badge Overlay choices
-                            Column {
-                                Text("Artistic Trending Badge", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), modifier = Modifier.padding(bottom = 6.dp))
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            // Badge Overlay choices dropdown
+                            var stickerDropdownExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = stickerDropdownExpanded,
+                                onExpandedChange = { stickerDropdownExpanded = !stickerDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedSticker,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Artistic Trending Badge") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = stickerDropdownExpanded)
+                                    },
+                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = stickerDropdownExpanded,
+                                    onDismissRequest = { stickerDropdownExpanded = false }
                                 ) {
                                     stickers.forEach { sticker ->
                                         val isSelected = selectedSticker == sticker
-                                        Surface(
-                                            shape = RoundedCornerShape(16.dp),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                            border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                                            modifier = Modifier.clickable { selectedSticker = sticker }
-                                        ) {
-                                            Text(
-                                                text = sticker,
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = sticker,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                    ),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                selectedSticker = sticker
+                                                stickerDropdownExpanded = false
+                                            }
+                                        )
                                     }
                                 }
                             }
@@ -12295,39 +12584,76 @@ fun EddieImageEditorDialog(
                             Text("Interactive Studio Brush", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
                             Text("Drag on the preview canvas above to add vector layers, signatures or annotations.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             
-                            // Brush color options
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            // Brush color dropdown
+                            val brushColorsList = listOf(
+                                Pair(Color.Red, "Red"),
+                                Pair(Color.Green, "Green"),
+                                Pair(Color.Blue, "Blue"),
+                                Pair(Color(0xFFFFD700), "Gold"),
+                                Pair(Color(0xFFFF1493), "Hot Pink"),
+                                Pair(Color.White, "White"),
+                                Pair(Color.Black, "Black")
+                            )
+                            var brushColorDropdownExpanded by remember { mutableStateOf(false) }
+                            val selectedBrushColorEntry = brushColorsList.firstOrNull { it.first == brushColor } ?: brushColorsList.first()
+                            ExposedDropdownMenuBox(
+                                expanded = brushColorDropdownExpanded,
+                                onExpandedChange = { brushColorDropdownExpanded = !brushColorDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Color:", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                                val brushColorsList = listOf(
-                                    Pair(Color.Red, "Red"),
-                                    Pair(Color.Green, "Green"),
-                                    Pair(Color.Blue, "Blue"),
-                                    Pair(Color(0xFFFFD700), "Gold"),
-                                    Pair(Color(0xFFFF1493), "Hot Pink"),
-                                    Pair(Color.White, "White"),
-                                    Pair(Color.Black, "Black")
+                                OutlinedTextField(
+                                    value = selectedBrushColorEntry.second,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Brush Color") },
+                                    leadingIcon = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(selectedBrushColorEntry.first)
+                                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = brushColorDropdownExpanded)
+                                    },
+                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor()
                                 )
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ExposedDropdownMenu(
+                                    expanded = brushColorDropdownExpanded,
+                                    onDismissRequest = { brushColorDropdownExpanded = false }
                                 ) {
                                     brushColorsList.forEach { pair ->
                                         val isColorSelected = brushColor == pair.first
-                                        Box(
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(pair.first)
-                                                .border(
-                                                    width = if (isColorSelected) 3.dp else 1.dp,
-                                                    color = if (isColorSelected) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.5f),
-                                                    shape = CircleShape
+                                        DropdownMenuItem(
+                                            leadingIcon = {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(18.dp)
+                                                        .clip(CircleShape)
+                                                        .background(pair.first)
+                                                        .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                                                 )
-                                                .clickable { brushColor = pair.first }
+                                            },
+                                            text = {
+                                                Text(
+                                                    text = pair.second,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isColorSelected) FontWeight.Bold else FontWeight.Normal
+                                                    ),
+                                                    color = if (isColorSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                brushColor = pair.first
+                                                brushColorDropdownExpanded = false
+                                            }
                                         )
                                     }
                                 }
@@ -12377,24 +12703,47 @@ fun EddieImageEditorDialog(
                             Text("Infuse artistic camera flares and ambient exposure patterns onto your artwork.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             
                             val overlayTextures = listOf("None", "Light Leak", "Starry Galaxy", "Rain Droplets", "Vintage Film Grain")
-                            
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            var overlayTextureDropdownExpanded by remember { mutableStateOf(false) }
+                            ExposedDropdownMenuBox(
+                                expanded = overlayTextureDropdownExpanded,
+                                onExpandedChange = { overlayTextureDropdownExpanded = !overlayTextureDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                overlayTextures.forEach { textureName ->
-                                    val isSelected = activeOverlayTexture == textureName
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                                        modifier = Modifier.clickable { activeOverlayTexture = textureName }
-                                    ) {
-                                        Text(
-                                            text = textureName,
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                OutlinedTextField(
+                                    value = activeOverlayTexture,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Texture Overlay") },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = overlayTextureDropdownExpanded)
+                                    },
+                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor()
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = overlayTextureDropdownExpanded,
+                                    onDismissRequest = { overlayTextureDropdownExpanded = false }
+                                ) {
+                                    overlayTextures.forEach { textureName ->
+                                        val isSelected = activeOverlayTexture == textureName
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = textureName,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                                    ),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            },
+                                            onClick = {
+                                                activeOverlayTexture = textureName
+                                                overlayTextureDropdownExpanded = false
+                                            }
                                         )
                                     }
                                 }
@@ -12468,13 +12817,13 @@ fun EddieImageEditorDialog(
                             Text(
                                 text = "Pixel Layer Processing Progress:",
                                 color = Color.Green,
-                                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                style = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = savingLog,
                                 color = Color.White,
-                                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
+                                style = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, lineHeight = 15.sp)
                               )
                             Spacer(modifier = Modifier.height(8.dp))
                             LinearProgressIndicator(
@@ -13540,13 +13889,13 @@ fun EddieVideoEditorDialog(
                             Text(
                                 text = "Audio-Visual Multiplexing Render Terminal:",
                                 color = Color.Green,
-                                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                style = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = savingLog,
                                 color = Color.White,
-                                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
+                                style = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, lineHeight = 15.sp)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             LinearProgressIndicator(
@@ -13852,13 +14201,13 @@ fun EddieMusicEditorDialog(
                             Text(
                                 text = "Mixer Console Realtime Re-synthesis Log:",
                                 color = Color.Green,
-                                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                style = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = savingLog,
                                 color = Color.White,
-                                style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 15.sp)
+                                style = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp, lineHeight = 15.sp)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             LinearProgressIndicator(

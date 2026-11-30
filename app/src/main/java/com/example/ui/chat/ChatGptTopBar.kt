@@ -21,6 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.OutfitFontFamily
+import com.example.ui.theme.PlayfairDisplayFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -111,9 +113,11 @@ fun ChatGptTopBar(
                         )
                         Text(
                             text = "Prof Eddie",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = PlayfairDisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                letterSpacing = (-0.2).sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -321,7 +325,12 @@ fun ChatGptTopBar(
                 ) {
                     Text(
                         text = tabTitle,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
+                            letterSpacing = (-0.1).sp
+                        ),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(

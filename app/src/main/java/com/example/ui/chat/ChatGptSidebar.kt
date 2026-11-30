@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.PlayfairDisplayFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -128,8 +130,9 @@ fun ChatGptSidebar(
                             Text(
                                 text = "PE",
                                 style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = PlayfairDisplayFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 10.sp
+                                    fontSize = 11.5.sp
                                 ),
                                 color = Color.White
                             )
@@ -138,8 +141,10 @@ fun ChatGptSidebar(
                     Text(
                         text = "Prof Eddie",
                         style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.2).sp
+                            fontFamily = PlayfairDisplayFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            letterSpacing = (-0.25).sp
                         ),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -157,8 +162,10 @@ fun ChatGptSidebar(
                     Text(
                         text = "${uiState.getFormattedTokens()} Tokens",
                         style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.sp
                         ),
                         color = Color(0xFFD48200),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

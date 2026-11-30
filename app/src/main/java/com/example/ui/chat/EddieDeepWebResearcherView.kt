@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
+import com.example.ui.theme.JetBrainsMonoFontFamily
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -181,13 +182,13 @@ fun EddieDeepWebResearcherView(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "DEEP SEARCH PROCESS LOGS",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontFamily = JetBrainsMonoFontFamily),
                                     color = Color.Green
                                 )
                             }
                             Text(
                                 text = "LIVE TERMINAL",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, color = Color.Gray)
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily, color = Color.Gray)
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
@@ -196,7 +197,7 @@ fun EddieDeepWebResearcherView(
                         uiState.researchProgressLogs.forEach { log ->
                             Text(
                                 text = log,
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily, fontSize = 11.sp),
                                 color = Color.Green.copy(alpha = 0.9f),
                                 modifier = Modifier.padding(vertical = 2.dp)
                             )

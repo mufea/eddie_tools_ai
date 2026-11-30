@@ -12,8 +12,6 @@ import androidx.activity.result.launch
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -36,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.PlayfairDisplayFontFamily
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -153,9 +153,9 @@ fun EddieMathScienceSolverView(
                     ) {
                         Text(
                             text = "fx",
-                            fontSize = 20.sp,
+                            fontSize = 21.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = PlayfairDisplayFontFamily,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                     }
@@ -333,24 +333,62 @@ fun EddieMathScienceSolverView(
                         shape = RoundedCornerShape(8.dp)
                     )
 
-                    // Challenge Presets
-                    Text(
-                        text = "Quick Presets / Practice Problems:",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    // Challenge Presets Dropdown
+                    var presetsDropdownExpanded by remember { mutableStateOf(false) }
+                    val matchedPreset = challengePresets.firstOrNull { it.second == manualInputProblem }
+                    ExposedDropdownMenuBox(
+                        expanded = presetsDropdownExpanded,
+                        onExpandedChange = { presetsDropdownExpanded = !presetsDropdownExpanded },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        items(challengePresets) { (title, problem, subj) ->
-                            SuggestionChip(
-                                onClick = {
-                                    manualInputProblem = problem
-                                    selectedSubject = subj
-                                },
-                                label = { Text(title, fontSize = 11.sp) }
-                            )
+                        OutlinedTextField(
+                            value = matchedPreset?.let { "${it.first} (${it.third})" } ?: "Select a practice problem...",
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            label = { Text("Quick Presets / Practice Problems") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = presetsDropdownExpanded)
+                            },
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                            shape = RoundedCornerShape(10.dp),
+                            textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor()
+                                .testTag("math_presets_dropdown")
+                        )
+                        ExposedDropdownMenu(
+                            expanded = presetsDropdownExpanded,
+                            onDismissRequest = { presetsDropdownExpanded = false }
+                        ) {
+                            challengePresets.forEach { (title, problem, subj) ->
+                                val isSelected = manualInputProblem == problem
+                                DropdownMenuItem(
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = "$title • $subj",
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = problem,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        manualInputProblem = problem
+                                        selectedSubject = subj
+                                        presetsDropdownExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
 
@@ -494,30 +532,53 @@ fun EddieMathScienceSolverView(
                     }
                 }
 
-                // Step Navigation Pills
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                // Step Navigation Dropdown
+                var stepDropdownExpanded by remember { mutableStateOf(false) }
+                val currentStepItem = uiState.mathSteps.getOrNull(uiState.mathCurrentStepIndex)
+                ExposedDropdownMenuBox(
+                    expanded = stepDropdownExpanded,
+                    onExpandedChange = { stepDropdownExpanded = !stepDropdownExpanded },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    items(uiState.mathSteps) { step ->
-                        val isCurrent = step.stepIndex - 1 == uiState.mathCurrentStepIndex
-                        Surface(
-                            modifier = Modifier
-                                .clickable { onStepSelected(step.stepIndex - 1) }
-                                .clip(RoundedCornerShape(8.dp)),
-                            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            border = BorderStroke(1.dp, if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Step ${step.stepIndex}",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isCurrent) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                    OutlinedTextField(
+                        value = currentStepItem?.let { "Step ${it.stepIndex}: ${it.stepTitle}" }
+                            ?: "Step ${uiState.mathCurrentStepIndex + 1}",
+                        onValueChange = {},
+                        readOnly = true,
+                        singleLine = true,
+                        label = { Text("Jump to Step") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = stepDropdownExpanded)
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        shape = RoundedCornerShape(10.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                            .testTag("math_step_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = stepDropdownExpanded,
+                        onDismissRequest = { stepDropdownExpanded = false }
+                    ) {
+                        uiState.mathSteps.forEach { step ->
+                            val isCurrent = step.stepIndex - 1 == uiState.mathCurrentStepIndex
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "Step ${step.stepIndex}: ${step.stepTitle}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    onStepSelected(step.stepIndex - 1)
+                                    stepDropdownExpanded = false
+                                }
+                            )
                         }
                     }
                 }
@@ -583,7 +644,7 @@ fun EddieMathScienceSolverView(
                                         Text(
                                             text = activeStep.mathematicalExpression,
                                             style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = JetBrainsMonoFontFamily,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 14.sp
                                             ),
