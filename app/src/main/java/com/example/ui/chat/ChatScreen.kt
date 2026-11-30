@@ -436,7 +436,7 @@ fun ChatScreen(
                 ChatGptTopBar(
                     activeTab = activeTab,
                     selectedModel = uiState.selectedModel,
-                    availableModels = availableModels,
+                    availableModels = uiState.availableModels,
                     customModels = uiState.customModels,
                     onOpenDrawer = { scope.launch { drawerState.open() } },
                     onNewChatClick = {
@@ -449,7 +449,9 @@ fun ChatScreen(
                     onDeleteCustomModel = { apiVal -> viewModel.deleteCustomModel(apiVal) },
                     onDeleteAllCustomModels = { viewModel.deleteAllCustomModels() },
                     onOpenAddModelDialog = { showAddModelDialog = true },
-                    onBackToChat = { activeTab = "chat" }
+                    onBackToChat = { activeTab = "chat" },
+                    isRefreshingModels = uiState.isRefreshingModels,
+                    onRefreshModels = { viewModel.fetchDynamicModelsFromProxy() }
                 )
             }
         ) { paddingValues ->
@@ -3905,7 +3907,9 @@ fun EddieImageGeneratorView(
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
                 ) {
                     val backgroundOptions = listOf("Auto", "Transparent", "Opaque")
                     backgroundOptions.forEach { bg ->
@@ -3916,6 +3920,8 @@ fun EddieImageGeneratorView(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 48.dp)
                                 .clickable { selectedBackground = bg },
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
@@ -3924,25 +3930,28 @@ fun EddieImageGeneratorView(
                                 color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                             )
                         ) {
-                            Row(
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(vertical = 8.dp, horizontal = 6.dp)
                             ) {
                                 Text(
                                     text = bg,
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+                                    color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
                                 )
                                 if (isProBg) {
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Spacer(modifier = Modifier.height(3.dp))
                                     Surface(color = badgeColor, shape = RoundedCornerShape(4.dp)) {
                                         Text(
                                             text = "PRO",
                                             color = badgeTextColor,
-                                            fontSize = 7.sp,
+                                            fontSize = 8.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                         )
                                     }
                                 }
@@ -4273,9 +4282,9 @@ fun EddieImageGeneratorView(
             }
         }
 
-        // Image Studio Debug Window
+        // Image Studio Progress Window
         StudioDebugToggleBar(
-            title = "Debug Window (Image Studio)",
+            title = "Progress Window (Image Studio)",
             isOpen = showDebugWindow,
             onToggle = { showDebugWindow = !showDebugWindow },
             hasLogs = uiState.imageGenLog.isNotBlank(),
@@ -4289,7 +4298,7 @@ fun EddieImageGeneratorView(
             exit = fadeOut()
         ) {
             StudioDebugConsole(
-                title = "Image Studio Debug Pipeline",
+                title = "Image Studio Progress Pipeline",
                 logText = uiState.imageGenLog,
                 isLoading = uiState.imageGenIsLoading,
                 onClearLog = onClearLog,
@@ -10052,9 +10061,9 @@ fun EddieVideoGeneratorView(
             }
         }
 
-        // Video Studio Debug Window
+        // Video Studio Progress Window
         StudioDebugToggleBar(
-            title = "Debug Window (Video Studio)",
+            title = "Progress Window (Video Studio)",
             isOpen = showVideoDebugWindow,
             onToggle = { showVideoDebugWindow = !showVideoDebugWindow },
             hasLogs = uiState.videoGenLog.isNotBlank(),
@@ -10068,7 +10077,7 @@ fun EddieVideoGeneratorView(
             exit = fadeOut()
         ) {
             StudioDebugConsole(
-                title = "Video Studio Debug Pipeline",
+                title = "Video Studio Progress Pipeline",
                 logText = uiState.videoGenLog,
                 isLoading = uiState.videoGenIsLoading,
                 onClearLog = { chatViewModel.clearVideoGenLog() },
@@ -11378,9 +11387,9 @@ fun EddieMusicGeneratorView(
             }
         }
 
-        // Music Studio Debug Window
+        // Music Studio Progress Window
         StudioDebugToggleBar(
-            title = "Debug Window (Music Studio)",
+            title = "Progress Window (Music Studio)",
             isOpen = showMusicDebugWindow,
             onToggle = { showMusicDebugWindow = !showMusicDebugWindow },
             hasLogs = uiState.musicGenLog.isNotBlank(),
@@ -11394,7 +11403,7 @@ fun EddieMusicGeneratorView(
             exit = fadeOut()
         ) {
             StudioDebugConsole(
-                title = "Music Studio Debug Pipeline",
+                title = "Music Studio Progress Pipeline",
                 logText = uiState.musicGenLog,
                 isLoading = uiState.musicGenIsLoading,
                 onClearLog = onClearLog,

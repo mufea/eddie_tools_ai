@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.PlayfairDisplayFontFamily
 import kotlinx.coroutines.delay
@@ -38,7 +40,9 @@ fun ChatGptTopBar(
     onDeleteCustomModel: (String) -> Unit,
     onDeleteAllCustomModels: () -> Unit,
     onOpenAddModelDialog: () -> Unit,
-    onBackToChat: () -> Unit
+    onBackToChat: () -> Unit,
+    isRefreshingModels: Boolean = false,
+    onRefreshModels: () -> Unit = {}
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pillContainerColor = if (isDark) {
@@ -93,7 +97,10 @@ fun ChatGptTopBar(
 
             Box(modifier = Modifier.align(Alignment.Center)) {
                 Surface(
-                    onClick = { dropdownExpanded = true },
+                    onClick = {
+                        dropdownExpanded = true
+                        onRefreshModels()
+                    },
                     shape = RoundedCornerShape(16.dp),
                     color = pillContainerColor.copy(alpha = 0.92f),
                     border = BorderStroke(0.75.dp, pillBorderColor.copy(alpha = 0.65f)),
@@ -145,9 +152,48 @@ fun ChatGptTopBar(
                     expanded = dropdownExpanded,
                     onDismissRequest = { dropdownExpanded = false },
                     modifier = Modifier
-                        .width(320.dp)
+                        .width(344.dp)
                         .background(MaterialTheme.colorScheme.surface)
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "AI Models · Cost / 250 words",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (isRefreshingModels) {
+                            CircularProgressIndicator(
+                                strokeWidth = 1.75.dp,
+                                modifier = Modifier.size(15.dp),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            IconButton(
+                                onClick = onRefreshModels,
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .testTag("refresh_proxy_models_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Refresh Models from Proxy",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+
                     val allModels = availableModels + customModels
                     val groupedModels = allModels.groupBy { it.provider }
                     groupedModels.forEach { (provider, models) ->
@@ -178,6 +224,9 @@ fun ChatGptTopBar(
                                 .replace(" (${model.apiValue})", "")
                                 .trim()
                                 .ifBlank { model.displayName }
+                            val costLabel = model.tokenPrice
+                                .trim()
+                                .ifBlank { formatTokenCostPer250Words(model.costPer250Words) }
                             DropdownMenuItem(
                                 leadingIcon = {
                                     ChatProviderLogo(
@@ -194,18 +243,50 @@ fun ChatGptTopBar(
                                     ) {
                                         Column(
                                             modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Text(
-                                                text = modelIdText,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                    fontSize = 12.5.sp
-                                                ),
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = modelIdText,
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                        fontSize = 12.5.sp
+                                                    ),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = if (isSelected) {
+                                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                                                    } else {
+                                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                                                    }
+                                                ) {
+                                                    Text(
+                                                        text = costLabel,
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontFamily = JetBrainsMonoFontFamily,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            fontSize = 9.5.sp
+                                                        ),
+                                                        color = if (isSelected) {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                                        },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
                                             Text(
                                                 text = cleanDescription,
                                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
