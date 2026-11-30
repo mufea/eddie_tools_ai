@@ -101,7 +101,7 @@ fun AgenticGuideDialog(
                     AgenticFeatureCard(
                         icon = "🌐",
                         title = "Auto Web Search (Independent Browsing)",
-                        description = "Automatically searches for real-time information on the internet when a prompt discusses current events, weather, stocks, or markets, or when it uses keywords such as "search," "news," "weather," or "stock."",
+                        description = "Automatically searches for real-time information on the internet when a prompt discusses current events, weather, stocks, or markets, or when it uses keywords such as search, news, weather, or stock.",
                         triggerHint = "Keyword: search, news, weather, stock, market",
                         samplePrompt = "Search latest AI technology news today",
                         accentColor = Color(0xFF0F766E),
