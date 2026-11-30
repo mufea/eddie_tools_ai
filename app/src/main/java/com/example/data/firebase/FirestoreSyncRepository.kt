@@ -251,7 +251,7 @@ class FirestoreSyncRepository(
             require(isValidDocId(sessionId)) { "Invalid sessionId" }
             val docRef = db.collection("users").document(uid).collection("sessions").document(sessionId)
             docPath = docRef.path
-            val safeTitle = title.trim().ifBlank { "Percakapan Baru" }.take(200)
+            val safeTitle = title.trim().ifBlank { "New Chat" }.take(200)
             val safeModel = modelValue.trim().ifBlank { "gpt-5-2025-08-07" }.take(120)
             val safeTs = clientTimestamp.coerceAtLeast(0L)
             val existingSnap = docRef.get().await()
