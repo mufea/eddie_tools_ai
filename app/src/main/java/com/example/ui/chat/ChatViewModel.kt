@@ -386,7 +386,11 @@ data class ChatUiState(
 
     // Dynamic Top-Up Packages (synced from backend proxy)
     val topUpPackages: List<ChatRepository.TopUpPackage> = defaultTopUpPackages,
-    val isLoadingTopUpPackages: Boolean = false
+    val isLoadingTopUpPackages: Boolean = false,
+
+    // Nano Banana Pro Multi-Turn Native History & Description
+    val nanoBananaProHistoryJson: String = "",
+    val nanoBananaProLastDescription: String = ""
 ) {
     val currentSession: ChatSession
         get() = sessions.find { it.id == currentSessionId } ?: sessions.firstOrNull() ?: ChatSession()
@@ -2375,10 +2379,10 @@ class ChatViewModel(
                             "ideogram-v2", "ideogram-v2-using-image-to-image" -> "fal-ai/ideogram/v2"
                             "nano-banana" -> "fal-ai/nano-banana"
                             "nano-banana-pro" -> "fal-ai/nano-banana-pro"
-                            "nano-banana-2" -> "fal-ai/nano-banana-2"
+                            "nano-banana-2", "nano-banana-2.1", "google/nano-banana-2.1" -> "google/nano-banana-2.1"
                             "imagen4" -> "fal-ai/imagen4"
                             "flux/schnell", "flux-schnell" -> "fal-ai/flux/schnell"
-                            else -> if (m.startsWith("fal-ai/")) m else "fal-ai/$m"
+                            else -> if (m.startsWith("fal-ai/") || m.startsWith("google/")) m else "fal-ai/$m"
                         }
                         repository.generateFalImage(
                             prompt = promptText,
@@ -2534,7 +2538,7 @@ class ChatViewModel(
             modelLower.contains("flux-realism") -> 10.0
             modelLower.contains("ideogram-v2") -> 150.0
             modelLower.contains("nano-banana-pro") -> 9.75
-            modelLower.contains("nano-banana-2") -> 9.75
+            modelLower.contains("nano-banana-2.1") || modelLower.contains("nano-banana-2") -> 9.75
             modelLower.contains("nano-banana") -> 9.75
             modelLower.contains("imagen4") -> 10.0
             modelLower.contains("flux/schnell") || modelLower.contains("flux-schnell") -> 0.75
@@ -3064,6 +3068,8 @@ class ChatViewModel(
         fluxSchnellInput: com.example.data.FluxSchnellInput? = null,
         fluxProV11Input: com.example.data.FluxProV11Input? = null,
         flux2FlexInput: com.example.data.Flux2FlexInput? = null,
+        nanoBananaProInput: com.example.data.NanoBananaProInput? = null,
+        nanoBanana21Input: com.example.data.NanoBanana21Input? = null,
         onSubscriptionRequired: () -> Unit,
         onTopUpRequired: () -> Unit = onSubscriptionRequired
     ) {
@@ -3087,16 +3093,29 @@ class ChatViewModel(
                 model.equals("flux 2 flex", ignoreCase = true) ||
                 model.equals("fal-ai/flux-2-flex", ignoreCase = true)
             )
+        val isNanoBananaPro = provider == "Fal AI" && (
+            model.equals("nano-banana-pro", ignoreCase = true) ||
+                model.equals("nano banana pro", ignoreCase = true) ||
+                model.equals("fal-ai/nano-banana-pro", ignoreCase = true)
+            )
+        val isNanoBanana21 = provider == "Fal AI" && (
+            model.equals("google/nano-banana-2.1", ignoreCase = true) ||
+                model.equals("nano-banana-2.1", ignoreCase = true) ||
+                model.equals("nano banana 2.1", ignoreCase = true) ||
+                model.equals("nano-banana-2", ignoreCase = true)
+            )
         val effectiveNumImages = when {
             isFluxSchnell && fluxSchnellInput != null -> fluxSchnellInput.numImages.coerceIn(1, 4)
             isFluxProV11 && fluxProV11Input != null -> fluxProV11Input.numImages.coerceIn(1, 4)
+            isNanoBananaPro && nanoBananaProInput != null -> nanoBananaProInput.numImages.coerceIn(1, 4)
+            isNanoBanana21 && nanoBanana21Input != null -> nanoBanana21Input.numImages.coerceIn(1, 4)
             isFlux2Flex -> 1
             else -> numImages
         }
         val isProModel = perImageCost > 25.0
-        val isProAspectRatio = if (isFluxSchnell || isFluxProV11 || isFlux2Flex) false else aspectRatio != "1024:1024"
+        val isProAspectRatio = if (isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21) false else aspectRatio != "1024:1024"
         val isProNumImages = effectiveNumImages > 1
-        val isProBackground = if (isFluxSchnell || isFluxProV11 || isFlux2Flex) false else background.equals("Transparent", ignoreCase = true)
+        val isProBackground = if (isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21) false else background.equals("Transparent", ignoreCase = true)
 
         if (!isSubscribed && (isProModel || isProAspectRatio || isProNumImages || isProBackground)) {
             onSubscriptionRequired()
@@ -3171,6 +3190,43 @@ class ChatViewModel(
                         "  - sync_mode: ${opts.syncMode}\n" +
                         "  - guidance_scale: ${opts.guidanceScale}\n" +
                         "  - num_inference_steps: ${opts.numInferenceSteps}\n"
+                } else if (isNanoBananaPro) {
+                    val opts = (nanoBananaProInput ?: com.example.data.NanoBananaProInput()).copy(numImages = effectiveNumImages)
+                    buildString {
+                        append("  - aspect_ratio: ${opts.aspectRatio}\n")
+                        append("  - resolution: ${opts.resolution}\n")
+                        append("  - num_images: ${opts.numImages}\n")
+                        append("  - output_format: ${opts.outputFormat}\n")
+                        append("  - safety_tolerance: ${opts.safetyTolerance}\n")
+                        append("  - seed: ${opts.seed?.toString() ?: "random"}\n")
+                        append("  - sync_mode: ${opts.syncMode}\n")
+                        append("  - limit_generations: ${opts.limitGenerations}\n")
+                        append("  - enable_web_search: ${opts.enableWebSearch}\n")
+                        if (opts.systemPrompt.isNotBlank()) append("  - system_prompt: provided (${opts.systemPrompt.trim().length} chars)\n")
+                        if (opts.contextParts.isNotEmpty()) append("  - context: ${opts.contextParts.size} part(s)\n")
+                        if (opts.useHistory && opts.historyJson.isNotBlank()) append("  - history: replaying saved turns\n")
+                        if (opts.returnHistory) append("  - return_history: true\n")
+                        opts.thinkingLevel?.let { append("  - thinking_level: $it\n") }
+                        opts.includeThoughts?.let { append("  - include_thoughts: $it\n") }
+                        opts.temperature?.let { append("  - temperature: $it\n") }
+                        opts.topP?.let { append("  - top_p: $it\n") }
+                        opts.maxOutputTokens?.let { append("  - max_output_tokens: $it\n") }
+                    }
+                } else if (isNanoBanana21) {
+                    val opts = (nanoBanana21Input ?: com.example.data.NanoBanana21Input()).copy(numImages = effectiveNumImages)
+                    buildString {
+                        append("  - aspect_ratio: ${opts.aspectRatio}\n")
+                        append("  - resolution: ${opts.resolution}\n")
+                        append("  - num_images: ${opts.numImages}\n")
+                        append("  - output_format: ${opts.outputFormat}\n")
+                        append("  - thinking_level: ${opts.thinkingLevel}\n")
+                        append("  - safety_tolerance: ${opts.safetyTolerance}\n")
+                        append("  - seed: ${opts.seed?.toString() ?: "random"}\n")
+                        append("  - sync_mode: ${opts.syncMode}\n")
+                        append("  - limit_generations: ${opts.limitGenerations}\n")
+                        append("  - enable_web_search: ${opts.enableWebSearch}\n")
+                        if (opts.systemPrompt.isNotBlank()) append("  - system_prompt: provided (${opts.systemPrompt.trim().length} chars)\n")
+                    }
                 } else {
                     "  - Number of Images: $effectiveNumImages\n" +
                         "  - Artistic Style: $style\n" +
@@ -3412,6 +3468,129 @@ class ChatViewModel(
                         state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
                     }
                 }
+            } else if (isNanoBananaPro) {
+                val effectiveNanoInput = (nanoBananaProInput ?: com.example.data.NanoBananaProInput()).copy(
+                    numImages = effectiveNumImages
+                )
+                val storedAspectLabel = "${effectiveNanoInput.aspectRatio} · ${effectiveNanoInput.resolution}"
+                try {
+                    _uiState.update { state ->
+                        state.copy(imageGenLog = state.imageGenLog + "> [Fal.ai Serverless] Dispatching fal-ai/nano-banana-pro request via backend proxy...\n")
+                    }
+                    val metaResult = repository.generateFalImagesWithMeta(
+                        prompt = "${prompt.trim()}, $style aesthetic style",
+                        endpointUrl = "fal-ai/nano-banana-pro",
+                        aspectRatio = effectiveNanoInput.aspectRatio,
+                        nanoBananaProInput = effectiveNanoInput,
+                        customApiKey = null,
+                        customBaseUrl = _uiState.value.proxyBaseUrl
+                    )
+                    val generatedUrls = metaResult.imageUrls
+                    if (generatedUrls.isNotEmpty()) {
+                        _uiState.update { state ->
+                            val descLog = if (metaResult.description.isNotBlank()) {
+                                "\n> [Model Description / Thoughts] ${metaResult.description}\n"
+                            } else ""
+                            val histLog = if (metaResult.historyJson.isNotBlank()) {
+                                val turnCount = try {
+                                    org.json.JSONArray(metaResult.historyJson).length()
+                                } catch (_: Exception) {
+                                    0
+                                }
+                                "> [Native History] Captured $turnCount message turn(s) for replay.\n"
+                            } else ""
+                            state.copy(
+                                imageGenLog = state.imageGenLog + "> [Fal.ai Serverless] Streamed ${generatedUrls.size} image(s) successfully!$descLog$histLog",
+                                nanoBananaProHistoryJson = if (metaResult.historyJson.isNotBlank()) metaResult.historyJson else state.nanoBananaProHistoryJson,
+                                nanoBananaProLastDescription = if (metaResult.description.isNotBlank()) metaResult.description else state.nanoBananaProLastDescription
+                            )
+                        }
+                        generatedUrls.forEachIndexed { idx, url ->
+                            successfulVariants++
+                            val imageEntity = com.example.data.db.GeneratedImageEntity(
+                                id = UUID.randomUUID().toString(),
+                                prompt = if (generatedUrls.size > 1) "${prompt.trim()} (Image ${idx + 1} of ${generatedUrls.size})" else prompt.trim(),
+                                imageUrl = saveBase64ImageToFileIfNeeded(url),
+                                style = style,
+                                aspectRatio = storedAspectLabel,
+                                timestamp = System.currentTimeMillis() + idx * 10,
+                                userEmail = activeUserScopeKey,
+                                model = model
+                            )
+                            chatDao.insertGeneratedImage(imageEntity)
+                            firestoreSync?.saveGeneratedImage(
+                                id = imageEntity.id,
+                                prompt = imageEntity.prompt,
+                                imageUrl = imageEntity.imageUrl,
+                                style = imageEntity.style,
+                                aspectRatio = imageEntity.aspectRatio,
+                                model = imageEntity.model,
+                                clientTimestamp = imageEntity.timestamp
+                            )
+                        }
+                    } else {
+                        lastErrorMsg = "Empty image URL returned from Fal.ai."
+                    }
+                } catch (e: Exception) {
+                    lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
+                    _uiState.update { state ->
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                    }
+                }
+            } else if (isNanoBanana21) {
+                val effectiveNano21Input = (nanoBanana21Input ?: com.example.data.NanoBanana21Input()).copy(
+                    numImages = effectiveNumImages
+                )
+                val storedAspectLabel = "${effectiveNano21Input.aspectRatio} · ${effectiveNano21Input.resolution}"
+                try {
+                    _uiState.update { state ->
+                        state.copy(imageGenLog = state.imageGenLog + "> [Fal.ai Serverless] Dispatching google/nano-banana-2.1 request via backend proxy...\n")
+                    }
+                    val metaResult = repository.generateFalImagesWithMeta(
+                        prompt = "${prompt.trim()}, $style aesthetic style",
+                        endpointUrl = "google/nano-banana-2.1",
+                        aspectRatio = effectiveNano21Input.aspectRatio,
+                        nanoBanana21Input = effectiveNano21Input,
+                        customApiKey = null,
+                        customBaseUrl = _uiState.value.proxyBaseUrl
+                    )
+                    val generatedUrls = metaResult.imageUrls
+                    if (generatedUrls.isNotEmpty()) {
+                        _uiState.update { state ->
+                            state.copy(imageGenLog = state.imageGenLog + "> [Fal.ai Serverless] Streamed ${generatedUrls.size} image(s) successfully!\n")
+                        }
+                        generatedUrls.forEachIndexed { idx, url ->
+                            successfulVariants++
+                            val imageEntity = com.example.data.db.GeneratedImageEntity(
+                                id = UUID.randomUUID().toString(),
+                                prompt = if (generatedUrls.size > 1) "${prompt.trim()} (Image ${idx + 1} of ${generatedUrls.size})" else prompt.trim(),
+                                imageUrl = saveBase64ImageToFileIfNeeded(url),
+                                style = style,
+                                aspectRatio = storedAspectLabel,
+                                timestamp = System.currentTimeMillis() + idx * 10,
+                                userEmail = activeUserScopeKey,
+                                model = model
+                            )
+                            chatDao.insertGeneratedImage(imageEntity)
+                            firestoreSync?.saveGeneratedImage(
+                                id = imageEntity.id,
+                                prompt = imageEntity.prompt,
+                                imageUrl = imageEntity.imageUrl,
+                                style = imageEntity.style,
+                                aspectRatio = imageEntity.aspectRatio,
+                                model = imageEntity.model,
+                                clientTimestamp = imageEntity.timestamp
+                            )
+                        }
+                    } else {
+                        lastErrorMsg = "Empty image URL returned from Fal.ai."
+                    }
+                } catch (e: Exception) {
+                    lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
+                    _uiState.update { state ->
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                    }
+                }
             } else {
                 for (i in 1..effectiveNumImages) {
                     var finalImageUrl = "$baselineImageUrl?w=1024&sig=${UUID.randomUUID()}"
@@ -3480,9 +3659,9 @@ class ChatViewModel(
                                 "ideogram-v2", "ideogram-v2-using-image-to-image" -> "fal-ai/ideogram/v2"
                                 "nano-banana" -> "fal-ai/nano-banana"
                                 "nano-banana-pro" -> "fal-ai/nano-banana-pro"
-                                "nano-banana-2" -> "fal-ai/nano-banana-2"
+                                "nano-banana-2", "nano-banana-2.1", "google/nano-banana-2.1" -> "google/nano-banana-2.1"
                                 "flux/schnell", "flux-schnell" -> "fal-ai/flux/schnell"
-                                else -> if (m.startsWith("fal-ai/")) m else "fal-ai/$m"
+                                else -> if (m.startsWith("fal-ai/") || m.startsWith("google/")) m else "fal-ai/$m"
                             }
                             _uiState.update { state ->
                                 state.copy(imageGenLog = state.imageGenLog + "> [Fal.ai Serverless] Initializing proxy endpoint for $model$variationLabel...\n")
@@ -3575,6 +3754,21 @@ class ChatViewModel(
     fun clearImageGenLog() {
         _uiState.update { state ->
             state.copy(imageGenLog = "")
+        }
+    }
+
+    fun clearNanoBananaProHistory() {
+        _uiState.update { state ->
+            state.copy(
+                nanoBananaProHistoryJson = "",
+                nanoBananaProLastDescription = ""
+            )
+        }
+    }
+
+    fun updateNanoBananaProHistoryJson(historyJson: String) {
+        _uiState.update { state ->
+            state.copy(nanoBananaProHistoryJson = historyJson)
         }
     }
 
