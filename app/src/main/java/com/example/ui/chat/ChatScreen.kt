@@ -3442,6 +3442,16 @@ fun EddieImageGeneratorView(
                                     )
                                 }
                             }
+                            "Fal AI" -> {
+                                {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_fal_ai),
+                                        contentDescription = "Fal AI",
+                                        tint = Color.Unspecified,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
                             else -> null
                         },
                         trailingIcon = {
@@ -3496,6 +3506,14 @@ fun EddieImageGeneratorView(
                                             Icon(
                                                 painter = painterResource(id = R.drawable.ic_stability),
                                                 contentDescription = "Stability",
+                                                tint = Color.Unspecified,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        "Fal AI" -> {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.ic_fal_ai),
+                                                contentDescription = "Fal AI",
                                                 tint = Color.Unspecified,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -3848,7 +3866,9 @@ fun EddieImageGeneratorView(
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
                 ) {
                     val numbers = listOf(1, 2, 3, 4)
                     numbers.forEach { num ->
@@ -3859,6 +3879,8 @@ fun EddieImageGeneratorView(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 48.dp)
                                 .clickable { numImages = num },
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
@@ -3870,7 +3892,7 @@ fun EddieImageGeneratorView(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp)
+                                modifier = Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 4.dp)
                             ) {
                                 Text(
                                     text = "$num Var" + (if (num > 1) "s" else ""),
@@ -16259,7 +16281,9 @@ fun FluxSchnellParametersCard(
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
                 ) {
                     val numbers = listOf(1, 2, 3, 4)
                     val badgeColor = if (isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
@@ -16269,6 +16293,8 @@ fun FluxSchnellParametersCard(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 48.dp)
                                 .clickable { onNumImagesChange(num) }
                                 .testTag("flux_schnell_num_images_$num"),
                             shape = RoundedCornerShape(10.dp),
@@ -16281,7 +16307,7 @@ fun FluxSchnellParametersCard(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp)
+                                modifier = Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 4.dp)
                             ) {
                                 Text(
                                     text = "$num",
@@ -16572,7 +16598,7 @@ fun FluxProV11ParametersCard(
         "portrait_16_9" to "Portrait 16:9",
         "square_hd" to "Square HD",
         "square" to "Square",
-        "custom" to "Custom (W×H)"
+        "custom" to "Custom"
     )
     val formatOptions = listOf("jpeg", "png")
     val toleranceLevels = listOf("1", "2", "3", "4", "5", "6")
@@ -16599,7 +16625,7 @@ fun FluxProV11ParametersCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "2. Flux Pro v1.1 Input Schema",
+                    text = "2. Flux Pro v1.1 Settings",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -16613,12 +16639,12 @@ fun FluxProV11ParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Image Size (image_size)",
+                        text = "Image Size",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Default: landscape_4_3",
+                        text = "Default: Landscape 4:3",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -16631,7 +16657,7 @@ fun FluxProV11ParametersCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = "$selectedSizeLabel ($imageSize)",
+                        value = selectedSizeLabel,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Resolution Canvas") },
@@ -16662,23 +16688,13 @@ fun FluxProV11ParametersCard(
                             DropdownMenuItem(
                                 modifier = Modifier.testTag("flux_pro_v11_size_$enumVal"),
                                 text = {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 2.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = enumVal,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
                                 },
                                 leadingIcon = {
                                     Icon(
@@ -16746,7 +16762,7 @@ fun FluxProV11ParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Number of Images (num_images)",
+                        text = "Number of Images",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -16758,7 +16774,9 @@ fun FluxProV11ParametersCard(
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max)
                 ) {
                     val numbers = listOf(1, 2, 3, 4)
                     val badgeColor = if (isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
@@ -16768,6 +16786,8 @@ fun FluxProV11ParametersCard(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 48.dp)
                                 .clickable { onNumImagesChange(num) }
                                 .testTag("flux_pro_v11_num_images_$num"),
                             shape = RoundedCornerShape(10.dp),
@@ -16780,7 +16800,7 @@ fun FluxProV11ParametersCard(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp)
+                                modifier = Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 4.dp)
                             ) {
                                 Text(
                                     text = "$num",
@@ -16813,7 +16833,7 @@ fun FluxProV11ParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Output Format (output_format)",
+                        text = "Output Format",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -16849,7 +16869,7 @@ fun FluxProV11ParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Safety Tolerance (safety_tolerance)",
+                        text = "Safety Tolerance",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -16887,7 +16907,7 @@ fun FluxProV11ParametersCard(
             // seed (integer, optional)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Seed (seed • Optional Integer)",
+                    text = "Seed",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -16940,12 +16960,12 @@ fun FluxProV11ParametersCard(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "Sync Mode (sync_mode)",
+                        text = "Sync Mode",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Return image as a data URI (won't be stored in request history).",
+                        text = "Return image as a data URI without saving to request history.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -16965,7 +16985,7 @@ fun FluxProV11ParametersCard(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "Enhance Prompt (enhance_prompt)",
+                        text = "Enhance Prompt",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -17016,7 +17036,7 @@ fun Flux2FlexParametersCard(
         "portrait_16_9" to "Portrait 16:9",
         "square_hd" to "Square HD",
         "square" to "Square",
-        "custom" to "Custom (W×H)"
+        "custom" to "Custom"
     )
     val formatOptions = listOf("jpeg", "png")
     val toleranceLevels = listOf("1", "2", "3", "4", "5")
@@ -17043,7 +17063,7 @@ fun Flux2FlexParametersCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "2. Flux 2 Flex Input Schema",
+                    text = "2. Flux 2 Flex Settings",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -17057,12 +17077,12 @@ fun Flux2FlexParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Image Size (image_size)",
+                        text = "Image Size",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Default: landscape_4_3",
+                        text = "Default: Landscape 4:3",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -17075,7 +17095,7 @@ fun Flux2FlexParametersCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = "$selectedSizeLabel ($imageSize)",
+                        value = selectedSizeLabel,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Resolution Canvas") },
@@ -17106,23 +17126,13 @@ fun Flux2FlexParametersCard(
                             DropdownMenuItem(
                                 modifier = Modifier.testTag("flux2_flex_size_$enumVal"),
                                 text = {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 2.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = enumVal,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
                                 },
                                 leadingIcon = {
                                     Icon(
@@ -17190,7 +17200,7 @@ fun Flux2FlexParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Inference Steps (num_inference_steps): $numInferenceSteps",
+                        text = "Inference Steps: $numInferenceSteps",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -17218,7 +17228,7 @@ fun Flux2FlexParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Guidance Scale (guidance_scale): $guidanceFormatted",
+                        text = "Guidance Scale: $guidanceFormatted",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -17248,7 +17258,7 @@ fun Flux2FlexParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Output Format (output_format)",
+                        text = "Output Format",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -17284,7 +17294,7 @@ fun Flux2FlexParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Safety Tolerance (safety_tolerance)",
+                        text = "Safety Tolerance",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -17322,7 +17332,7 @@ fun Flux2FlexParametersCard(
             // seed (integer, optional)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Seed (seed • Optional Integer)",
+                    text = "Seed",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -17375,12 +17385,12 @@ fun Flux2FlexParametersCard(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "Sync Mode (sync_mode)",
+                        text = "Sync Mode",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Return image as a data URI (won't be stored in request history).",
+                        text = "Return image as a data URI without saving to request history.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -17400,12 +17410,12 @@ fun Flux2FlexParametersCard(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "Safety Checker (enable_safety_checker)",
+                        text = "Safety Checker",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Filter unsafe outputs (default: true).",
+                        text = "Filter unsafe outputs.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
