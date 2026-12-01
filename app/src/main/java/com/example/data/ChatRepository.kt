@@ -112,6 +112,16 @@ data class NanoBanana21Input(
     val thinkingLevel: String = "medium"
 )
 
+data class IdeogramV2Input(
+    val aspectRatio: String = "1:1",
+    val enablePromptExpansion: Boolean = true,
+    val seed: Int? = null,
+    val style: String = "auto",
+    val syncMode: Boolean = false,
+    val enableSafetyChecker: Boolean = true,
+    val negativePrompt: String = ""
+)
+
 data class FalImageGenerationResult(
     val imageUrls: List<String>,
     val description: String = "",
@@ -1355,6 +1365,7 @@ class ChatRepository {
         flux2FlexInput: Flux2FlexInput? = null,
         nanoBananaProInput: NanoBananaProInput? = null,
         nanoBanana21Input: NanoBanana21Input? = null,
+        ideogramV2Input: IdeogramV2Input? = null,
         customApiKey: String? = null,
         customBaseUrl: String? = null
     ): String {
@@ -1367,6 +1378,7 @@ class ChatRepository {
             flux2FlexInput = flux2FlexInput,
             nanoBananaProInput = nanoBananaProInput,
             nanoBanana21Input = nanoBanana21Input,
+            ideogramV2Input = ideogramV2Input,
             customApiKey = customApiKey,
             customBaseUrl = customBaseUrl
         ).firstOrNull().orEmpty()
@@ -1381,6 +1393,7 @@ class ChatRepository {
         flux2FlexInput: Flux2FlexInput? = null,
         nanoBananaProInput: NanoBananaProInput? = null,
         nanoBanana21Input: NanoBanana21Input? = null,
+        ideogramV2Input: IdeogramV2Input? = null,
         customApiKey: String? = null,
         customBaseUrl: String? = null
     ): List<String> {
@@ -1393,6 +1406,7 @@ class ChatRepository {
             flux2FlexInput = flux2FlexInput,
             nanoBananaProInput = nanoBananaProInput,
             nanoBanana21Input = nanoBanana21Input,
+            ideogramV2Input = ideogramV2Input,
             customApiKey = customApiKey,
             customBaseUrl = customBaseUrl
         ).imageUrls
@@ -1407,6 +1421,7 @@ class ChatRepository {
         flux2FlexInput: Flux2FlexInput? = null,
         nanoBananaProInput: NanoBananaProInput? = null,
         nanoBanana21Input: NanoBanana21Input? = null,
+        ideogramV2Input: IdeogramV2Input? = null,
         customApiKey: String? = null,
         customBaseUrl: String? = null
     ): FalImageGenerationResult {
@@ -1428,6 +1443,8 @@ class ChatRepository {
             val isNanoBanana21 = modelPath == "google/nano-banana-2.1" ||
                 modelPath == "fal-ai/nano-banana-2.1" ||
                 modelPath == "fal-ai/nano-banana-2"
+            val isIdeogramV2 = modelPath == "fal-ai/ideogram/v2" ||
+                modelPath == "ideogram-v2"
 
             val jsonBody = JSONObject().apply {
                 put("provider", "fal")
@@ -1669,6 +1686,23 @@ class ChatRepository {
                         it in setOf("minimal", "medium", "high")
                     } ?: "medium"
                     put("thinking_level", safeThinking)
+                } else if (isIdeogramV2) {
+                    val opts = ideogramV2Input ?: IdeogramV2Input()
+                    val validAspectRatios = setOf(
+                        "10:16", "16:10", "9:16", "16:9", "4:3", "3:4", "1:1", "1:3", "3:1", "3:2", "2:3"
+                    )
+                    val safeAspect = opts.aspectRatio.trim().takeIf { it in validAspectRatios } ?: "1:1"
+                    put("aspect_ratio", safeAspect)
+                    put("enable_prompt_expansion", opts.enablePromptExpansion)
+                    opts.seed?.let { put("seed", it) }
+                    val validStyles = setOf("auto", "general", "realistic", "design", "render_3D", "anime")
+                    val safeStyle = opts.style.trim().takeIf { it in validStyles } ?: "auto"
+                    put("style", safeStyle)
+                    put("sync_mode", opts.syncMode)
+                    put("enable_safety_checker", opts.enableSafetyChecker)
+                    if (opts.negativePrompt.isNotBlank()) {
+                        put("negative_prompt", opts.negativePrompt.trim())
+                    }
                 } else {
                     val resolvedImageSize = when (aspectRatio.trim()) {
                         "16:9" -> "16:9"

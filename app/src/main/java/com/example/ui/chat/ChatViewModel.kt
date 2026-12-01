@@ -3070,6 +3070,7 @@ class ChatViewModel(
         flux2FlexInput: com.example.data.Flux2FlexInput? = null,
         nanoBananaProInput: com.example.data.NanoBananaProInput? = null,
         nanoBanana21Input: com.example.data.NanoBanana21Input? = null,
+        ideogramV2Input: com.example.data.IdeogramV2Input? = null,
         onSubscriptionRequired: () -> Unit,
         onTopUpRequired: () -> Unit = onSubscriptionRequired
     ) {
@@ -3104,18 +3105,22 @@ class ChatViewModel(
                 model.equals("nano banana 2.1", ignoreCase = true) ||
                 model.equals("nano-banana-2", ignoreCase = true)
             )
+        val isIdeogramV2 = provider == "Fal AI" && (
+            model.equals("ideogram-v2", ignoreCase = true) ||
+                model.equals("fal-ai/ideogram/v2", ignoreCase = true)
+            )
         val effectiveNumImages = when {
             isFluxSchnell && fluxSchnellInput != null -> fluxSchnellInput.numImages.coerceIn(1, 4)
             isFluxProV11 && fluxProV11Input != null -> fluxProV11Input.numImages.coerceIn(1, 4)
             isNanoBananaPro && nanoBananaProInput != null -> nanoBananaProInput.numImages.coerceIn(1, 4)
             isNanoBanana21 && nanoBanana21Input != null -> nanoBanana21Input.numImages.coerceIn(1, 4)
-            isFlux2Flex -> 1
+            isFlux2Flex || isIdeogramV2 -> 1
             else -> numImages
         }
         val isProModel = perImageCost > 25.0
-        val isProAspectRatio = if (isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21) false else aspectRatio != "1024:1024"
+        val isProAspectRatio = if (isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21 || isIdeogramV2) false else aspectRatio != "1024:1024"
         val isProNumImages = effectiveNumImages > 1
-        val isProBackground = if (isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21) false else background.equals("Transparent", ignoreCase = true)
+        val isProBackground = if (isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21 || isIdeogramV2) false else background.equals("Transparent", ignoreCase = true)
 
         if (!isSubscribed && (isProModel || isProAspectRatio || isProNumImages || isProBackground)) {
             onSubscriptionRequired()
@@ -3226,6 +3231,17 @@ class ChatViewModel(
                         append("  - limit_generations: ${opts.limitGenerations}\n")
                         append("  - enable_web_search: ${opts.enableWebSearch}\n")
                         if (opts.systemPrompt.isNotBlank()) append("  - system_prompt: provided (${opts.systemPrompt.trim().length} chars)\n")
+                    }
+                } else if (isIdeogramV2) {
+                    val opts = ideogramV2Input ?: com.example.data.IdeogramV2Input()
+                    buildString {
+                        append("  - aspect_ratio: ${opts.aspectRatio}\n")
+                        append("  - style: ${opts.style}\n")
+                        append("  - enable_prompt_expansion: ${opts.enablePromptExpansion}\n")
+                        append("  - seed: ${opts.seed?.toString() ?: "random"}\n")
+                        append("  - sync_mode: ${opts.syncMode}\n")
+                        append("  - enable_safety_checker: ${opts.enableSafetyChecker}\n")
+                        if (opts.negativePrompt.isNotBlank()) append("  - negative_prompt: ${opts.negativePrompt.trim()}\n")
                     }
                 } else {
                     "  - Number of Images: $effectiveNumImages\n" +
@@ -3567,6 +3583,56 @@ class ChatViewModel(
                                 imageUrl = saveBase64ImageToFileIfNeeded(url),
                                 style = style,
                                 aspectRatio = storedAspectLabel,
+                                timestamp = System.currentTimeMillis() + idx * 10,
+                                userEmail = activeUserScopeKey,
+                                model = model
+                            )
+                            chatDao.insertGeneratedImage(imageEntity)
+                            firestoreSync?.saveGeneratedImage(
+                                id = imageEntity.id,
+                                prompt = imageEntity.prompt,
+                                imageUrl = imageEntity.imageUrl,
+                                style = imageEntity.style,
+                                aspectRatio = imageEntity.aspectRatio,
+                                model = imageEntity.model,
+                                clientTimestamp = imageEntity.timestamp
+                            )
+                        }
+                    } else {
+                        lastErrorMsg = "Empty image URL returned from Fal.ai."
+                    }
+                } catch (e: Exception) {
+                    lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
+                    _uiState.update { state ->
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                    }
+                }
+            } else if (isIdeogramV2) {
+                val effectiveIdeogramInput = ideogramV2Input ?: com.example.data.IdeogramV2Input()
+                try {
+                    _uiState.update { state ->
+                        state.copy(imageGenLog = state.imageGenLog + "> [Fal.ai Serverless] Dispatching fal-ai/ideogram/v2 request via backend proxy...\n")
+                    }
+                    val generatedUrls = repository.generateFalImages(
+                        prompt = prompt.trim(),
+                        endpointUrl = "fal-ai/ideogram/v2",
+                        aspectRatio = effectiveIdeogramInput.aspectRatio,
+                        ideogramV2Input = effectiveIdeogramInput,
+                        customApiKey = null,
+                        customBaseUrl = _uiState.value.proxyBaseUrl
+                    )
+                    if (generatedUrls.isNotEmpty()) {
+                        _uiState.update { state ->
+                            state.copy(imageGenLog = state.imageGenLog + "> [Fal.ai Serverless] Streamed ${generatedUrls.size} image(s) successfully!\n")
+                        }
+                        generatedUrls.forEachIndexed { idx, url ->
+                            successfulVariants++
+                            val imageEntity = com.example.data.db.GeneratedImageEntity(
+                                id = UUID.randomUUID().toString(),
+                                prompt = if (generatedUrls.size > 1) "${prompt.trim()} (Image ${idx + 1} of ${generatedUrls.size})" else prompt.trim(),
+                                imageUrl = saveBase64ImageToFileIfNeeded(url),
+                                style = effectiveIdeogramInput.style,
+                                aspectRatio = effectiveIdeogramInput.aspectRatio,
                                 timestamp = System.currentTimeMillis() + idx * 10,
                                 userEmail = activeUserScopeKey,
                                 model = model
