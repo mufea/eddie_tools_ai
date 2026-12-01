@@ -737,7 +737,7 @@ fun ChatScreen(
                 EddieImageGeneratorView(
                     uiState = uiState,
                     paddingValues = paddingValues,
-                    onGenerate = { prompt, style, ratio, provider, model, numImages, background, fluxSchnellInput, fluxProV11Input, flux2FlexInput ->
+                    onGenerate = { prompt, style, ratio, provider, model, numImages, background, fluxSchnellInput, fluxProV11Input, flux2FlexInput, nanoBananaProInput, nanoBanana21Input ->
                         viewModel.generateImage(
                             prompt = prompt,
                             style = style,
@@ -749,6 +749,8 @@ fun ChatScreen(
                             fluxSchnellInput = fluxSchnellInput,
                             fluxProV11Input = fluxProV11Input,
                             flux2FlexInput = flux2FlexInput,
+                            nanoBananaProInput = nanoBananaProInput,
+                            nanoBanana21Input = nanoBanana21Input,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
                                 Toast.makeText(context, "PRO-labeled features or models require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
@@ -775,6 +777,12 @@ fun ChatScreen(
                     },
                     onClearLog = {
                         viewModel.clearImageGenLog()
+                    },
+                    onClearNanoBananaHistory = {
+                        viewModel.clearNanoBananaProHistory()
+                    },
+                    onUpdateNanoBananaHistoryJson = { historyJson ->
+                        viewModel.updateNanoBananaProHistoryJson(historyJson)
                     },
                     onOpenSubscription = {
                         showSubscriptionDialog = true
@@ -2495,7 +2503,7 @@ fun ChatInputBar(
                     Triple("Flux Schnell (0.75 Token)", "flux/schnell", "Fal AI"),
                     Triple("Nano Banana (9.75 Tokens)", "nano-banana", "Fal AI"),
                     Triple("Nano Banana Pro (9.75 Tokens)", "nano-banana-pro", "Fal AI"),
-                    Triple("Nano Banana 2 (9.75 Tokens)", "nano-banana-2", "Fal AI"),
+                    Triple("Nano Banana 2.1 (9.75 Tokens)", "google/nano-banana-2.1", "Fal AI"),
                     Triple("Flux Realism (10 Tokens)", "flux-realism", "Fal AI"),
                     Triple("Imagen 4 (10 Tokens)", "imagen4", "Fal AI"),
                     Triple("Stable (SD3) (15 Tokens)", "sd3", "Stability"),
@@ -2593,7 +2601,7 @@ fun ChatInputBar(
                             "flux/schnell" -> "Super-efficient open model by Black Forest Labs. High fidelity textures and lighting generated in ultra-low latency."
                             "nano-banana" -> "Super artistic illustrative engine on Fal.AI designed for stylized vector graphics, cartoon aesthetics, and vibrant branding."
                             "nano-banana-pro" -> "Pro upgrade of the illustrative engine with fine-grained control over lighting, depth of field, and artistic compositions."
-                            "nano-banana-2" -> "Next-generation stylized engine by Fal.AI with advanced text drawing, neon lighting, and high action poses."
+                            "google/nano-banana-2.1", "nano-banana-2.1", "nano-banana-2" -> "Google Nano Banana 2.1 engine with configurable thinking levels, web search grounding, and ultra-wide/tall aspect ratios."
                             "flux-realism" -> "A fine-tuned version of Flux Dev specialized in photorealism, capturing warm natural lighting, dynamic motion, and lifelike skin textures."
                             "imagen4" -> "Advanced flagship Google Imagen 4 engine hosted on Fal.Ai. Exceptional photo aesthetics, high-definition textures, and styling flexibility."
                             else -> null
@@ -3043,12 +3051,14 @@ fun ProStudioGateScreen(
 fun EddieImageGeneratorView(
     uiState: ChatUiState,
     paddingValues: PaddingValues,
-    onGenerate: (prompt: String, style: String, ratio: String, provider: String, model: String, numImages: Int, background: String, fluxSchnellInput: com.example.data.FluxSchnellInput?, fluxProV11Input: com.example.data.FluxProV11Input?, flux2FlexInput: com.example.data.Flux2FlexInput?) -> Unit,
+    onGenerate: (prompt: String, style: String, ratio: String, provider: String, model: String, numImages: Int, background: String, fluxSchnellInput: com.example.data.FluxSchnellInput?, fluxProV11Input: com.example.data.FluxProV11Input?, flux2FlexInput: com.example.data.Flux2FlexInput?, nanoBananaProInput: com.example.data.NanoBananaProInput?, nanoBanana21Input: com.example.data.NanoBanana21Input?) -> Unit,
     onDeleteImage: (String) -> Unit,
     onSaveEditedImage: (String, String, String, String, String) -> Unit,
     onProviderChange: (String) -> Unit,
     onModelChange: (String) -> Unit,
     onClearLog: () -> Unit,
+    onClearNanoBananaHistory: () -> Unit = {},
+    onUpdateNanoBananaHistoryJson: (String) -> Unit = {},
     onOpenSubscription: () -> Unit = {},
     onOpenTopUp: () -> Unit = onOpenSubscription
 ) {
@@ -3097,6 +3107,17 @@ fun EddieImageGeneratorView(
     var flex2SyncMode by remember { mutableStateOf(false) }
     var flex2GuidanceScale by remember { mutableStateOf(3.5f) }
     var flex2NumInferenceSteps by remember { mutableStateOf(28) }
+
+    // Fal AI Nano Banana Pro Input Schema States
+    var nanoBananaProInput by remember { mutableStateOf(com.example.data.NanoBananaProInput()) }
+    var nanoSeedText by remember { mutableStateOf("") }
+    var nanoTemperatureText by remember { mutableStateOf("") }
+    var nanoTopPText by remember { mutableStateOf("") }
+    var nanoMaxOutputTokensText by remember { mutableStateOf("") }
+
+    // Fal AI Nano Banana 2.1 Input Schema States
+    var nanoBanana21Input by remember { mutableStateOf(com.example.data.NanoBanana21Input()) }
+    var nano21SeedText by remember { mutableStateOf("") }
 
     // Debug window state
     var showDebugWindow by remember { mutableStateOf(false) }
@@ -3367,7 +3388,7 @@ fun EddieImageGeneratorView(
                         Triple("Flux Schnell (0.75 Token)", "flux/schnell", "Fal AI"),
                         Triple("Nano Banana (9.75 Tokens)", "nano-banana", "Fal AI"),
                         Triple("Nano Banana Pro (9.75 Tokens)", "nano-banana-pro", "Fal AI"),
-                        Triple("Nano Banana 2 (9.75 Tokens)", "nano-banana-2", "Fal AI"),
+                        Triple("Nano Banana 2.1 (9.75 Tokens)", "google/nano-banana-2.1", "Fal AI"),
                         Triple("Flux Pro v1.1 (100 Tokens)", "flux-pro/v1.1", "Fal AI"),
                         Triple("Flux 2 Flex (100 Tokens)", "flux-2-flex", "Fal AI"),
                         Triple("Ideogram V2 (150 Tokens)", "ideogram-v2", "Fal AI")
@@ -3391,7 +3412,7 @@ fun EddieImageGeneratorView(
                     modelId == "flux-2-flex" -> 100.0
                     modelId == "ideogram-v2" -> 150.0
                     modelId == "sd3" || modelId == "core" || modelId == "ultra" -> 15.0
-                    modelId == "nano-banana" || modelId == "nano-banana-pro" || modelId == "nano-banana-2" -> 9.75
+                    modelId == "nano-banana" || modelId == "nano-banana-pro" || modelId == "google/nano-banana-2.1" || modelId == "nano-banana-2.1" || modelId == "nano-banana-2" -> 9.75
                     modelId == "flux/schnell" || modelId == "flux-schnell" -> 0.75
                     else -> 0.0
                 }
@@ -3676,7 +3697,7 @@ fun EddieImageGeneratorView(
                             "flux/schnell" -> "Super-efficient open model by Black Forest Labs. High fidelity textures and lighting generated in ultra-low latency."
                             "nano-banana" -> "Super artistic illustrative engine on Fal.AI designed for stylized vector graphics, cartoon aesthetics, and vibrant branding."
                             "nano-banana-pro" -> "Pro upgrade of the illustrative engine with fine-grained control over lighting, depth of field, and artistic compositions."
-                            "nano-banana-2" -> "Next-generation stylized engine by Fal.AI with advanced text drawing, neon lighting, and high action poses."
+                            "google/nano-banana-2.1", "nano-banana-2.1", "nano-banana-2" -> "Google Nano Banana 2.1 engine with configurable thinking levels, web search grounding, and extreme aspect ratio support."
                             "flux-pro/v1.1", "flux-pro" -> "Premium Black Forest Labs Flux Pro v1.1 model on Fal.AI. Offers state-of-the-art realism, incredible structural layout, and prompt accuracy."
                             "flux-2-flex" -> "Highly customizable version of Flux customizable for dynamic aspect ratios, artistic styles, and abstract concepts."
                             "ideogram-v2" -> "The undisputed king of text rendering in images. Features unbeatable typographic control, logo design, and graphic design templates."
@@ -3713,7 +3734,7 @@ fun EddieImageGeneratorView(
                             "flux/schnell" -> "Flux Schnell"
                             "nano-banana" -> "Nano Banana"
                             "nano-banana-pro" -> "Nano Banana Pro"
-                            "nano-banana-2" -> "Nano Banana 2"
+                            "google/nano-banana-2.1", "nano-banana-2.1", "nano-banana-2" -> "Nano Banana 2.1"
                             "flux-pro/v1.1", "flux-pro" -> "Flux Pro v1.1"
                             "flux-2-flex" -> "Flux 2 Flex"
                             "ideogram-v2" -> "Ideogram V2"
@@ -3769,6 +3790,8 @@ fun EddieImageGeneratorView(
         val isFluxSchnellSelected = activeProvider == "Fal AI" && activeModelID == "flux/schnell"
         val isFluxProV11Selected = activeProvider == "Fal AI" && (activeModelID == "flux-pro/v1.1" || activeModelID == "flux-pro")
         val isFlux2FlexSelected = activeProvider == "Fal AI" && activeModelID == "flux-2-flex"
+        val isNanoBananaProSelected = activeProvider == "Fal AI" && (activeModelID == "nano-banana-pro" || activeModelID == "fal-ai/nano-banana-pro")
+        val isNanoBanana21Selected = activeProvider == "Fal AI" && (activeModelID == "google/nano-banana-2.1" || activeModelID == "nano-banana-2.1" || activeModelID == "nano-banana-2")
 
         if (isFluxSchnellSelected) {
             FluxSchnellParametersCard(
@@ -3840,6 +3863,38 @@ fun EddieImageGeneratorView(
                 onGuidanceScaleChange = { flex2GuidanceScale = it },
                 numInferenceSteps = flex2NumInferenceSteps,
                 onNumInferenceStepsChange = { flex2NumInferenceSteps = it }
+            )
+        } else if (isNanoBananaProSelected) {
+            NanoBananaProParametersCard(
+                input = nanoBananaProInput,
+                onInputChange = { updated ->
+                    nanoBananaProInput = updated
+                    numImages = updated.numImages
+                },
+                seedText = nanoSeedText,
+                onSeedTextChange = { nanoSeedText = it },
+                temperatureText = nanoTemperatureText,
+                onTemperatureTextChange = { nanoTemperatureText = it },
+                topPText = nanoTopPText,
+                onTopPTextChange = { nanoTopPText = it },
+                maxOutputTokensText = nanoMaxOutputTokensText,
+                onMaxOutputTokensTextChange = { nanoMaxOutputTokensText = it },
+                savedHistoryJson = uiState.nanoBananaProHistoryJson,
+                lastDescription = uiState.nanoBananaProLastDescription,
+                onUpdateSavedHistoryJson = onUpdateNanoBananaHistoryJson,
+                onClearSavedHistory = onClearNanoBananaHistory,
+                isSubscribed = uiState.isSubscribed
+            )
+        } else if (isNanoBanana21Selected) {
+            NanoBanana21ParametersCard(
+                input = nanoBanana21Input,
+                onInputChange = { updated ->
+                    nanoBanana21Input = updated
+                    numImages = updated.numImages
+                },
+                seedText = nano21SeedText,
+                onSeedTextChange = { nano21SeedText = it },
+                isSubscribed = uiState.isSubscribed
             )
         } else {
         // Image Count and Background Configuration
@@ -4059,8 +4114,8 @@ fun EddieImageGeneratorView(
             }
         }
 
-        // Aspect Ratio Section (non-Flux Schnell / Flux Pro v1.1 / Flux 2 Flex models; those use image_size schema above)
-        if (!isFluxSchnellSelected && !isFluxProV11Selected && !isFlux2FlexSelected) {
+        // Aspect Ratio Section (non-Flux / non-Nano Banana Pro / 2.1 models; those use dedicated schema cards above)
+        if (!isFluxSchnellSelected && !isFluxProV11Selected && !isFlux2FlexSelected && !isNanoBananaProSelected && !isNanoBanana21Selected) {
         Column {
             Text(
                 text = "4. Resolution Canvas Specs",
@@ -4273,6 +4328,23 @@ fun EddieImageGeneratorView(
                             numInferenceSteps = flex2NumInferenceSteps
                         )
                     } else null
+                    val finalNanoBananaProInput = if (isNanoBananaProSelected) {
+                        val parsedSeed = nanoSeedText.trim().toIntOrNull()
+                        val parsedTemp = nanoTemperatureText.trim().toFloatOrNull()?.coerceIn(0f, 2f)
+                        val parsedTopP = nanoTopPText.trim().toFloatOrNull()?.coerceIn(0f, 1f)
+                        val parsedMaxTok = nanoMaxOutputTokensText.trim().toIntOrNull()?.takeIf { it > 0 }
+                        nanoBananaProInput.copy(
+                            seed = parsedSeed,
+                            temperature = parsedTemp,
+                            topP = parsedTopP,
+                            maxOutputTokens = parsedMaxTok,
+                            historyJson = uiState.nanoBananaProHistoryJson
+                        )
+                    } else null
+                    val finalNanoBanana21Input = if (isNanoBanana21Selected) {
+                        val parsedSeed = nano21SeedText.trim().toIntOrNull()
+                        nanoBanana21Input.copy(seed = parsedSeed)
+                    } else null
                     val effectiveRatio = when {
                         isFluxSchnellSelected -> {
                             val w = schnellCustomWidthText.toIntOrNull()?.coerceIn(256, 2048) ?: 1280
@@ -4289,9 +4361,17 @@ fun EddieImageGeneratorView(
                             val h = flex2CustomHeightText.toIntOrNull()?.coerceIn(256, 2048) ?: 720
                             if (flex2ImageSize == "custom") "${w}x${h}" else flex2ImageSize
                         }
+                        isNanoBananaProSelected -> "${nanoBananaProInput.aspectRatio} · ${nanoBananaProInput.resolution}"
+                        isNanoBanana21Selected -> "${nanoBanana21Input.aspectRatio} · ${nanoBanana21Input.resolution}"
                         else -> selectedAspectRatio
                     }
-                    onGenerate(prompt, selectedStyle, effectiveRatio, activeProvider, activeModelID, if (isFlux2FlexSelected) 1 else numImages, selectedBackground, fluxInput, fluxProInput, flux2FlexInput)
+                    val effectiveNum = when {
+                        isFlux2FlexSelected -> 1
+                        isNanoBananaProSelected -> nanoBananaProInput.numImages
+                        isNanoBanana21Selected -> nanoBanana21Input.numImages
+                        else -> numImages
+                    }
+                    onGenerate(prompt, selectedStyle, effectiveRatio, activeProvider, activeModelID, effectiveNum, selectedBackground, fluxInput, fluxProInput, flux2FlexInput, finalNanoBananaProInput, finalNanoBanana21Input)
                 },
                 enabled = prompt.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -16095,7 +16175,7 @@ fun FluxSchnellParametersCard(
         "portrait_16_9" to "Portrait 16:9",
         "square_hd" to "Square HD",
         "square" to "Square",
-        "custom" to "Custom (W×H)"
+        "custom" to "Custom"
     )
     val formatOptions = listOf("jpeg", "png")
     val accelerationOptions = listOf("none", "regular", "high")
@@ -16117,18 +16197,17 @@ fun FluxSchnellParametersCard(
             ) {
                 Icon(
                     imageVector = Icons.Default.Build,
-                    contentDescription = "Flux Schnell Schema",
+                    contentDescription = "Flux Schnell Settings",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "2. Flux Schnell Input Schema",
+                    text = "2. Flux Schnell Settings",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
-            // image_size (ImageSize | Enum)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -16136,12 +16215,12 @@ fun FluxSchnellParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Image Size (image_size)",
+                        text = "Image Size",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Default: landscape_4_3",
+                        text = "Default: Landscape 4:3",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -16154,7 +16233,7 @@ fun FluxSchnellParametersCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     OutlinedTextField(
-                        value = "$selectedSizeLabel ($imageSize)",
+                        value = selectedSizeLabel,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Resolution Canvas") },
@@ -16185,23 +16264,13 @@ fun FluxSchnellParametersCard(
                             DropdownMenuItem(
                                 modifier = Modifier.testTag("flux_schnell_size_$enumVal"),
                                 text = {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 2.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = enumVal,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
                                 },
                                 leadingIcon = {
                                     Icon(
@@ -16269,7 +16338,7 @@ fun FluxSchnellParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Number of Images (num_images)",
+                        text = "Number of Images",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -16340,7 +16409,7 @@ fun FluxSchnellParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Inference Steps (num_inference_steps): $numInferenceSteps",
+                        text = "Inference Steps: $numInferenceSteps",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -16368,7 +16437,7 @@ fun FluxSchnellParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Guidance Scale (guidance_scale): $guidanceFormatted",
+                        text = "Guidance Scale: $guidanceFormatted",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -16395,7 +16464,6 @@ fun FluxSchnellParametersCard(
                 )
             }
 
-            // output_format (jpeg | png, default jpeg)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -16403,12 +16471,12 @@ fun FluxSchnellParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Output Format (output_format)",
+                        text = "Output Format",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Default: jpeg",
+                        text = "Default: JPEG",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -16431,7 +16499,6 @@ fun FluxSchnellParametersCard(
                 }
             }
 
-            // acceleration (none | regular | high, default none)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -16439,12 +16506,12 @@ fun FluxSchnellParametersCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Acceleration (acceleration)",
+                        text = "Acceleration",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "Default: none",
+                        text = "Default: None",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -16467,10 +16534,9 @@ fun FluxSchnellParametersCard(
                 }
             }
 
-            // seed (integer, optional)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Seed (seed • Optional Integer)",
+                    text = "Seed",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -16515,7 +16581,6 @@ fun FluxSchnellParametersCard(
                 }
             }
 
-            // sync_mode (boolean)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -16523,12 +16588,12 @@ fun FluxSchnellParametersCard(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "Sync Mode (sync_mode)",
+                        text = "Sync Mode",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Return image as a data URI (won't be stored in request history).",
+                        text = "Return image as a data URI without saving to request history.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -16540,7 +16605,6 @@ fun FluxSchnellParametersCard(
                 )
             }
 
-            // enable_safety_checker (boolean, default true)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -16548,12 +16612,12 @@ fun FluxSchnellParametersCard(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = "Safety Checker (enable_safety_checker)",
+                        text = "Safety Checker",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Filter unsafe outputs (default: true).",
+                        text = "Filter unsafe outputs.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

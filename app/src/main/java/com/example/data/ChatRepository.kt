@@ -66,6 +66,58 @@ data class Flux2FlexInput(
     val numInferenceSteps: Int = 28
 )
 
+data class NanoBananaContextPart(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val type: String,
+    val text: String = "",
+    val mimeType: String = "",
+    val dataUri: String = "",
+    val fileName: String = "",
+    val thoughtSignature: String = ""
+)
+
+data class NanoBananaProInput(
+    val numImages: Int = 1,
+    val seed: Int? = null,
+    val aspectRatio: String = "1:1",
+    val outputFormat: String = "png",
+    val safetyTolerance: String = "4",
+    val syncMode: Boolean = false,
+    val systemPrompt: String = "",
+    val resolution: String = "1K",
+    val limitGenerations: Boolean = true,
+    val enableWebSearch: Boolean = false,
+    val thinkingLevel: String? = null,
+    val includeThoughts: Boolean? = null,
+    val temperature: Float? = null,
+    val topP: Float? = null,
+    val maxOutputTokens: Int? = null,
+    val returnHistory: Boolean = false,
+    val useHistory: Boolean = true,
+    val historyJson: String = "",
+    val contextParts: List<NanoBananaContextPart> = emptyList()
+)
+
+data class NanoBanana21Input(
+    val numImages: Int = 1,
+    val seed: Int? = null,
+    val aspectRatio: String = "auto",
+    val outputFormat: String = "png",
+    val safetyTolerance: String = "4",
+    val syncMode: Boolean = false,
+    val systemPrompt: String = "",
+    val resolution: String = "1K",
+    val limitGenerations: Boolean = true,
+    val enableWebSearch: Boolean = false,
+    val thinkingLevel: String = "medium"
+)
+
+data class FalImageGenerationResult(
+    val imageUrls: List<String>,
+    val description: String = "",
+    val historyJson: String = ""
+)
+
 class ChatRepository {
     private val defaultSystemInstruction = "You are Prof Eddie, a helpful and expert AI Assistant. Please use English by default or the user's requested language, with Markdown formatting for easy reading."
     
@@ -1301,6 +1353,8 @@ class ChatRepository {
         fluxSchnellInput: FluxSchnellInput? = null,
         fluxProV11Input: FluxProV11Input? = null,
         flux2FlexInput: Flux2FlexInput? = null,
+        nanoBananaProInput: NanoBananaProInput? = null,
+        nanoBanana21Input: NanoBanana21Input? = null,
         customApiKey: String? = null,
         customBaseUrl: String? = null
     ): String {
@@ -1311,6 +1365,8 @@ class ChatRepository {
             fluxSchnellInput = fluxSchnellInput,
             fluxProV11Input = fluxProV11Input,
             flux2FlexInput = flux2FlexInput,
+            nanoBananaProInput = nanoBananaProInput,
+            nanoBanana21Input = nanoBanana21Input,
             customApiKey = customApiKey,
             customBaseUrl = customBaseUrl
         ).firstOrNull().orEmpty()
@@ -1323,9 +1379,37 @@ class ChatRepository {
         fluxSchnellInput: FluxSchnellInput? = null,
         fluxProV11Input: FluxProV11Input? = null,
         flux2FlexInput: Flux2FlexInput? = null,
+        nanoBananaProInput: NanoBananaProInput? = null,
+        nanoBanana21Input: NanoBanana21Input? = null,
         customApiKey: String? = null,
         customBaseUrl: String? = null
     ): List<String> {
+        return generateFalImagesWithMeta(
+            prompt = prompt,
+            endpointUrl = endpointUrl,
+            aspectRatio = aspectRatio,
+            fluxSchnellInput = fluxSchnellInput,
+            fluxProV11Input = fluxProV11Input,
+            flux2FlexInput = flux2FlexInput,
+            nanoBananaProInput = nanoBananaProInput,
+            nanoBanana21Input = nanoBanana21Input,
+            customApiKey = customApiKey,
+            customBaseUrl = customBaseUrl
+        ).imageUrls
+    }
+
+    suspend fun generateFalImagesWithMeta(
+        prompt: String,
+        endpointUrl: String = "fal-ai/flux/schnell",
+        aspectRatio: String = "1:1",
+        fluxSchnellInput: FluxSchnellInput? = null,
+        fluxProV11Input: FluxProV11Input? = null,
+        flux2FlexInput: Flux2FlexInput? = null,
+        nanoBananaProInput: NanoBananaProInput? = null,
+        nanoBanana21Input: NanoBanana21Input? = null,
+        customApiKey: String? = null,
+        customBaseUrl: String? = null
+    ): FalImageGenerationResult {
         return withContext(Dispatchers.IO) {
             val firebaseToken = BackendProxyClient.getFirebaseIdToken()
             val resolvedProxyUrl = BackendProxyClient.resolveEndpoint(customBaseUrl, "/api/image")
@@ -1340,6 +1424,10 @@ class ChatRepository {
             val isFluxSchnell = modelPath == "fal-ai/flux/schnell"
             val isFluxProV11 = modelPath == "fal-ai/flux-pro/v1.1"
             val isFlux2Flex = modelPath == "fal-ai/flux-2-flex"
+            val isNanoBananaPro = modelPath == "fal-ai/nano-banana-pro"
+            val isNanoBanana21 = modelPath == "google/nano-banana-2.1" ||
+                modelPath == "fal-ai/nano-banana-2.1" ||
+                modelPath == "fal-ai/nano-banana-2"
 
             val jsonBody = JSONObject().apply {
                 put("provider", "fal")
@@ -1438,6 +1526,149 @@ class ChatRepository {
                     put("sync_mode", opts.syncMode)
                     put("guidance_scale", opts.guidanceScale.coerceIn(0.0, 20.0))
                     put("num_inference_steps", opts.numInferenceSteps.coerceIn(1, 60))
+                } else if (isNanoBananaPro) {
+                    val opts = nanoBananaProInput ?: NanoBananaProInput()
+                    put("num_images", opts.numImages.coerceIn(1, 4))
+                    opts.seed?.let { put("seed", it) }
+                    val validAspectRatios = setOf(
+                        "auto", "21:9", "16:9", "3:2", "4:3", "5:4",
+                        "1:1", "4:5", "3:4", "2:3", "9:16",
+                        "4:1", "1:4", "8:1", "1:8"
+                    )
+                    val safeAspect = opts.aspectRatio.trim().takeIf { it in validAspectRatios } ?: "1:1"
+                    put("aspect_ratio", safeAspect)
+
+                    val safeFormat = opts.outputFormat.trim().lowercase().takeIf {
+                        it in setOf("jpeg", "png", "webp")
+                    } ?: "png"
+                    put("output_format", safeFormat)
+
+                    val safeTolerance = opts.safetyTolerance.trim().takeIf {
+                        it in setOf("1", "2", "3", "4", "5", "6")
+                    } ?: "4"
+                    put("safety_tolerance", safeTolerance)
+
+                    put("sync_mode", opts.syncMode)
+
+                    if (opts.systemPrompt.isNotBlank()) {
+                        put("system_prompt", opts.systemPrompt.trim())
+                    }
+
+                    val safeResolution = opts.resolution.trim().uppercase().takeIf {
+                        it in setOf("1K", "2K", "4K")
+                    } ?: "1K"
+                    put("resolution", safeResolution)
+
+                    put("limit_generations", opts.limitGenerations)
+                    put("enable_web_search", opts.enableWebSearch)
+
+                    if (opts.returnHistory) {
+                        put("return_history", true)
+                    }
+                    if (opts.useHistory && opts.historyJson.isNotBlank()) {
+                        try {
+                            val historyArr = JSONArray(opts.historyJson.trim())
+                            if (historyArr.length() > 0) {
+                                put("history", historyArr)
+                            }
+                        } catch (_: Exception) {
+                        }
+                    }
+                    if (opts.contextParts.isNotEmpty()) {
+                        val contextArr = JSONArray()
+                        var imageCount = 0
+                        opts.contextParts.forEach { part ->
+                            when (part.type) {
+                                "text" -> if (part.text.isNotBlank()) {
+                                    contextArr.put(JSONObject().apply {
+                                        put("type", "text")
+                                        put("text", part.text)
+                                    })
+                                }
+                                "image" -> if (part.dataUri.isNotBlank() && imageCount < 14) {
+                                    imageCount++
+                                    contextArr.put(JSONObject().apply {
+                                        put("type", "image")
+                                        put("image_url", part.dataUri)
+                                        if (part.mimeType.isNotBlank()) {
+                                            put("mime_type", part.mimeType)
+                                        }
+                                    })
+                                }
+                                "document" -> if (part.dataUri.isNotBlank()) {
+                                    contextArr.put(JSONObject().apply {
+                                        put("type", "document")
+                                        put("file_url", part.dataUri)
+                                        put("mime_type", part.mimeType.ifBlank { "application/pdf" })
+                                    })
+                                }
+                                "signature" -> if (part.thoughtSignature.isNotBlank()) {
+                                    contextArr.put(JSONObject().apply {
+                                        put("type", "signature")
+                                        put("thought_signature", part.thoughtSignature)
+                                    })
+                                }
+                            }
+                        }
+                        if (contextArr.length() > 0) {
+                            put("context", contextArr)
+                        }
+                    }
+                    opts.thinkingLevel?.trim()?.takeIf { it.equals("high", ignoreCase = true) }?.let {
+                        put("thinking_level", "high")
+                    }
+                    opts.includeThoughts?.let {
+                        put("include_thoughts", it)
+                    }
+                    opts.temperature?.let {
+                        put("temperature", it.toDouble().coerceIn(0.0, 2.0))
+                    }
+                    opts.topP?.let {
+                        put("top_p", it.toDouble().coerceIn(0.0, 1.0))
+                    }
+                    opts.maxOutputTokens?.takeIf { it > 0 }?.let {
+                        put("max_output_tokens", it)
+                    }
+                } else if (isNanoBanana21) {
+                    val opts = nanoBanana21Input ?: NanoBanana21Input()
+                    put("num_images", opts.numImages.coerceIn(1, 4))
+                    opts.seed?.let { put("seed", it) }
+                    val validAspectRatios = setOf(
+                        "auto", "21:9", "16:9", "3:2", "4:3", "5:4",
+                        "1:1", "4:5", "3:4", "2:3", "9:16",
+                        "4:1", "1:4", "8:1", "1:8"
+                    )
+                    val safeAspect = opts.aspectRatio.trim().takeIf { it in validAspectRatios } ?: "auto"
+                    put("aspect_ratio", safeAspect)
+
+                    val safeFormat = opts.outputFormat.trim().lowercase().takeIf {
+                        it in setOf("jpeg", "png", "webp")
+                    } ?: "png"
+                    put("output_format", safeFormat)
+
+                    val safeTolerance = opts.safetyTolerance.trim().takeIf {
+                        it in setOf("1", "2", "3", "4", "5", "6")
+                    } ?: "4"
+                    put("safety_tolerance", safeTolerance)
+
+                    put("sync_mode", opts.syncMode)
+
+                    if (opts.systemPrompt.isNotBlank()) {
+                        put("system_prompt", opts.systemPrompt.trim())
+                    }
+
+                    val safeResolution = opts.resolution.trim().uppercase().takeIf {
+                        it in setOf("1K", "2K", "4K")
+                    } ?: "1K"
+                    put("resolution", safeResolution)
+
+                    put("limit_generations", opts.limitGenerations)
+                    put("enable_web_search", opts.enableWebSearch)
+
+                    val safeThinking = opts.thinkingLevel.trim().lowercase().takeIf {
+                        it in setOf("minimal", "medium", "high")
+                    } ?: "medium"
+                    put("thinking_level", safeThinking)
                 } else {
                     val resolvedImageSize = when (aspectRatio.trim()) {
                         "16:9" -> "16:9"
@@ -1479,6 +1710,17 @@ class ChatRepository {
                 return urls
             }
 
+            fun extractMetaResult(json: JSONObject, urls: List<String>): FalImageGenerationResult {
+                val description = json.optString("description").trim()
+                val historyArr = json.optJSONArray("history")
+                val historyStr = if (historyArr != null && historyArr.length() > 0) historyArr.toString() else ""
+                return FalImageGenerationResult(
+                    imageUrls = urls,
+                    description = description,
+                    historyJson = historyStr
+                )
+            }
+
             client.newCall(request).execute().use { response ->
                 val bodyStr = response.body?.string() ?: ""
                 if (!response.isSuccessful) {
@@ -1486,10 +1728,10 @@ class ChatRepository {
                 }
                 val responseJson = JSONObject(bodyStr)
 
-                // If the response yielded immediate image data, return all URLs
+                // If the response yielded immediate image data, return all URLs + metadata
                 val immediateUrls = extractImageUrls(responseJson)
                 if (immediateUrls.isNotEmpty()) {
-                    return@withContext immediateUrls
+                    return@withContext extractMetaResult(responseJson, immediateUrls)
                 }
 
                 // If immediate results are not present but queue details are provided, poll via backend proxy
@@ -1542,7 +1784,7 @@ class ChatRepository {
                             val resultJson = JSONObject(resultBody)
                             val finalUrls = extractImageUrls(resultJson)
                             if (finalUrls.isNotEmpty()) {
-                                return@withContext finalUrls
+                                return@withContext extractMetaResult(resultJson, finalUrls)
                             } else {
                                 throw IllegalStateException("No images found in completed Fal.ai response: ${BackendProxyClient.sanitizeForDisplay(resultBody, customBaseUrl)}")
                             }
