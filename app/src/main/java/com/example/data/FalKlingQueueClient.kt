@@ -138,6 +138,10 @@ class FalKlingQueueClient {
         elementsJson: String? = null,
         voiceIds: List<String>? = null,
         startImageUrl: String? = null,
+        resolution: String = "1080p",
+        hdr: Boolean = false,
+        middleImageUrls: List<String> = emptyList(),
+        enableSafetyChecker: Boolean = true,
         proxyUrl: String? = null,
         onRequestIdReceived: (String) -> Unit = {},
         onLogMessage: (String) -> Unit = {}
@@ -169,6 +173,10 @@ class FalKlingQueueClient {
             elementsJson = elementsJson,
             voiceIds = voiceIds,
             startImageUrl = startImageUrl,
+            resolution = resolution,
+            hdr = hdr,
+            middleImageUrls = middleImageUrls,
+            enableSafetyChecker = enableSafetyChecker,
             proxyUrl = resolvedProxyUrl,
             onLog = onLogMessage
         )
@@ -226,6 +234,10 @@ class FalKlingQueueClient {
         elementsJson: String? = null,
         voiceIds: List<String>? = null,
         startImageUrl: String? = null,
+        resolution: String = "1080p",
+        hdr: Boolean = false,
+        middleImageUrls: List<String> = emptyList(),
+        enableSafetyChecker: Boolean = true,
         proxyUrl: String? = null,
         onLog: (String) -> Unit
     ): KlingQueueSubmitResponse {
@@ -240,65 +252,170 @@ class FalKlingQueueClient {
             "16:9", "9:16", "1:1", "4:3", "3:4" -> aspectRatio
             else -> "16:9"
         }
-        
+        val isKlingV4Flash = modelId.lowercase().contains("kling/v4/flash")
+        val isKlingV4 = modelId.lowercase().contains("kling/v4") && !isKlingV4Flash
+        val isKlingO1 = modelId.lowercase().contains("kling-video/o1")
+
         val requestJson = JSONObject().apply {
             put("model", modelId)
-            if (!multiPromptJson.isNullOrBlank()) {
-                onLog("> [Kling Engine] Serialization of 'multi_prompt' storyboard list...\n")
-                put("multi_prompt", org.json.JSONArray(multiPromptJson))
-            } else {
+            if (isKlingO1) {
+                put("enable_safety_checker", enableSafetyChecker)
                 put("prompt", prompt)
-            }
-            put("duration", durationVal)
-            val isO3Model = modelId.contains("o3/standard") || modelId.contains("o3/pro") || modelId.contains("o3/4k")
-            if (!isO3Model) {
-                put("aspect_ratio", aspectToUse)
-                if (negativePrompt.isNotBlank()) {
-                    put("negative_prompt", negativePrompt)
+
+                val startImg = startImageUrl?.takeIf { it.isNotBlank() } ?: imageUrl
+                if (startImg.isNullOrBlank()) {
+                    throw IllegalArgumentException("Start frame image (start_image_url) is required for Kling O1.")
                 }
-                put("cfg_scale", cfgScale)
-            }
-            put("generate_audio", generateAudio)
-            if (modelId.contains("v3") || modelId.contains("o3")) {
-                put("shot_type", shotType)
-            }
-            
-            val imageToResolve = if (!startImageUrl.isNullOrBlank()) startImageUrl else if (mode == "Image to Video") imageUrl else null
-            if (!imageToResolve.isNullOrBlank()) {
-                onLog("> [Kling Base64] Translating local media resource to Base64 payload...\n")
-                val base64Img = resolveImageToDataUrlOrKeep(imageToResolve)
-                put("image_url", base64Img)
-                if ((modelId.contains("v3") || modelId.contains("o3") || modelId.contains("2.6")) && !isO3Model) {
-                    put("start_image_url", base64Img)
+                onLog("> [Kling O1] Resolving start_image_url...\n")
+                put("start_image_url", resolveImageToDataUrlOrKeep(startImg))
+
+                if (!endImageUrl.isNullOrBlank()) {
+                    onLog("> [Kling O1] Resolving end_image_url...\n")
+                    put("end_image_url", resolveImageToDataUrlOrKeep(endImageUrl))
                 }
-            }
-            
-            if (!endImageUrl.isNullOrBlank()) {
-                val resolvedEndImg = resolveImageToDataUrlOrKeep(endImageUrl)
-                if (modelId.contains("2.5")) {
-                    onLog("> [Kling End Image] Setting tail_image_url: $endImageUrl...\n")
-                    put("tail_image_url", resolvedEndImg)
+
+                put("duration", durationVal.coerceIn(3, 10).toString())
+            } else if (isKlingV4Flash) {
+                val isKlingV4FlashT2V = modelId.lowercase().contains("text-to-video") || mode == "Text to Video"
+                if (isKlingV4FlashT2V) {
+                    if (prompt.isBlank()) {
+                        throw IllegalArgumentException("Text prompt is required for Kling V4 Flash Text-to-Video.")
+                    }
+                    put("prompt", prompt)
                 } else {
-                    onLog("> [Kling End Image] Setting end_image_url: $endImageUrl...\n")
-                    put("end_image_url", resolvedEndImg)
+                    if (prompt.isNotBlank()) {
+                        put("prompt", prompt)
+                    }
+
+                    val startImg = startImageUrl?.takeIf { it.isNotBlank() } ?: imageUrl
+                    if (startImg.isNullOrBlank()) {
+                        throw IllegalArgumentException("Start frame image (start_image_url) is required for Kling V4 Flash.")
+                    }
+                    onLog("> [Kling V4 Flash] Resolving start_image_url...\n")
+                    put("start_image_url", resolveImageToDataUrlOrKeep(startImg))
                 }
-            }
-            
-            if (!voiceIds.isNullOrEmpty()) {
-                onLog("> [Kling Voice IDs] Setting voice_ids: $voiceIds...\n")
-                val voiceIdsArray = org.json.JSONArray()
-                voiceIds.forEach { voiceIdsArray.put(it) }
-                put("voice_ids", voiceIdsArray)
-            }
-            
-            if (!elementsJson.isNullOrBlank()) {
-                try {
-                    val elementsArray = org.json.JSONArray(elementsJson)
-                    onLog("> [Kling Elements] Injecting ${elementsArray.length()} custom visual elements into parameters...\n")
-                    put("elements", elementsArray)
-                } catch (e: Exception) {
-                    val safeMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), proxyUrl)
-                    onLog("> [Kling Elements Error] Failed to parse custom elements list: $safeMsg\n")
+
+                put("duration", durationVal.coerceIn(3, 20))
+                put("resolution", "720p")
+
+                if (isKlingV4FlashT2V) {
+                    val v4Aspect = when (aspectRatio) {
+                        "16:9", "9:16", "1:1", "4:3", "3:4", "21:9" -> aspectRatio
+                        else -> "16:9"
+                    }
+                    put("aspect_ratio", v4Aspect)
+                }
+            } else if (isKlingV4) {
+                val isKlingV4T2V = modelId.lowercase().contains("text-to-video") || mode == "Text to Video"
+                if (!multiPromptJson.isNullOrBlank()) {
+                    onLog("> [Kling V4] Serialization of 'multi_prompt' shot list...\n")
+                    put("multi_prompt", org.json.JSONArray(multiPromptJson))
+                } else if (prompt.isNotBlank()) {
+                    put("prompt", prompt)
+                } else if (isKlingV4T2V) {
+                    throw IllegalArgumentException("Either prompt or multi_prompt must be provided for Kling V4 Text-to-Video.")
+                }
+
+                if (!isKlingV4T2V) {
+                    val startImg = startImageUrl?.takeIf { it.isNotBlank() } ?: imageUrl
+                    if (startImg.isNullOrBlank()) {
+                        throw IllegalArgumentException("Start frame image (start_image_url) is required for Kling V4.")
+                    }
+                    onLog("> [Kling V4] Resolving start_image_url...\n")
+                    put("start_image_url", resolveImageToDataUrlOrKeep(startImg))
+
+                    if (middleImageUrls.isNotEmpty()) {
+                        val cappedMiddle = middleImageUrls.take(8)
+                        val middleArr = org.json.JSONArray()
+                        cappedMiddle.forEachIndexed { idx, raw ->
+                            onLog("> [Kling V4] Resolving middle keyframe ${idx + 1}/${cappedMiddle.size}...\n")
+                            middleArr.put(resolveImageToDataUrlOrKeep(raw))
+                        }
+                        put("middle_image_urls", middleArr)
+                    }
+
+                    if (!endImageUrl.isNullOrBlank()) {
+                        onLog("> [Kling V4] Resolving end_image_url...\n")
+                        put("end_image_url", resolveImageToDataUrlOrKeep(endImageUrl))
+                    }
+                }
+
+                put("duration", durationVal.coerceIn(3, 30))
+
+                val resVal = when (resolution.lowercase().trim()) {
+                    "720p", "1080p", "4k" -> resolution.lowercase().trim()
+                    else -> "1080p"
+                }
+                put("resolution", resVal)
+
+                val effectiveHdr = hdr && (resVal == "1080p" || resVal == "4k")
+                put("hdr", effectiveHdr)
+
+                if (isKlingV4T2V) {
+                    val v4Aspect = when (aspectRatio) {
+                        "16:9", "9:16", "1:1", "4:3", "3:4", "21:9" -> aspectRatio
+                        else -> "16:9"
+                    }
+                    put("aspect_ratio", v4Aspect)
+                }
+            } else {
+                if (!multiPromptJson.isNullOrBlank()) {
+                    onLog("> [Kling Engine] Serialization of 'multi_prompt' storyboard list...\n")
+                    put("multi_prompt", org.json.JSONArray(multiPromptJson))
+                } else {
+                    put("prompt", prompt)
+                }
+                put("duration", durationVal)
+                val isO3Model = modelId.contains("o3/standard") || modelId.contains("o3/pro") || modelId.contains("o3/4k")
+                if (!isO3Model) {
+                    put("aspect_ratio", aspectToUse)
+                    if (negativePrompt.isNotBlank()) {
+                        put("negative_prompt", negativePrompt)
+                    }
+                    put("cfg_scale", cfgScale)
+                }
+                put("generate_audio", generateAudio)
+                if (modelId.contains("v3") || modelId.contains("o3")) {
+                    put("shot_type", shotType)
+                }
+
+                val imageToResolve = if (!startImageUrl.isNullOrBlank()) startImageUrl else if (mode == "Image to Video") imageUrl else null
+                if (!imageToResolve.isNullOrBlank()) {
+                    onLog("> [Kling Base64] Translating local media resource to Base64 payload...\n")
+                    val base64Img = resolveImageToDataUrlOrKeep(imageToResolve)
+                    put("image_url", base64Img)
+                    if ((modelId.contains("v3") || modelId.contains("o3") || modelId.contains("2.6")) && !isO3Model) {
+                        put("start_image_url", base64Img)
+                    }
+                }
+
+                if (!endImageUrl.isNullOrBlank()) {
+                    val resolvedEndImg = resolveImageToDataUrlOrKeep(endImageUrl)
+                    if (modelId.contains("2.5")) {
+                        onLog("> [Kling End Image] Setting tail_image_url: $endImageUrl...\n")
+                        put("tail_image_url", resolvedEndImg)
+                    } else {
+                        onLog("> [Kling End Image] Setting end_image_url: $endImageUrl...\n")
+                        put("end_image_url", resolvedEndImg)
+                    }
+                }
+
+                if (!voiceIds.isNullOrEmpty()) {
+                    onLog("> [Kling Voice IDs] Setting voice_ids: $voiceIds...\n")
+                    val voiceIdsArray = org.json.JSONArray()
+                    voiceIds.forEach { voiceIdsArray.put(it) }
+                    put("voice_ids", voiceIdsArray)
+                }
+
+                if (!elementsJson.isNullOrBlank()) {
+                    try {
+                        val elementsArray = org.json.JSONArray(elementsJson)
+                        onLog("> [Kling Elements] Injecting ${elementsArray.length()} custom visual elements into parameters...\n")
+                        put("elements", elementsArray)
+                    } catch (e: Exception) {
+                        val safeMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), proxyUrl)
+                        onLog("> [Kling Elements Error] Failed to parse custom elements list: $safeMsg\n")
+                    }
                 }
             }
         }

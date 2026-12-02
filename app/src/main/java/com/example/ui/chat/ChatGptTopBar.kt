@@ -163,7 +163,7 @@ fun ChatGptTopBar(
                             .padding(horizontal = 16.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "AI Models · Cost / 250 words",
+                            text = "AI Models · Cost",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 10.5.sp
@@ -225,6 +225,7 @@ fun ChatGptTopBar(
                                 .trim()
                                 .ifBlank { model.displayName }
                             val costLabel = model.tokenPrice
+                                .replace(Regex("""\s*/\s*250\s*words\b""", RegexOption.IGNORE_CASE), "")
                                 .trim()
                                 .ifBlank { formatTokenCostPer250Words(model.costPer250Words) }
                             DropdownMenuItem(

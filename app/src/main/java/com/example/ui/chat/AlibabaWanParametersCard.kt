@@ -19,7 +19,10 @@ fun AlibabaWanParametersCard(
     isWan30: Boolean = false,
     isWan30Prime: Boolean = false,
     isWan31ImageToVideo: Boolean = false,
+    isWan30PrimeImageToVideo: Boolean = false,
     isHappyHorse11: Boolean = false,
+    isHappyHorse11Ref: Boolean = false,
+    isHappyHorseRef: Boolean = false,
     enhancePrompt: Boolean = true,
     onEnhancePromptChange: (Boolean) -> Unit = {},
     enableThinking: Boolean = false,
@@ -32,7 +35,7 @@ fun AlibabaWanParametersCard(
     endImageUrl: String = "",
     onEndImageUrlChange: (String) -> Unit = {}
 ) {
-    val showWan30Controls = isWan30 || isWan30Prime || isWan31ImageToVideo
+    val showWan30Controls = isWan30 || isWan30Prime || isWan31ImageToVideo || isWan30PrimeImageToVideo
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -49,9 +52,12 @@ fun AlibabaWanParametersCard(
             )
             Text(
                 text = when {
-                    isWan31ImageToVideo -> "Alibaba Wan 3.1 Image-to-Video Parameters"
+                    isWan30PrimeImageToVideo -> "Alibaba Wan 3.0 Prime Image-to-Video Parameters"
+                    isWan31ImageToVideo -> "Alibaba Wan 3.0 Image-to-Video Parameters"
                     isWan30Prime -> "Alibaba Wan 3.0 Prime Engine Parameters"
                     isWan30 -> "Alibaba Wan 3.0 Engine Parameters"
+                    isHappyHorse11Ref -> "Alibaba Happy Horse v1.1 Reference Engine Parameters"
+                    isHappyHorseRef -> "Alibaba Happy Horse Reference Engine Parameters"
                     isHappyHorse11 -> "Alibaba Happy Horse v1.1 Engine Parameters"
                     else -> "Alibaba Happy Horse Engine Parameters"
                 },
@@ -181,7 +187,7 @@ fun AlibabaWanParametersCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = if (showWan30Controls || isHappyHorse11) {
+                    text = if (showWan30Controls || isHappyHorse11 || isHappyHorse11Ref || isHappyHorseRef) {
                         "Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked."
                     } else {
                         "If enabled, the content safety checker will filter NSFW or inappropriate generations."

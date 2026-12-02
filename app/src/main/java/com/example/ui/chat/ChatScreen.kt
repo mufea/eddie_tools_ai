@@ -798,7 +798,7 @@ fun ChatScreen(
                     uiState = uiState,
                     paddingValues = paddingValues,
                     chatViewModel = vm,
-                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames ->
+                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames, refImgUrls ->
                         viewModel.generateVideo(
                             prompt = prompt,
                             style = style,
@@ -835,6 +835,7 @@ fun ChatScreen(
                             alibabaEnableThinking = alibEnableThinking,
                             hunyuanInferenceSteps = hunySteps,
                             hunyuanFrames = hunyFrames,
+                            referenceImageUrls = refImgUrls,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
                                 Toast.makeText(context, "PRO-labeled models, resolutions, durations, or styles require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
@@ -6263,12 +6264,19 @@ fun VideoPlayerDialog(
                             m.contains("pixverse/v5.5") -> "Pixverse v5.5"
                             m.contains("pixverse/c1") -> "Pixverse C1"
                             m.contains("pixverse") -> "Pixverse"
+                            m.contains("kling-video/o1/standard") -> "Kling O1 Standard"
+                            m.contains("kling-video/o1") -> "Kling O1"
+                            m.contains("kling/v4/flash/text-to-video") -> "Kling V4 Flash"
+                            m.contains("kling/v4/flash") -> "V4 Flash"
+                            m.contains("kling/v4") -> "Kling V4"
                             m.contains("kling/v3/pro") -> "Kling v3 Pro"
                             m.contains("kling/v3/standard") -> "Kling v3 Std"
                             m.contains("kling") -> "Kling"
                             m.contains("wan-3.0-prime") -> "Wan 3.0 Prime"
-                            m.contains("wan-3.0/image-to-video") -> "Wan 3.1"
+                            m.contains("wan-3.0/image-to-video") -> "Wan 3.0"
                             m.contains("wan-3.0") -> "Wan 3.0"
+                            m.contains("happy-horse/v1.1/reference-to-video") -> "Happy Horse v1.1 Ref"
+                            m.contains("happy-horse/reference-to-video") -> "Happy Horse Ref"
                             m.contains("happy-horse/v1.1") -> "Happy Horse v1.1"
                             m.contains("happy-horse") -> "Happy Horse"
                             m.contains("veed") -> "Veed"
@@ -6570,7 +6578,8 @@ fun EddieVideoGeneratorView(
         alibabaVideoUrl: String?,
         alibabaEnableThinking: Boolean,
         hunyuanInferenceSteps: Int,
-        hunyuanFrames: Int
+        hunyuanFrames: Int,
+        referenceImageUrls: List<String>
     ) -> Unit,
     onDeleteVideo: (String) -> Unit,
     onSaveEditedVideo: (String, String, String, String, String, String, String, String) -> Unit,
@@ -6587,6 +6596,7 @@ fun EddieVideoGeneratorView(
     var selectedResolution by remember { mutableStateOf("720p") }
     var selectedDuration by remember { mutableStateOf("8 seconds") }
     var selectedImageId by remember { mutableStateOf("") }
+    val selectedReferenceImageIds = remember { mutableStateListOf<String>() }
     var selectedOpenAiSize by remember { mutableStateOf("1280x720") }
     var selectedAudioOption by remember { mutableStateOf("Off") }
     var klingVoiceControl by remember { mutableStateOf(false) }
@@ -6630,6 +6640,9 @@ fun EddieVideoGeneratorView(
     var lumaLoop by remember { mutableStateOf(false) }
     var lumaHdr by remember { mutableStateOf(false) }
     var lumaExrExport by remember { mutableStateOf(false) }
+    var klingHdr by remember { mutableStateOf(false) }
+    val selectedKlingMiddleImageIds = remember { mutableStateListOf<String>() }
+    var klingV4UploadTarget by remember { mutableStateOf("start") }
     val isLumaRayVideo = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         val modelLower = uiState.selectedVideoModel.lowercase().trim()
         uiState.selectedVideoProvider == "FalAI" && (modelLower.contains("luma/agent/ray") || modelLower.contains("luma-dream-machine"))
@@ -6656,6 +6669,20 @@ fun EddieVideoGeneratorView(
         if (uiState.selectedVideoProvider == "Kling") {
             negativePromptText = "blur, distort, and low quality"
             cfgScale = 0.5f
+            if (uiState.selectedVideoModel.lowercase().trim().contains("kling-video/o1")) {
+                selectedDuration = "5"
+                autoFix = true
+                useStoryboard = false
+            } else if (uiState.selectedVideoModel.lowercase().trim().contains("kling/v4/flash")) {
+                selectedResolution = "720p"
+                selectedDuration = "5"
+                klingHdr = false
+                useStoryboard = false
+            } else if (uiState.selectedVideoModel.lowercase().trim().contains("kling/v4")) {
+                selectedResolution = "1080p"
+                selectedDuration = "5"
+                klingHdr = false
+            }
         } else if (uiState.selectedVideoProvider == "Bytedance") {
             negativePromptText = "blurry, text, watermark, bad lighting"
             selectedAudioOption = "On"
@@ -6842,14 +6869,46 @@ fun EddieVideoGeneratorView(
         uiState.selectedVideoProvider == "Kling" && (modelLower == "kling v3 4k" || modelLower.contains("v3/4k"))
     }
 
+    val isKlingO1 = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
+        val modelLower = uiState.selectedVideoModel.lowercase().trim()
+        uiState.selectedVideoProvider == "Kling" && (modelLower == "kling o1" || modelLower == "kling o1 standard" || modelLower.contains("kling-video/o1"))
+    }
+
+    val isKlingV4Flash = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
+        val modelLower = uiState.selectedVideoModel.lowercase().trim()
+        uiState.selectedVideoProvider == "Kling" && (modelLower == "v4 flash" || modelLower == "kling v4 flash" || modelLower.contains("kling/v4/flash"))
+    }
+
+    val isKlingV4FlashT2V = remember(isKlingV4Flash, uiState.selectedVideoModel, uiState.selectedVideoMode) {
+        isKlingV4Flash && (uiState.selectedVideoModel.lowercase().trim().contains("text-to-video") || uiState.selectedVideoMode == "Text to Video")
+    }
+
+    val isKlingV4 = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
+        val modelLower = uiState.selectedVideoModel.lowercase().trim()
+        uiState.selectedVideoProvider == "Kling" && (modelLower == "kling v4" || (modelLower.contains("kling/v4") && !modelLower.contains("kling/v4/flash")))
+    }
+
+    val isKlingV4T2V = remember(isKlingV4, uiState.selectedVideoModel, uiState.selectedVideoMode) {
+        isKlingV4 && (uiState.selectedVideoModel.lowercase().trim().contains("text-to-video") || uiState.selectedVideoMode == "Text to Video")
+    }
+
     val isHunyuan15Video = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         val modelLower = uiState.selectedVideoModel.lowercase().trim()
         uiState.selectedVideoProvider == "FalAI" && (modelLower == "fal-ai/hunyuan-video-v1.5/image-to-video" || modelLower.contains("hunyuan-video-v1.5"))
     }
 
-    LaunchedEffect(isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3Pro, isKlingV3_4k, isKlingV26Pro, isKlingV25TurboStandard) {
-        if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k || isKlingV26Pro || isKlingV25TurboStandard) {
+    LaunchedEffect(isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3Pro, isKlingV3_4k, isKlingV4, isKlingV4Flash, isKlingO1, isKlingV26Pro, isKlingV25TurboStandard) {
+        if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k || isKlingV4 || isKlingV4Flash || isKlingO1 || isKlingV26Pro || isKlingV25TurboStandard) {
             selectedDuration = "5"
+        }
+        if (isKlingV4Flash) {
+            selectedResolution = "720p"
+        }
+    }
+
+    LaunchedEffect(selectedResolution, isKlingV4) {
+        if (isKlingV4 && selectedResolution.lowercase().trim() == "720p" && klingHdr) {
+            klingHdr = false
         }
     }
 
@@ -6883,19 +6942,51 @@ fun EddieVideoGeneratorView(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
+            val mLowerUpload = uiState.selectedVideoModel.lowercase().trim()
+            val isKlingV4Upload = uiState.selectedVideoProvider == "Kling" && mLowerUpload.contains("kling/v4")
+            val isKlingO1Upload = uiState.selectedVideoProvider == "Kling" && mLowerUpload.contains("kling-video/o1")
+            val isHappyHorse11RefUpload = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse/v1.1/reference-to-video")
+            val isHappyHorseRefUpload = uiState.selectedVideoProvider == "Alibaba" && (isHappyHorse11RefUpload || mLowerUpload.contains("happy-horse/reference-to-video"))
+            val isHappyHorseI2V = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse") && !isHappyHorseRefUpload
+            val isHappyHorse11I2V = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse/v1.1/image-to-video")
+            val maxBytes = when {
+                isKlingO1Upload -> 50 * 1024 * 1024L
+                isKlingV4Upload -> 30 * 1024 * 1024L
+                isHappyHorse11I2V || isHappyHorse11RefUpload -> 20 * 1024 * 1024L
+                else -> 10 * 1024 * 1024L
+            }
+            val maxMbLabel = when {
+                isKlingO1Upload -> "50MB"
+                isKlingV4Upload -> "30MB"
+                isHappyHorse11I2V || isHappyHorse11RefUpload -> "20MB"
+                else -> "10MB"
+            }
             val fileSize = getUriSize(context, uri)
-            if (fileSize > 10 * 1024 * 1024L) {
-                Toast.makeText(context, "File size exceeds 10MB limit! (Size: " + String.format("%.2f", fileSize / (1024f * 1024f)) + "MB)", Toast.LENGTH_LONG).show()
+            if (fileSize > maxBytes) {
+                Toast.makeText(context, "File size exceeds $maxMbLabel limit! (Size: " + String.format("%.2f", fileSize / (1024f * 1024f)) + "MB)", Toast.LENGTH_LONG).show()
                 return@rememberLauncherForActivityResult
             }
 
-            val mimeType = context.contentResolver.getType(uri)
+            val mimeType = context.contentResolver.getType(uri)?.lowercase() ?: ""
             val path = uri.path?.lowercase() ?: ""
-            val hasValidMime = mimeType == "image/jpeg" || mimeType == "image/jpg" || mimeType == "image/png"
-            val hasValidExtension = path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png")
+            val hasValidMime = when {
+                isKlingV4Upload || isKlingO1Upload || isHappyHorseRefUpload -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
+                isHappyHorseI2V -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/bmp", "image/x-ms-bmp", "image/webp")
+                else -> mimeType == "image/jpeg" || mimeType == "image/jpg" || mimeType == "image/png"
+            }
+            val hasValidExtension = when {
+                isKlingV4Upload || isKlingO1Upload || isHappyHorseRefUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".webp")
+                isHappyHorseI2V -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".bmp") || path.endsWith(".webp")
+                else -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png")
+            }
 
             if (!hasValidMime && !hasValidExtension) {
-                Toast.makeText(context, "Invalid format! Only JPEG and PNG (.jpg, .png) images are allowed.", Toast.LENGTH_LONG).show()
+                val allowedText = when {
+                    isKlingV4Upload || isKlingO1Upload || isHappyHorseRefUpload -> "JPEG, JPG, PNG, or WEBP"
+                    isHappyHorseI2V -> "JPEG, JPG, PNG, BMP, or WEBP"
+                    else -> "JPEG and PNG (.jpg, .png)"
+                }
+                Toast.makeText(context, "Invalid format! Only $allowedText images are allowed.", Toast.LENGTH_LONG).show()
                 return@rememberLauncherForActivityResult
             }
 
@@ -6915,6 +7006,26 @@ fun EddieVideoGeneratorView(
                     return@rememberLauncherForActivityResult
                 }
 
+                if (isHappyHorseRefUpload && minOf(imageWidth, imageHeight) < 400) {
+                    Toast.makeText(context, "Shortest side must be at least 400px (Detected: ${imageWidth}x${imageHeight}).", Toast.LENGTH_LONG).show()
+                    return@rememberLauncherForActivityResult
+                }
+
+                if ((isHappyHorseI2V || isKlingV4Upload || isKlingO1Upload) && (imageWidth < 300 || imageHeight < 300)) {
+                    Toast.makeText(context, "Image dimensions must be at least 300px on each side (Detected: ${imageWidth}x${imageHeight}).", Toast.LENGTH_LONG).show()
+                    return@rememberLauncherForActivityResult
+                }
+
+                val imageRatio = imageWidth.toFloat() / imageHeight.toFloat()
+                if ((isKlingV4Upload || isKlingO1Upload) && (imageRatio < 0.40f || imageRatio > 2.50f)) {
+                    Toast.makeText(context, "Image aspect ratio must be between 0.40 and 2.50 (Detected: ${String.format("%.2f", imageRatio)}).", Toast.LENGTH_LONG).show()
+                    return@rememberLauncherForActivityResult
+                }
+                if (isHappyHorseI2V && (imageRatio < 0.4f || imageRatio > 2.5f)) {
+                    Toast.makeText(context, "Image aspect ratio must be between 1:2.5 and 2.5:1 (Detected: ${String.format("%.2f", imageRatio)}).", Toast.LENGTH_LONG).show()
+                    return@rememberLauncherForActivityResult
+                }
+
                 val targetRatioVal = when (selectedAspectRatio) {
                     "16:9" -> 16f / 9f
                     "1:1" -> 1f / 1f
@@ -6923,7 +7034,6 @@ fun EddieVideoGeneratorView(
                     else -> 16f / 9f
                 }
 
-                val imageRatio = imageWidth.toFloat() / imageHeight.toFloat()
                 val diff = kotlin.math.abs(imageRatio - targetRatioVal)
                 if (diff >= 0.05f && selectedAspectRatio != "adaptive" && uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "Alibaba") {
                     Toast.makeText(
@@ -6946,7 +7056,26 @@ fun EddieVideoGeneratorView(
                 )
 
                 uploadedImages = uploadedImages + newCustomImage
-                selectedImageId = newCustomImage.id
+                if (isHappyHorseRefUpload) {
+                    if (selectedReferenceImageIds.size < 9) {
+                        selectedReferenceImageIds.add(newCustomImage.id)
+                    } else {
+                        Toast.makeText(context, "Maximum 9 reference images can be selected.", Toast.LENGTH_SHORT).show()
+                    }
+                } else if (isKlingV4Upload && klingV4UploadTarget == "middle") {
+                    if (selectedKlingMiddleImageIds.size < 8) {
+                        selectedKlingMiddleImageIds.add(newCustomImage.id)
+                    } else {
+                        Toast.makeText(context, "Maximum 8 middle keyframes can be selected.", Toast.LENGTH_SHORT).show()
+                    }
+                    klingV4UploadTarget = "start"
+                } else if ((isKlingV4Upload || isKlingO1Upload) && klingV4UploadTarget == "end") {
+                    klingEndImageUrl = newCustomImage.imageUrl
+                    klingV4UploadTarget = "start"
+                } else {
+                    selectedImageId = newCustomImage.id
+                    klingV4UploadTarget = "start"
+                }
                 Toast.makeText(context, "Successfully uploaded reference image!", Toast.LENGTH_SHORT).show()
 
             } catch (e: Exception) {
@@ -7014,7 +7143,7 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val aspectRatios = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video) {
+    val aspectRatios = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video, isKlingV4T2V, isKlingV4FlashT2V) {
         val modelLower = uiState.selectedVideoModel.lowercase().trim()
         if (isHunyuan15Video) {
             listOf(
@@ -7033,19 +7162,23 @@ fun EddieVideoGeneratorView(
                 "9:16" to false to "Shorts/TikTok"
             )
         } else if (isAlibabaVideo && modelLower.contains("happy-horse/v1.1")) {
-            listOf(
-                "16:9" to false to "Landscape",
-                "9:16" to false to "Shorts/TikTok",
-                "1:1" to false to "Square",
-                "4:3" to false to "Classic TV",
-                "3:4" to false to "Portrait",
-                "21:9" to false to "Ultra-Wide",
-                "9:21" to false to "Tall Cinema",
-                "5:4" to false to "Landscape 5:4",
-                "4:5" to false to "Portrait 4:5"
-            )
+            if (modelLower.contains("happy-horse/v1.1/image-to-video")) {
+                emptyList()
+            } else {
+                listOf(
+                    "16:9" to false to "Landscape",
+                    "9:16" to false to "Shorts/TikTok",
+                    "1:1" to false to "Square",
+                    "4:3" to false to "Classic TV",
+                    "3:4" to false to "Portrait",
+                    "21:9" to false to "Ultra-Wide",
+                    "9:21" to false to "Tall Cinema",
+                    "5:4" to false to "Landscape 5:4",
+                    "4:5" to false to "Portrait 4:5"
+                )
+            }
         } else if (isAlibabaVideo && modelLower.contains("happy-horse")) {
-            if (uiState.selectedVideoMode == "Image to Video") {
+            if (uiState.selectedVideoMode == "Image to Video" && !modelLower.contains("reference-to-video")) {
                 emptyList()
             } else {
                 listOf(
@@ -7085,6 +7218,15 @@ fun EddieVideoGeneratorView(
                 "2:3" to true to "Story Vertical",
                 "3:4" to false to "Portrait",
                 "9:16" to true to "Shorts/TikTok"
+            )
+        } else if (isKlingV4T2V || isKlingV4FlashT2V) {
+            listOf(
+                "16:9" to false to "Landscape (16:9)",
+                "9:16" to false to "Vertical (9:16)",
+                "1:1" to false to "Square (1:1)",
+                "4:3" to false to "Classic TV (4:3)",
+                "3:4" to false to "Portrait (3:4)",
+                "21:9" to false to "Cinematic (21:9)"
             )
         } else if (uiState.selectedVideoProvider == "Kling") {
             listOf(
@@ -7140,7 +7282,7 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val resolutions = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3OnlyFast, isFalVeo3Only, isFalVeo3_1Lite, isOpenAiSora2, isOpenAiSora2Pro, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video) {
+    val resolutions = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3OnlyFast, isFalVeo3Only, isFalVeo3_1Lite, isOpenAiSora2, isOpenAiSora2Pro, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video, isKlingV4, isKlingV4T2V, isKlingV4Flash, klingHdr) {
         if (isHunyuan15Video) {
             listOf(
                 "480p" to false to "Standard (480p)",
@@ -7191,6 +7333,18 @@ fun EddieVideoGeneratorView(
                 "540p" to false to "Standard Balanced",
                 "720p" to false to "High HD",
                 "1080p" to true to "Full HD Pro"
+            )
+        } else if (isKlingV4Flash) {
+            listOf(
+                "720p" to false to "High HD · 30 Token/sec (720p only)"
+            )
+        } else if (isKlingV4) {
+            val rate720 = if (isKlingV4T2V) 45 else 50
+            val rate1080 = if (isKlingV4T2V) 65 else 70
+            listOf(
+                "720p" to false to "High HD · $rate720 Token/sec (SDR only)",
+                "1080p" to false to if (klingHdr) "Full HD · ${rate1080 + 20} Token/sec (HDR)" else "Full HD · $rate1080 Token/sec (+20 HDR)",
+                "4k" to true to if (klingHdr) "Ultra HD · 170 Token/sec (HDR)" else "Ultra HD · 145 Token/sec (+25 HDR)"
             )
         } else if (uiState.selectedVideoProvider == "Kling") {
             emptyList()
@@ -7290,6 +7444,10 @@ fun EddieVideoGeneratorView(
                 "768P"
             } else if ((isSora2ImageToVideo || isSora2ProImageToVideo) && "auto" in availableRes) {
                 "auto"
+            } else if (isKlingV4Flash && "720p" in availableRes) {
+                "720p"
+            } else if (isKlingV4 && "1080p" in availableRes) {
+                "1080p"
             } else if ((uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") || uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) && uiState.isSubscribed && "1080p" in availableRes) {
                 "1080p"
             } else if ("720p" in availableRes) {
@@ -7300,7 +7458,7 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3Pro, isKlingV3_4k, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames) {
+    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3Pro, isKlingV3_4k, isKlingV4, isKlingV4T2V, isKlingV4Flash, isKlingO1, klingHdr, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames) {
         if (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video") {
             emptyList()
         } else if (isHunyuan15Video) {
@@ -7390,7 +7548,18 @@ fun EddieVideoGeneratorView(
                 "10s" to false to "$cost10s Token"
             )
         } else if (uiState.selectedVideoProvider == "Alibaba") {
-            if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime")) {
+            if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime/image-to-video")) {
+                val rate = when (selectedResolution.lowercase().trim()) {
+                    "480p" -> 25
+                    "720p" -> 45
+                    "1080p" -> 80
+                    else -> 80
+                }
+                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Token est.)") +
+                    (3..15).map { sec ->
+                        "${sec}s" to false to "${sec * rate} Token"
+                    }
+            } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
                     "480p" -> 25
                     "720p" -> 65
@@ -7423,6 +7592,15 @@ fun EddieVideoGeneratorView(
                     (3..15).map { sec ->
                         "${sec}s" to false to "${sec * rate} Token"
                     }
+            } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/image-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/reference-to-video")) {
+                val rate = when (selectedResolution.lowercase().trim()) {
+                    "720p" -> 45
+                    "1080p" -> 55
+                    else -> 55
+                }
+                (3..15).map { sec ->
+                    "${sec}s" to false to "${sec * rate} Token"
+                }
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
                     "720p" -> 50
@@ -7469,7 +7647,27 @@ fun EddieVideoGeneratorView(
                 "${sec}s" to (sec > 6) to "$cost Token"
             }
         } else if (uiState.selectedVideoProvider == "Kling") {
-            if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) {
+            if (isKlingO1) {
+                (3..10).map { sec ->
+                    "$sec" to (sec > 5) to "${sec * 35} Token"
+                }
+            } else if (isKlingV4Flash) {
+                (3..20).map { sec ->
+                    "$sec" to (sec > 5) to "${sec * 30} Token"
+                }
+            } else if (isKlingV4) {
+                val resLower = selectedResolution.lowercase().trim()
+                val effectiveHdr = klingHdr && (resLower == "1080p" || resLower == "4k")
+                val rate = when (resLower) {
+                    "720p" -> if (isKlingV4T2V) 45 else 50
+                    "1080p" -> (if (isKlingV4T2V) 65 else 70) + (if (effectiveHdr) 20 else 0)
+                    "4k" -> 145 + (if (effectiveHdr) 25 else 0)
+                    else -> (if (isKlingV4T2V) 65 else 70) + (if (effectiveHdr) 20 else 0)
+                }
+                (3..30).map { sec ->
+                    "$sec" to (sec > 5) to "${sec * rate} Token"
+                }
+            } else if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) {
                 val rate = if (isKlingV3_4k) {
                     if (uiState.selectedVideoMode == "Image to Video") 120 else 125
                 } else if (isKlingO3_4k) {
@@ -7707,6 +7905,8 @@ fun EddieVideoGeneratorView(
                 "6s"
             } else if (isGrokImagineVideo && "6s" in availableDurs) {
                 "6s"
+            } else if ((isKlingV4 || isKlingV4Flash || isKlingO1) && "5" in availableDurs) {
+                "5"
             } else if ("5s" in availableDurs) {
                 "5s"
             } else {
@@ -7729,7 +7929,7 @@ fun EddieVideoGeneratorView(
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
 
-                if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) {
+                if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k || isKlingV4) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -7747,10 +7947,11 @@ fun EddieVideoGeneratorView(
                     }
                 }
 
-                if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) && useStoryboard) {
+                if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k || isKlingV4) && useStoryboard) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         val totalDuration = storyboardShots.sumOf { it.second.value.toIntOrNull() ?: 5 }
-                        val durationExceeded = totalDuration > 15
+                        val maxStoryboardDuration = if (isKlingV4) 30 else 15
+                        val durationOutOfRange = if (isKlingV4) (totalDuration < 3 || totalDuration > 30) else totalDuration > 15
 
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -7758,9 +7959,9 @@ fun EddieVideoGeneratorView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Total Storyboard Duration: ${totalDuration}s / 15s",
+                                text = "Total Storyboard Duration: ${totalDuration}s / ${maxStoryboardDuration}s",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (durationExceeded) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                color = if (durationOutOfRange) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                             )
                             Text(
                                 text = "${storyboardShots.size} / 6 Shots",
@@ -7769,9 +7970,13 @@ fun EddieVideoGeneratorView(
                             )
                         }
 
-                        if (durationExceeded) {
+                        if (durationOutOfRange) {
                             Text(
-                                text = "Total duration of all storyboard shots must not exceed 15 seconds.",
+                                text = if (isKlingV4) {
+                                    "Total duration of storyboard shots must be between 3 and 30 seconds."
+                                } else {
+                                    "Total duration of all storyboard shots must not exceed 15 seconds."
+                                },
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(bottom = 8.dp)
@@ -7836,7 +8041,11 @@ fun EddieVideoGeneratorView(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         
-                                        val durationOptions = listOf("3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15")
+                                        val durationOptions = if (isKlingV4) {
+                                            (1..30).map { it.toString() }
+                                        } else {
+                                            listOf("3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15")
+                                        }
                                         var expandedDurationDropdown by remember { mutableStateOf(false) }
                                         
                                         Box {
@@ -7891,10 +8100,29 @@ fun EddieVideoGeneratorView(
                         }
                     }
                 } else {
+                    if (isKlingO1) {
+                        Text(
+                            text = "Use @Image1 to reference the start frame, @Image2 to reference the end frame.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
                     OutlinedTextField(
                         value = prompt,
                         onValueChange = { prompt = it },
-                        placeholder = { Text("Example: Drone camera slowly gliding over tropical beach waves during a golden sunset at dusk...") },
+                        placeholder = {
+                            Text(
+                                when {
+                                    isKlingO1 -> "Example: Smoothly transition from @Image1 to @Image2 as the camera orbits..."
+                                    isKlingV4FlashT2V -> "Describe the video scene, motion, and camera movement..."
+                                    isKlingV4Flash -> "Optional: Describe the shot..."
+                                    isKlingV4T2V -> "Describe the video scene, motion, and camera movement..."
+                                    isKlingV4 -> "Optional: Describe the motion, or leave empty to animate frames automatically..."
+                                    else -> "Example: Drone camera slowly gliding over tropical beach waves during a golden sunset at dusk..."
+                                }
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth().height(100.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -8298,7 +8526,9 @@ fun EddieVideoGeneratorView(
                                 Triple("Kling v2.5 Turbo Pro", "kling-2.5-turbo/pro/text-to-video", 150.0),
                                 Triple("Kling v3 standard", "Kling v3 standard", 175.0),
                                 Triple("Kling v2.6 pro", "Kling v2.6 pro", 350.0),
-                                Triple("Kling v3 pro", "Kling v3 pro", 350.0)
+                                Triple("Kling v3 pro", "Kling v3 pro", 350.0),
+                                Triple("Kling V4", "kling/v4/text-to-video", 325.0),
+                                Triple("Kling V4 Flash", "kling/v4/flash/text-to-video", 150.0)
                             )
                             "Bytedance" -> listOf(
                                 Triple("Seedance 2.0", "bytedance/seedance-2.0/text-to-video", 500.0),
@@ -8342,9 +8572,13 @@ fun EddieVideoGeneratorView(
                                 Triple("Kling v3 4k", "fal-ai/kling-video/v3/4k/image-to-video", 600.0),
                                 Triple("Kling v3 Turbo pro", "fal-ai/kling-video/v3/turbo/pro/image-to-video", 225.0),
                                 Triple("Kling v3 Turbo standard", "fal-ai/kling-video/v3/turbo/standard/image-to-video", 175.0),
+                                Triple("Kling O1", "fal-ai/kling-video/o1/image-to-video", 175.0),
+                                Triple("Kling O1 Standard", "fal-ai/kling-video/o1/standard/image-to-video", 175.0),
                                 Triple("Kling O3 Standard", "fal-ai/kling-video/o3/standard/image-to-video", 150.0),
                                 Triple("Kling O3 Pro", "fal-ai/kling-video/o3/pro/image-to-video", 175.0),
-                                Triple("Kling O3 4k", "fal-ai/kling-video/o3/4k/image-to-video", 575.0)
+                                Triple("Kling O3 4k", "fal-ai/kling-video/o3/4k/image-to-video", 575.0),
+                                Triple("Kling V4", "kling/v4/image-to-video", 350.0),
+                                Triple("V4 Flash", "kling/v4/flash/image-to-video", 150.0)
                             )
                             "Bytedance" -> listOf(
                                 Triple("Seedance 2.0 Standard", "fal-ai/bytedance/seedance-2.0/image-to-video", 500.0),
@@ -8357,7 +8591,11 @@ fun EddieVideoGeneratorView(
                             )
                             "Alibaba" -> listOf(
                                 Triple("Happy Horse", "alibaba/happy-horse/image-to-video", 125.0),
-                                Triple("Wan 3.1", "alibaba/wan-3.0/image-to-video", 125.0)
+                                Triple("Happy Horse Reference", "alibaba/happy-horse/reference-to-video", 125.0),
+                                Triple("Happy Horse v1.1", "alibaba/happy-horse/v1.1/image-to-video", 125.0),
+                                Triple("Happy Horse v1.1 Reference", "alibaba/happy-horse/v1.1/reference-to-video", 125.0),
+                                Triple("Wan 3.0", "alibaba/wan-3.0/image-to-video", 125.0),
+                                Triple("Wan 3.0 Prime", "alibaba/wan-3.0-prime/image-to-video", 150.0)
                             )
                             "Minimax" -> listOf(
                                 Triple("Hailuo 02 Standard", "fal-ai/minimax/hailuo-02/standard/image-to-video", 75.0),
@@ -8487,14 +8725,22 @@ fun EddieVideoGeneratorView(
                     "Alibaba" -> {
                         val mLower = uiState.selectedVideoModel.lowercase().trim()
                         when {
+                            mLower.contains("wan-3.0-prime/image-to-video") ->
+                                "Alibaba's Wan 3.0 Prime image-to-video flagship — animate start and optional end frames with native audio, prompt expansion, thinking mode, and smart duration."
                             mLower.contains("wan-3.0-prime") ->
                                 "Alibaba's Wan 3.0 Prime flagship text-to-video engine with native audio, prompt expansion, enhanced thinking mode, and smart duration."
                             mLower.contains("wan-3.0/image-to-video") ->
-                                "Alibaba's Wan 3.1 image-to-video engine — animate start and optional end frames with native audio, prompt expansion, thinking mode, and smart duration."
+                                "Alibaba's Wan 3.0 image-to-video engine — animate start and optional end frames with native audio, prompt expansion, thinking mode, and smart duration."
                             mLower.contains("wan-3.0") ->
                                 "Alibaba's Wan 3.0 text-to-video engine with native audio, intelligent prompt expansion, enhanced thinking mode, and smart duration."
+                            mLower.contains("happy-horse/v1.1/reference-to-video") ->
+                                "Alibaba's Happy Horse v1.1 Reference — select 1–9 reference images and reference them in your prompt as character1..character9."
+                            mLower.contains("happy-horse/v1.1/image-to-video") ->
+                                "Alibaba's Happy Horse v1.1 image-to-video model — animate a reference image (JPEG/JPG/PNG/BMP/WEBP, min 300px, ratio 1:2.5–2.5:1, max 20MB) at 720p or 1080p for 3–15s."
                             mLower.contains("happy-horse/v1.1") ->
                                 "Alibaba's Happy Horse v1.1 text-to-video model — generate 720p or 1080p videos (3–15s) across 9 aspect ratios including 21:9, 9:21, 5:4, and 4:5."
+                            mLower.contains("happy-horse/reference-to-video") ->
+                                "Alibaba's Happy Horse Reference — select 1–9 reference images and reference them in your prompt as character1..character9."
                             mLower.contains("happy-horse") -> {
                                 if (uiState.selectedVideoMode == "Image to Video") {
                                     "Alibaba's #1-ranked Happy Horse 1.0 — generate 1080p video with synchronized native audio and multilingual lip-sync from text prompts or images"
@@ -8588,6 +8834,23 @@ fun EddieVideoGeneratorView(
                             "fal-ai/kling-2.5-turbo/standard/image-to-video",
                             "kling-2.5-turbo/standard/image-to-video",
                             "kling v2.5 turbo standard" -> "Kling 2.5 Turbo Standard: Top-tier image-to-video generation with unparalleled motion fluidity, cinematic visuals, and exceptional prompt precision."
+
+                            "fal-ai/kling-video/o1/image-to-video",
+                            "kling o1" -> "Kling O1 image-to-video: Animate between start (@Image1) and optional end (@Image2) frames with prompt guidance, 3–10s duration, and safety checker."
+
+                            "fal-ai/kling-video/o1/standard/image-to-video",
+                            "kling o1 standard" -> "Kling O1 Standard image-to-video: Animate between start (@Image1) and optional end (@Image2) frames with prompt guidance, 3–10s duration, and safety checker."
+
+                            "kling/v4/flash/text-to-video" -> "Kling V4 Flash text-to-video: Fast 720p generation from a text prompt with 3–20s duration and customizable aspect ratios."
+
+                            "kling/v4/flash/image-to-video",
+                            "v4 flash",
+                            "kling v4 flash" -> "Kling V4 Flash image-to-video: Fast 720p generation from a first-frame image with optional prompt and 3–20s duration. Does not take an end frame."
+
+                            "kling/v4/text-to-video" -> "Kling V4 text-to-video: Generate videos from single or multi-shot prompts with 3–30s duration, 720p/1080p/4K resolution, 10-bit HDR, and customizable aspect ratios."
+
+                            "kling/v4/image-to-video",
+                            "kling v4" -> "Kling V4 image-to-video: Animate start, middle keyframes (up to 8), and optional end frames with optional single or multi-shot prompts, 3–30s duration, 720p/1080p/4K resolution, and 10-bit HDR."
                             else -> null
                         }
                     }
@@ -8710,6 +8973,12 @@ fun EddieVideoGeneratorView(
 
         // Image Selection for Image to Video mode
         if (uiState.selectedVideoMode == "Image to Video") {
+            val mLowerSel = uiState.selectedVideoModel.lowercase().trim()
+            val isHappyHorse11RefSelection = uiState.selectedVideoProvider == "Alibaba" &&
+                mLowerSel.contains("happy-horse/v1.1/reference-to-video")
+            val isHappyHorse0RefSelection = uiState.selectedVideoProvider == "Alibaba" &&
+                mLowerSel.contains("happy-horse/reference-to-video")
+            val isHappyHorseRefSelection = isHappyHorse11RefSelection || isHappyHorse0RefSelection
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)),
@@ -8728,14 +8997,37 @@ fun EddieVideoGeneratorView(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "Select Reference Image:",
+                            text = when {
+                                isHappyHorseRefSelection -> "Select Reference Images (${selectedReferenceImageIds.size}/9):"
+                                isKlingO1 -> "Select Start Image (First Frame · @Image1):"
+                                isKlingV4 || isKlingV4Flash -> "Select Start Image (First Frame):"
+                                else -> "Select Reference Image:"
+                            },
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
                     Text(
-                        text = if (uiState.selectedVideoProvider == "Kling" || uiState.selectedVideoProvider == "Bytedance" || uiState.selectedVideoProvider == "PixVerse" || uiState.selectedVideoProvider == "Xai" || uiState.selectedVideoProvider == "Alibaba") "Accepts: .jpg/.png up to 10MB" else "Accepts: .jpg/.png up to 10MB matching chosen aspect ratio ($selectedAspectRatio)",
+                        text = when {
+                            isKlingO1 ->
+                                "Accepts: JPEG, JPG, PNG, WEBP up to 50MB, min 300×300px, ratio 0.40–2.50"
+                            isKlingV4Flash ->
+                                "Accepts: JPEG, JPG, PNG, WEBP up to 30MB, min 300×300px, ratio 0.40–2.50 (start frame only; no end frame)"
+                            isKlingV4 ->
+                                "Accepts: JPEG, JPG, PNG, WEBP up to 30MB, min 300×300px, ratio 0.40–2.50"
+                            isHappyHorse11RefSelection ->
+                                "Select 1–9 images for character1..character9. Accepts: JPEG, JPG, PNG, WEBP (min 400px shortest side) up to 20MB each."
+                            isHappyHorse0RefSelection ->
+                                "Select 1–9 images for character1..character9. Accepts: JPEG, JPG, PNG, WEBP (min 400px shortest side) up to 10MB each."
+                            uiState.selectedVideoProvider == "Alibaba" && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/image-to-video") ->
+                                "Accepts: JPEG, JPG, PNG, BMP, WEBP (min 300px, ratio 1:2.5–2.5:1) up to 20MB"
+                            uiState.selectedVideoProvider == "Alibaba" && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") ->
+                                "Accepts: JPEG, JPG, PNG, BMP, WEBP (min 300px, ratio 1:2.5–2.5:1) up to 10MB"
+                            uiState.selectedVideoProvider == "Kling" || uiState.selectedVideoProvider == "Bytedance" || uiState.selectedVideoProvider == "PixVerse" || uiState.selectedVideoProvider == "Xai" || uiState.selectedVideoProvider == "Alibaba" ->
+                                "Accepts: .jpg/.png up to 10MB"
+                            else -> "Accepts: .jpg/.png up to 10MB matching chosen aspect ratio ($selectedAspectRatio)"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
@@ -8761,7 +9053,10 @@ fun EddieVideoGeneratorView(
                                     color = MaterialTheme.colorScheme.primary,
                                     shape = RoundedCornerShape(8.dp)
                                 )
-                                .clickable { galleryLauncher.launch("image/*") },
+                                .clickable {
+                                    klingV4UploadTarget = "start"
+                                    galleryLauncher.launch("image/*")
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
@@ -8786,7 +9081,8 @@ fun EddieVideoGeneratorView(
                         }
 
                         combinedImages.forEach { img ->
-                            val isImgSelected = selectedImageId == img.id
+                            val refIdx = if (isHappyHorseRefSelection) selectedReferenceImageIds.indexOf(img.id) else -1
+                            val isImgSelected = if (isHappyHorseRefSelection) refIdx >= 0 else (selectedImageId == img.id)
                             Box(
                                 modifier = Modifier
                                     .size(100.dp)
@@ -8796,7 +9092,19 @@ fun EddieVideoGeneratorView(
                                         color = if (isImgSelected) MaterialTheme.colorScheme.primary else Color.Gray,
                                         shape = RoundedCornerShape(8.dp)
                                     )
-                                    .clickable { selectedImageId = img.id }
+                                    .clickable {
+                                        if (isHappyHorseRefSelection) {
+                                            if (refIdx >= 0) {
+                                                selectedReferenceImageIds.removeAt(refIdx)
+                                            } else if (selectedReferenceImageIds.size < 9) {
+                                                selectedReferenceImageIds.add(img.id)
+                                            } else {
+                                                Toast.makeText(context, "Maximum 9 reference images allowed.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        } else {
+                                            selectedImageId = img.id
+                                        }
+                                    }
                             ) {
                                 coil.compose.AsyncImage(
                                     model = img.imageUrl,
@@ -8812,12 +9120,26 @@ fun EddieVideoGeneratorView(
                                             .background(Color.Black.copy(alpha = 0.3f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = "Selected",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(24.dp)
-                                        )
+                                        if (isHappyHorseRefSelection) {
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.primary,
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "character${refIdx + 1}",
+                                                    color = MaterialTheme.colorScheme.onPrimary,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                                )
+                                            }
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = "Selected",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(24.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -9070,7 +9392,7 @@ fun EddieVideoGeneratorView(
                     }
                 }
             }
-        } else if (aspectRatios.isNotEmpty() && !isKlingV3Standard && !isKlingV3Pro && !isKlingV26Pro && !isKlingV25TurboStandard && !isKlingV25TurboPro && !isKlingV3TurboStandard && !isKlingV3TurboPro && !isKlingV3_4k && !isKlingO3Standard && !isKlingO3Pro && !isKlingO3_4k && uiState.selectedVideoModel != "fal-ai/pixverse/v5.6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/v6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video") {
+        } else if (aspectRatios.isNotEmpty() && !isKlingV3Standard && !isKlingV3Pro && !isKlingV26Pro && !isKlingV25TurboStandard && !isKlingV25TurboPro && !isKlingV3TurboStandard && !isKlingV3TurboPro && !isKlingV3_4k && !isKlingO3Standard && !isKlingO3Pro && !isKlingO3_4k && (!isKlingV4 || isKlingV4T2V) && (!isKlingV4Flash || isKlingV4FlashT2V) && !isKlingO1 && uiState.selectedVideoModel != "fal-ai/pixverse/v5.6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/v6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video") {
             var aspectRatioDropdownExpanded by remember { mutableStateOf(false) }
             val selectedAspectEntry = aspectRatios.firstOrNull { it.first.first == selectedAspectRatio } ?: aspectRatios.first()
             val selectedAspectSummary = buildString {
@@ -9408,7 +9730,7 @@ fun EddieVideoGeneratorView(
                 }
             }
 
-            if (isHunyuan15Video || isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingV26Pro || isKlingV25TurboStandard || isKlingV25TurboPro || isKlingV3_4k || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isBytedance || uiState.selectedVideoProvider == "PixVerse" || isGrokImagineVideo || isLumaRayVideo || isAlibabaVideo || ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video"))) {
+            if (isHunyuan15Video || isKlingV4 || isKlingV4Flash || isKlingO1 || isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingV26Pro || isKlingV25TurboStandard || isKlingV25TurboPro || isKlingV3_4k || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isBytedance || uiState.selectedVideoProvider == "PixVerse" || isGrokImagineVideo || isLumaRayVideo || isAlibabaVideo || ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video"))) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(
                     modifier = Modifier
@@ -9455,7 +9777,11 @@ fun EddieVideoGeneratorView(
                                 isKlingV3TurboPro = isKlingV3TurboPro,
                                 isKlingV3TurboStandard = isKlingV3TurboStandard,
                                 isKlingV3Pro = isKlingV3Pro,
-                                isKlingV3Standard = isKlingV3Standard
+                                isKlingV3Standard = isKlingV3Standard,
+                                isKlingV4 = isKlingV4,
+                                isKlingV4T2V = isKlingV4T2V,
+                                isKlingV4Flash = isKlingV4Flash,
+                                isKlingO1 = isKlingO1
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -9961,15 +10287,21 @@ fun EddieVideoGeneratorView(
 
         if (isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") || uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0"))) {
             val mLowerCard = uiState.selectedVideoModel.lowercase().trim()
+            val isWan30PrimeImageToVideo = mLowerCard.contains("wan-3.0-prime/image-to-video")
             val isWan31ImageToVideo = mLowerCard.contains("wan-3.0/image-to-video")
-            val isWan30Prime = mLowerCard.contains("wan-3.0-prime")
-            val isWan30 = mLowerCard.contains("wan-3.0") && !isWan30Prime && !isWan31ImageToVideo
-            val isHappyHorse11 = mLowerCard.contains("happy-horse/v1.1")
+            val isWan30Prime = mLowerCard.contains("wan-3.0-prime") && !isWan30PrimeImageToVideo
+            val isWan30 = mLowerCard.contains("wan-3.0") && !isWan30Prime && !isWan31ImageToVideo && !isWan30PrimeImageToVideo
+            val isHappyHorse11Ref = mLowerCard.contains("happy-horse/v1.1/reference-to-video")
+            val isHappyHorseRef = mLowerCard.contains("happy-horse/reference-to-video")
+            val isHappyHorse11 = mLowerCard.contains("happy-horse/v1.1") && !isHappyHorse11Ref
             AlibabaWanParametersCard(
                 isWan30 = isWan30,
                 isWan30Prime = isWan30Prime,
                 isWan31ImageToVideo = isWan31ImageToVideo,
+                isWan30PrimeImageToVideo = isWan30PrimeImageToVideo,
                 isHappyHorse11 = isHappyHorse11,
+                isHappyHorse11Ref = isHappyHorse11Ref,
+                isHappyHorseRef = isHappyHorseRef,
                 enhancePrompt = enhancePrompt,
                 onEnhancePromptChange = { enhancePrompt = it },
                 enableThinking = wanEnableThinking,
@@ -9978,7 +10310,7 @@ fun EddieVideoGeneratorView(
                 onSeedTextChange = { seedText = it },
                 autoFix = autoFix,
                 onAutoFixChange = { autoFix = it },
-                showEndImageUrl = isWan31ImageToVideo,
+                showEndImageUrl = isWan31ImageToVideo || isWan30PrimeImageToVideo,
                 endImageUrl = alibabaEndImageUrl,
                 onEndImageUrlChange = { alibabaEndImageUrl = it }
             )
@@ -10008,7 +10340,7 @@ fun EddieVideoGeneratorView(
             )
         }
 
-        if (uiState.selectedVideoProvider == "Kling" && !isKlingV3TurboPro && !isKlingV3TurboStandard && !isKlingO3_4k && !isKlingO3Pro) {
+        if (uiState.selectedVideoProvider == "Kling" && !isKlingV3TurboPro && !isKlingV3TurboStandard && !isKlingO3_4k && !isKlingO3Pro && !isKlingV4 && !isKlingV4Flash && !isKlingO1) {
             KlingEngineParametersCard(
                 isKlingO3Standard = isKlingO3Standard,
                 isKlingO3Pro = isKlingO3Pro,
@@ -10032,6 +10364,44 @@ fun EddieVideoGeneratorView(
                 onKlingV26VoiceIdsChange = { klingV26VoiceIds = it },
                 klingV26EndImageUrl = klingV26EndImageUrl,
                 onKlingV26EndImageUrlChange = { klingV26EndImageUrl = it }
+            )
+        }
+
+        if (isKlingO1) {
+            KlingO1ParametersCard(
+                combinedImages = uiState.generatedImages + uploadedImages,
+                endImageUrl = klingEndImageUrl,
+                onEndImageUrlChange = { klingEndImageUrl = it },
+                onUploadEndImage = {
+                    klingV4UploadTarget = "end"
+                    galleryLauncher.launch("image/*")
+                },
+                enableSafetyChecker = autoFix,
+                onEnableSafetyCheckerChange = { autoFix = it }
+            )
+        }
+
+        if (isKlingV4) {
+            KlingV4ParametersCard(
+                selectedResolution = selectedResolution,
+                hdr = klingHdr,
+                onHdrChange = { klingHdr = it },
+                combinedImages = uiState.generatedImages + uploadedImages,
+                selectedMiddleImageIds = selectedKlingMiddleImageIds,
+                onUploadMiddleImage = {
+                    klingV4UploadTarget = "middle"
+                    galleryLauncher.launch("image/*")
+                },
+                onMaxMiddleImagesReached = {
+                    Toast.makeText(context, "Maximum 8 middle keyframes allowed.", Toast.LENGTH_SHORT).show()
+                },
+                endImageUrl = klingEndImageUrl,
+                onEndImageUrlChange = { klingEndImageUrl = it },
+                onUploadEndImage = {
+                    klingV4UploadTarget = "end"
+                    galleryLauncher.launch("image/*")
+                },
+                isTextToVideo = isKlingV4T2V
             )
         }
 
@@ -10066,8 +10436,32 @@ fun EddieVideoGeneratorView(
             }
         }
 
-        val isFormValid = if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) && useStoryboard) {
+        val isAlibabaHappyHorseRef = isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/reference-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/reference-to-video"))
+        val isAlibabaHappyHorseI2V = isAlibabaVideo && uiState.selectedVideoMode == "Image to Video" && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") && !isAlibabaHappyHorseRef
+        val isFormValid = if (isKlingV4FlashT2V) {
+            prompt.isNotBlank()
+        } else if (isKlingV4Flash) {
+            selectedImageId.isNotBlank()
+        } else if (isKlingO1) {
+            prompt.isNotBlank() && selectedImageId.isNotBlank()
+        } else if (isKlingV4T2V) {
+            if (useStoryboard) {
+                storyboardShots.all { it.first.value.isNotBlank() } &&
+                    storyboardShots.sumOf { it.second.value.toIntOrNull() ?: 5 } in 3..30
+            } else {
+                prompt.isNotBlank()
+            }
+        } else if (isKlingV4) {
+            selectedImageId.isNotBlank() && (!useStoryboard || (
+                storyboardShots.all { it.first.value.isNotBlank() } &&
+                    storyboardShots.sumOf { it.second.value.toIntOrNull() ?: 5 } in 3..30
+                ))
+        } else if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) && useStoryboard) {
             storyboardShots.all { it.first.value.isNotBlank() } && storyboardShots.sumOf { it.second.value.toIntOrNull() ?: 5 } <= 15
+        } else if (isAlibabaHappyHorseRef) {
+            prompt.isNotBlank() && selectedReferenceImageIds.isNotEmpty()
+        } else if (isAlibabaHappyHorseI2V) {
+            selectedImageId.isNotBlank()
         } else {
             prompt.isNotBlank()
         }
@@ -10076,16 +10470,29 @@ fun EddieVideoGeneratorView(
             onClick = { 
                 val ratioParam = if (uiState.selectedVideoProvider == "OpenAI") selectedOpenAiSize else selectedAspectRatio
                 val resParam = if ((uiState.selectedVideoProvider == "OpenAI" && !isOpenAiSora2) || resolutions.isEmpty()) "Default" else selectedResolution
-                val selectedImgUrl = (uiState.generatedImages + uploadedImages).find { it.id == selectedImageId }?.imageUrl
+                val refImageUrlsParam = when {
+                    isKlingV4 && !isKlingV4T2V -> selectedKlingMiddleImageIds.mapNotNull { id ->
+                        (uiState.generatedImages + uploadedImages).find { it.id == id }?.imageUrl
+                    }.take(8)
+                    isAlibabaHappyHorseRef -> selectedReferenceImageIds.mapNotNull { id ->
+                        (uiState.generatedImages + uploadedImages).find { it.id == id }?.imageUrl
+                    }.take(9)
+                    else -> emptyList()
+                }
+                val selectedImgUrl = if (isAlibabaHappyHorseRef) {
+                    refImageUrlsParam.firstOrNull()
+                } else {
+                    (uiState.generatedImages + uploadedImages).find { it.id == selectedImageId }?.imageUrl
+                }
                 
-                val finalDuration = if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) && useStoryboard) {
+                val finalDuration = if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k || isKlingV4) && useStoryboard) {
                     val totalDur = storyboardShots.sumOf { it.second.value.toIntOrNull() ?: 5 }
                     "${totalDur}s"
                 } else {
                     selectedDuration
                 }
 
-                val multiPromptJson = if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) && useStoryboard) {
+                val multiPromptJson = if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k || isKlingV4) && useStoryboard) {
                     val array = org.json.JSONArray()
                     storyboardShots.forEach { shot ->
                         val obj = org.json.JSONObject().apply {
@@ -10101,13 +10508,13 @@ fun EddieVideoGeneratorView(
 
                 val finalSeed = seedText.trim().toIntOrNull()
                 
-                val endImgParam = if ((isKlingV3Standard || isKlingV3Pro || isKlingV25TurboPro || isKlingO3Standard || isKlingO3Pro || isKlingO3_4k) && klingEndImageUrl.isNotBlank()) {
+                val endImgParam = if ((isKlingV3Standard || isKlingV3Pro || isKlingV25TurboPro || isKlingO3Standard || isKlingO3Pro || isKlingO3_4k || (isKlingV4 && !isKlingV4T2V) || isKlingO1) && klingEndImageUrl.isNotBlank()) {
                     klingEndImageUrl
                 } else if (isKlingV26Pro && klingV26EndImageUrl.isNotBlank()) {
                     klingEndImageUrl
                 } else if ((uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video") && minimaxEndImageUrl.isNotBlank()) {
                     minimaxEndImageUrl
-                } else if (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video") && alibabaEndImageUrl.isNotBlank()) {
+                } else if (isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime/image-to-video")) && alibabaEndImageUrl.isNotBlank()) {
                     alibabaEndImageUrl
                 } else {
                     null
@@ -10130,6 +10537,8 @@ fun EddieVideoGeneratorView(
 
                 val v26StartImgParam = if (isKlingV26Pro && klingV26StartImageUrl.isNotBlank()) {
                     klingV26StartImageUrl
+                } else if (((isKlingV4 && !isKlingV4T2V) || (isKlingV4Flash && !isKlingV4FlashT2V) || isKlingO1) && !selectedImgUrl.isNullOrBlank()) {
+                    selectedImgUrl
                 } else {
                     null
                 }
@@ -10162,14 +10571,15 @@ fun EddieVideoGeneratorView(
                     pixverseMultiClip,
                     pixverseThinkingType,
                     lumaLoop,
-                    lumaHdr,
+                    if (isKlingV4) klingHdr else lumaHdr,
                     lumaExrExport,
                     "",
                     false,
                     null,
                     wanEnableThinking,
                     hunyuanInferenceSteps,
-                    hunyuanFrames
+                    hunyuanFrames,
+                    refImageUrlsParam
                 )
             },
             enabled = isFormValid && !uiState.videoGenIsLoading,
@@ -14446,9 +14856,17 @@ fun getLumaVideoCostHint(
     isKlingV3TurboPro: Boolean,
     isKlingV3TurboStandard: Boolean,
     isKlingV3Pro: Boolean,
-    isKlingV3Standard: Boolean
+    isKlingV3Standard: Boolean,
+    isKlingV4: Boolean = false,
+    isKlingV4T2V: Boolean = false,
+    isKlingV4Flash: Boolean = false,
+    isKlingO1: Boolean = false
 ): String {
     return when {
+        isKlingO1 -> "Your request will cost 35 token / second."
+        isKlingV4Flash -> "Video costs 30 token per second at 720p."
+        isKlingV4T2V -> "Each second of output costs 45 token at 720p, 65 token at 1080p, or 145 token at 4K. HDR adds 20 token per output second at 1080p or 25 token per output second at 4K."
+        isKlingV4 -> "Each second of output costs 50 token at 720p, 70 token at 1080p, or 145 token at 4K. HDR adds 20 token per output second at 1080p or 25 token per output second at 4K."
         uiState.selectedVideoProvider == "FalAI" && (uiState.selectedVideoModel == "fal-ai/hunyuan-video-v1.5/image-to-video" || uiState.selectedVideoModel.contains("hunyuan-video-v1.5")) -> "Your request will cost 30 token per second."
         (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video" -> "Your request will cost 135 token per video generation."
         (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" -> "Your request will cost 140 token per video generation."
@@ -14457,10 +14875,13 @@ fun getLumaVideoCostHint(
         (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" -> "For each second of video generated, it will cost 30 token /sec. A single 6 second video will cost 130 token /video."
         (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" -> "For each second of video generated, it will cost 20 token /sec. A single 6 second video will cost 80 token /video."
         (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" -> "For each second of video generated at 768P, it will cost 20 token /sec. For each second of video generated at 512P, it will cost roughly 15 token /sec. A single 6 second 768p video will cost 75 token /video"
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime/image-to-video") -> "Billing is calculated per second of video generated: 25 token at 480p, 45 token at 720p, or 80 token at 1080p. Pricing is subject to change."
         isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime") -> "Billing is calculated per second of video generated: 25 token at 480p, 65 token at 720p, or 115 token at 1080p. Pricing is subject to change."
         isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video") -> "For every second of video you generate, you will be charged 20 token 480p, 35 token 720p, or 60 token 1080p. Pricing is subject to change."
         isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0") -> "For every second of video you generate, you will be charged 20 token 480p, 50 token 720p, or 100 token 1080p. Pricing is subject to change."
+        isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/image-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/reference-to-video")) -> "For every second of 720p video you generated, you will be charged 45 token. For 1080p video you will be charged 55 token."
         isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1") -> "For every second of 720p video you generate, you will be charged 50 tokens/second. For 1080p video you will be charged 75 tokens/second."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/reference-to-video") -> "For every second of 720p video you generated, you will be charged 45 token. For 1080p video you will be charged 80 token."
         isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") -> "For every second of 720p video you generate, you will be charged 45 tokens/second. For 1080p video you will be charged 80 tokens/second."
         isAlibabaVideo -> "For every second of 720p video you generate, you will be charged 45 tokens/second. For 1080p video you will be charged 80 tokens/second."
         isLumaRayVideo && uiState.selectedVideoMode == "Image to Video" -> "For 5s video your request will cost 45 token for 540p, 85 token for 720p and 310 token for 1080p. 10s is not available for image-to-video (start-frame requirement). HDR (5s) costs 160 token at 720p and 610 token at 1080p; HDR + EXR (5s) costs 235 token at 720p and 920 token at 1080p (540p not available in HDR). For 275 token you can run this model approximately 6 times (540p/5s)."

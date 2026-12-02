@@ -35,7 +35,7 @@ fun formatTokenCostPer250Words(cost: Double?, fallbackLabel: String = "Free"): S
     if (cost == null) return fallbackLabel
     if (cost <= 0.0) return "Free"
     val unit = if (cost == 1.0) "Token" else "Tokens"
-    return "${cost.formatTokens()} $unit / 250 words"
+    return "${cost.formatTokens()} $unit"
 }
 
 data class AiModel(
@@ -520,7 +520,9 @@ class ChatViewModel(
             }
             rawCost.isNotBlank() -> {
                 val normalizedRaw = rawCost
+                    .replace(Regex("""\s*/\s*250\s*(words|kata)\b""", RegexOption.IGNORE_CASE), "")
                     .replace(Regex("""\bkata\b""", RegexOption.IGNORE_CASE), "words")
+                    .trim()
                 defaultCostPer250Words to normalizedRaw
             }
             else -> {
@@ -1580,7 +1582,9 @@ class ChatViewModel(
                         subtitle = obj.optString("subtitle", ""),
                         provider = obj.optString("provider", "OpenAI"),
                         isPro = obj.optBoolean("isPro", false),
-                        tokenPrice = obj.optString("tokenPrice", formatTokenCostPer250Words(savedCost)),
+                        tokenPrice = obj.optString("tokenPrice", formatTokenCostPer250Words(savedCost))
+                            .replace(Regex("""\s*/\s*250\s*words\b""", RegexOption.IGNORE_CASE), "")
+                            .trim(),
                         costPer250Words = savedCost
                     )
                 )
@@ -1636,7 +1640,9 @@ class ChatViewModel(
                 } else {
                     fallbackDefault?.costPer250Words
                 }
-                val rawPrice = obj.optString("tokenPrice", "").trim()
+                val rawPrice = obj.optString("tokenPrice", "")
+                    .replace(Regex("""\s*/\s*250\s*words\b""", RegexOption.IGNORE_CASE), "")
+                    .trim()
                 val resolvedPrice = if (!hasSavedCost && (rawPrice.isBlank() || rawPrice.equals("Free", ignoreCase = true)) && savedCost != null) {
                     formatTokenCostPer250Words(savedCost)
                 } else {
@@ -2621,7 +2627,15 @@ class ChatViewModel(
                 val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                 val isSmartDuration = secClean.equals("Smart (Auto)", ignoreCase = true) || secClean.equals("smart", ignoreCase = true) || secClean.equals("null", ignoreCase = true)
                 val seconds = if (isSmartDuration) 5 else (secClean.toIntOrNull() ?: 5)
-                if (modelLower.contains("wan-3.0-prime")) {
+                if (modelLower.contains("wan-3.0-prime/image-to-video")) {
+                    val rate = when (resolution.lowercase().trim()) {
+                        "480p" -> 25.0
+                        "720p" -> 45.0
+                        "1080p" -> 80.0
+                        else -> 80.0
+                    }
+                    seconds * rate
+                } else if (modelLower.contains("wan-3.0-prime")) {
                     val rate = when (resolution.lowercase().trim()) {
                         "480p" -> 25.0
                         "720p" -> 65.0
@@ -2645,11 +2659,25 @@ class ChatViewModel(
                         else -> 100.0
                     }
                     seconds * rate
+                } else if (modelLower.contains("happy-horse/v1.1/image-to-video") || modelLower.contains("happy-horse/v1.1/reference-to-video")) {
+                    val rate = when (resolution.lowercase().trim()) {
+                        "720p" -> 45.0
+                        "1080p" -> 55.0
+                        else -> 55.0
+                    }
+                    seconds * rate
                 } else if (modelLower.contains("happy-horse/v1.1")) {
                     val rate = when (resolution.lowercase().trim()) {
                         "720p" -> 50.0
                         "1080p" -> 75.0
                         else -> 75.0
+                    }
+                    seconds * rate
+                } else if (modelLower.contains("happy-horse/reference-to-video")) {
+                    val rate = when (resolution.lowercase().trim()) {
+                        "720p" -> 45.0
+                        "1080p" -> 80.0
+                        else -> 80.0
                     }
                     seconds * rate
                 } else if (modelLower.contains("happy-horse")) {
@@ -2762,7 +2790,28 @@ class ChatViewModel(
                 if (provider == "Kling" || modelLower.contains("kling")) {
                     val isAudioOn = generateAudio.trim().lowercase() == "on"
                     val is10s = duration.contains("10")
-                    if (modelLower.contains("o3/standard") || modelLower == "fal-ai/kling-video/o3/standard/image-to-video") {
+                    if (modelLower.contains("kling-video/o1") || modelLower == "kling o1" || modelLower == "kling o1 standard") {
+                        val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 10)
+                        seconds * 35.0
+                    } else if (modelLower.contains("kling/v4/flash") || modelLower == "v4 flash" || modelLower == "kling v4 flash") {
+                        val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 20)
+                        seconds * 30.0
+                    } else if (modelLower.contains("kling/v4") || modelLower == "kling v4") {
+                        val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 30)
+                        val resLower = resolution.lowercase().trim()
+                        val effectiveHdr = lumaHdr && (resLower == "1080p" || resLower == "4k")
+                        val isV4T2V = modelLower.contains("text-to-video") || _uiState.value.selectedVideoMode == "Text to Video"
+                        val rate = when (resLower) {
+                            "720p" -> if (isV4T2V) 45.0 else 50.0
+                            "1080p" -> (if (isV4T2V) 65.0 else 70.0) + (if (effectiveHdr) 20.0 else 0.0)
+                            "4k" -> 145.0 + (if (effectiveHdr) 25.0 else 0.0)
+                            else -> (if (isV4T2V) 65.0 else 70.0) + (if (effectiveHdr) 20.0 else 0.0)
+                        }
+                        seconds * rate
+                    } else if (modelLower.contains("o3/standard") || modelLower == "fal-ai/kling-video/o3/standard/image-to-video") {
                         val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                         val seconds = secClean.toIntOrNull() ?: 5
                         val rate = if (isAudioOn) 40.0 else 30.0
@@ -3943,16 +3992,17 @@ class ChatViewModel(
         alibabaEnableThinking: Boolean = false,
         hunyuanInferenceSteps: Int = 28,
         hunyuanFrames: Int = 121,
+        referenceImageUrls: List<String> = emptyList(),
         onSubscriptionRequired: () -> Unit,
         onTopUpRequired: () -> Unit = onSubscriptionRequired
     ) {
-        if (prompt.trim().isBlank() && multiPromptJson.isNullOrBlank()) return
-
-        val isSubscribed = _uiState.value.isSubscribed
         val provider = _uiState.value.selectedVideoProvider
         val model = _uiState.value.selectedVideoModel
         val modelLower = model.lowercase().trim()
+        val allowBlankPrompt = ((provider == "Alibaba" && modelLower.contains("happy-horse") && !modelLower.contains("reference-to-video")) || (provider == "Kling" && (modelLower.contains("kling/v4") || modelLower == "kling v4"))) && !imageUrl.isNullOrBlank()
+        if (prompt.trim().isBlank() && multiPromptJson.isNullOrBlank() && !allowBlankPrompt) return
 
+        val isSubscribed = _uiState.value.isSubscribed
         val isProVideoModel = modelLower in setOf(
             "veo3",
             "veo3-fast",
@@ -3986,7 +4036,7 @@ class ChatViewModel(
         val isProOpenAiSize = provider == "OpenAI" && resolution in setOf("1024x1792", "1792x1024", "1080x1920", "1920x1080")
         val isProAspectRatio = when {
             modelLower.contains("hunyuan") -> aspectRatio == "9:16"
-            modelLower.contains("happy-horse") || modelLower.contains("wan-3.0") -> false
+            modelLower.contains("happy-horse") || modelLower.contains("wan-3.0") || modelLower.contains("kling/v4") -> false
             provider == "OpenAI" -> false
             provider == "Bytedance" -> aspectRatio == "9:16"
             else -> aspectRatio in setOf("9:16", "21:9", "2:3")
@@ -3998,6 +4048,7 @@ class ChatViewModel(
             isHailuoPro -> false
             provider == "Bytedance" -> resolution.equals("1080p", ignoreCase = true)
             modelLower.contains("veo3") -> resolution.equals("1080p", ignoreCase = true)
+            modelLower.contains("kling/v4") -> resolution.equals("4k", ignoreCase = true)
             else -> resolution.equals("1080p", ignoreCase = true) ||
                 resolution.equals("true_1080p", ignoreCase = true) ||
                 resolution.equals("4K", ignoreCase = true)
@@ -4166,7 +4217,64 @@ class ChatViewModel(
                     val isKlingV25TurboStandard = provider == "Kling" && (modelLower == "kling v2.5 turbo standard" || modelLower.contains("kling-2.5-turbo/standard") || modelLower.contains("v2.5-turbo/standard"))
                     val isKlingV25TurboPro = provider == "Kling" && (modelLower == "kling v2.5 turbo pro" || modelLower.contains("kling-2.5-turbo/pro") || modelLower.contains("v2.5-turbo/pro"))
 
-                    if (provider == "Kling" && (model.lowercase().contains("v3 standard") || model.lowercase().contains("v3 pro"))) {
+                    if (provider == "Kling" && (modelLower.contains("kling-video/o1") || modelLower == "kling o1" || modelLower == "kling o1 standard")) {
+                        val o1Label = if (modelLower.contains("kling-video/o1/standard") || modelLower == "kling o1 standard") "Kling O1 Standard" else "Kling O1"
+                        val customLog = StringBuilder("> [$o1Label Image-to-Video Input Schema Details]\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Disabling safety checks requires account authorization; unauthorized requests are always checked. Default: true)\n")
+                        customLog.append("  - prompt: $prompt (string: Use @Image1 to reference the start frame, @Image2 to reference the end frame)\n")
+                        customLog.append("  - start_image_url: ${imageUrl ?: "None"} (string: First frame image, max 50.0MB, min 300x300px, ratio 0.40-2.50, timeout 20.0s)\n")
+                        customLog.append("  - end_image_url: ${endImageUrl ?: "None"} (string: Last frame image)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Video duration in seconds 3-10, Default: \"5\")\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Kling" && (modelLower.contains("kling/v4/flash") || modelLower == "v4 flash" || modelLower == "kling v4 flash")) {
+                        val isV4FlashT2VLog = modelLower.contains("text-to-video") || _uiState.value.selectedVideoMode == "Text to Video"
+                        val customLog = if (isV4FlashT2VLog) {
+                            StringBuilder("> [Kling V4 Flash Text-to-Video Input Schema Details]\n").apply {
+                                append("  - prompt: $prompt (string: Text prompt for video generation)\n")
+                                append("  - duration: $duration (integer: Video duration in seconds 3-20, Default: 5)\n")
+                                append("  - resolution: 720p (ResolutionEnum: Output resolution 720p only, Default: \"720p\")\n")
+                                append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 16:9, 9:16, 1:1, 4:3, 3:4, 21:9, Default: \"16:9\")\n")
+                            }
+                        } else {
+                            StringBuilder("> [Kling V4 Flash Image-to-Video Input Schema Details]\n").apply {
+                                append("  - prompt: ${if (prompt.isNotBlank()) prompt else "(None - omitted)"} (string: Optional text prompt describing the shot)\n")
+                                append("  - start_image_url: ${imageUrl ?: "None"} (string: First frame image, max 30.0MB, min 300x300px, ratio 0.40-2.50, no end frame)\n")
+                                append("  - duration: $duration (integer: Video duration in seconds 3-20, Default: 5)\n")
+                                append("  - resolution: 720p (ResolutionEnum: Output resolution 720p only, Default: \"720p\")\n")
+                            }
+                        }
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Kling" && (modelLower.contains("kling/v4") || modelLower == "kling v4")) {
+                        val isV4T2VLog = modelLower.contains("text-to-video") || _uiState.value.selectedVideoMode == "Text to Video"
+                        val customLog = if (isV4T2VLog) {
+                            StringBuilder("> [Kling V4 Text-to-Video Input Schema Details]\n").apply {
+                                append("  - prompt: ${if (!multiPromptJson.isNullOrBlank()) "None (multi_prompt used)" else prompt} (string: Required unless multi_prompt provided)\n")
+                                append("  - multi_prompt: ${if (multiPromptJson.isNullOrBlank()) "None (omitted)" else multiPromptJson} (list<KlingV4Shot>: Per-shot prompts; duration = sum of shot durations)\n")
+                                append("  - duration: $duration (integer: Video duration in seconds 3-30, Default: 5)\n")
+                                append("  - resolution: $resolution (ResolutionEnum: Output resolution 720p, 1080p, 4k, Default: \"1080p\")\n")
+                                append("  - hdr: $lumaHdr (boolean: 10-bit HDR output, supported at 1080p and 4k only)\n")
+                                append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 16:9, 9:16, 1:1, 4:3, 3:4, 21:9, Default: \"16:9\")\n")
+                            }
+                        } else {
+                            StringBuilder("> [Kling V4 Image-to-Video Input Schema Details]\n").apply {
+                                append("  - prompt: ${if (!multiPromptJson.isNullOrBlank()) "None (multi_prompt used)" else if (prompt.isNotBlank()) prompt else "(None - omitted)"} (string: Optional text prompt)\n")
+                                append("  - start_image_url: ${imageUrl ?: "None"} (string: First frame image, max 30.0MB, min 300x300px, ratio 0.40-2.50)\n")
+                                append("  - middle_image_urls: ${referenceImageUrls.take(8).size} keyframe(s) (list<string>: Ordered keyframes, max 8)\n")
+                                append("  - end_image_url: ${endImageUrl ?: "None"} (string: Last frame image)\n")
+                                append("  - multi_prompt: ${if (multiPromptJson.isNullOrBlank()) "None (omitted)" else multiPromptJson} (list<KlingV4Shot>: Per-shot prompts; duration = sum of shot durations)\n")
+                                append("  - duration: $duration (integer: Video duration in seconds 3-30, Default: 5)\n")
+                                append("  - resolution: $resolution (ResolutionEnum: Output resolution 720p, 1080p, 4k, Default: \"1080p\")\n")
+                                append("  - hdr: $lumaHdr (boolean: 10-bit HDR output, supported at 1080p and 4k only)\n")
+                            }
+                        }
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Kling" && (model.lowercase().contains("v3 standard") || model.lowercase().contains("v3 pro"))) {
                         val customLog = StringBuilder("> [Kling V3 Input Schema Details]\n")
                         customLog.append("  - prompt: ${if (multiPromptJson.isNullOrBlank()) prompt else "None (multi_prompt used)"}\n")
                         customLog.append("  - multi_prompt: ${if (multiPromptJson.isNullOrBlank()) "None" else multiPromptJson}\n")
@@ -4286,10 +4394,47 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
+                    } else if (provider == "Alibaba" && modelLower.contains("happy-horse/v1.1/reference-to-video")) {
+                        val refCount = referenceImageUrls.ifEmpty { listOfNotNull(imageUrl) }.size
+                        val customLog = StringBuilder("> [Alibaba Happy Horse v1.1 Reference-to-Video Input Schema Details]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: Text prompt describing the desired video. Reference subjects using character1..character9. Max 2500 characters.)\n")
+                        customLog.append("  - image_urls: $refCount reference image(s) (list<string>: 1-9 images. Formats: JPEG, JPG, PNG, WEBP. Shortest side >= 400px. Max 20 MB each.)\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: Aspect ratio of the generated video. Default value: \"16:9\". Possible enum values: 16:9, 9:16, 1:1, 4:3, 3:4, 21:9, 9:21, 5:4, 4:5)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: Output video resolution tier. Default value: \"1080p\". Possible enum values: 720p, 1080p)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Output video duration in seconds (3-15). Default value: \"5\". Possible enum values: 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\n")
+                        customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility (0-2147483647).)\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. Default value: true)\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Alibaba" && modelLower.contains("happy-horse/v1.1/image-to-video")) {
+                        val customLog = StringBuilder("> [Alibaba Happy Horse v1.1 Image-to-Video Input Schema Details]\n")
+                        customLog.append("  - image_url: ${imageUrl ?: "null"} (string: URL of the first frame image. Formats: JPEG, JPG, PNG, BMP, WEBP. Dimensions >= 300px. Aspect ratio 1:2.5 to 2.5:1. Max 20 MB.)\n")
+                        customLog.append("  - prompt: ${prompt.trim().ifEmpty { "(None)" }} (string: Optional text prompt guiding the animation. Max 2500 characters.)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: Output video resolution tier. Default value: \"1080p\". Possible enum values: 720p, 1080p)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Output video duration in seconds (3-15). Default value: \"5\". Possible enum values: 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\n")
+                        customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility (0-2147483647).)\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. Default value: true)\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
                     } else if (provider == "Alibaba" && modelLower.contains("happy-horse/v1.1")) {
                         val customLog = StringBuilder("> [Alibaba Happy Horse v1.1 Text-to-Video Input Schema Details]\n")
                         customLog.append("  - prompt: ${prompt.trim()} (string: Text prompt describing the desired video. Max 2500 characters.)\n")
                         customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: Aspect ratio of the generated video. Default value: \"16:9\". Possible enum values: 16:9, 9:16, 1:1, 4:3, 3:4, 21:9, 9:21, 5:4, 4:5)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: Output video resolution tier. Default value: \"1080p\". Possible enum values: 720p, 1080p)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Output video duration in seconds (3-15). Default value: \"5\". Possible enum values: 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\n")
+                        customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility (0-2147483647).)\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. Default value: true)\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Alibaba" && modelLower.contains("happy-horse/reference-to-video")) {
+                        val refCount = referenceImageUrls.ifEmpty { listOfNotNull(imageUrl) }.size
+                        val customLog = StringBuilder("> [Alibaba Happy Horse Reference-to-Video Input Schema Details]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: Text prompt describing the desired video. Reference subjects using character1..character9. Max 2500 characters.)\n")
+                        customLog.append("  - image_urls: $refCount reference image(s) (list<string>: 1-9 images. Formats: JPEG, JPG, PNG, WEBP. Shortest side >= 400px. Max 10 MB each.)\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: Aspect ratio of the generated video. Default value: \"16:9\". Possible enum values: 16:9, 9:16, 1:1, 4:3, 3:4)\n")
                         customLog.append("  - resolution: $resolution (ResolutionEnum: Output video resolution tier. Default value: \"1080p\". Possible enum values: 720p, 1080p)\n")
                         customLog.append("  - duration: $duration (DurationEnum: Output video duration in seconds (3-15). Default value: \"5\". Possible enum values: 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\n")
                         customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility (0-2147483647).)\n")
@@ -4323,7 +4468,8 @@ class ChatViewModel(
                         val durLog = if (duration.equals("Smart (Auto)", ignoreCase = true)) "null (smart duration)" else duration
                         val isI2V = modelLower.contains("image-to-video")
                         val modelTitle = when {
-                            isI2V -> "Alibaba Wan 3.1 Image-to-Video"
+                            modelLower.contains("wan-3.0-prime/image-to-video") -> "Alibaba Wan 3.0 Prime Image-to-Video"
+                            isI2V -> "Alibaba Wan 3.0 Image-to-Video"
                             modelLower.contains("wan-3.0-prime") -> "Alibaba Wan 3.0 Prime Text-to-Video"
                             else -> "Alibaba Wan 3.0 Text-to-Video"
                         }
@@ -4486,6 +4632,7 @@ class ChatViewModel(
                         alibabaEnableThinking = alibabaEnableThinking,
                         hunyuanInferenceSteps = hunyuanInferenceSteps,
                         hunyuanFrames = hunyuanFrames,
+                        referenceImageUrls = referenceImageUrls,
                         customBaseUrl = _uiState.value.proxyBaseUrl,
                         onLogMessage = { log ->
                             val safeLog = BackendProxyClient.sanitizeForDisplay(log, _uiState.value.proxyBaseUrl)
