@@ -2050,6 +2050,7 @@ class ChatRepository {
         alibabaEnableThinking: Boolean = false,
         hunyuanInferenceSteps: Int = 28,
         hunyuanFrames: Int = 121,
+        referenceImageUrls: List<String> = emptyList(),
         customBaseUrl: String? = null,
         onLogMessage: (String) -> Unit = {}
     ): String {
@@ -2089,6 +2090,14 @@ class ChatRepository {
                     "kling-video/v3/turbo/standard/text-to-video" -> "fal-ai/kling-video/v3/turbo/standard/text-to-video"
                     "kling-2.5-turbo/pro/text-to-video" -> "fal-ai/kling-video/v2.5-turbo/pro/text-to-video"
                     "kling-2.5-turbo/standard/image-to-video" -> "fal-ai/kling-2.5-turbo/standard/image-to-video"
+                    "kling/v4/flash/text-to-video" -> "kling/v4/flash/text-to-video"
+                    "kling/v4/flash/image-to-video" -> "kling/v4/flash/image-to-video"
+                    "v4 flash", "kling v4 flash" -> if (mode == "Text to Video") "kling/v4/flash/text-to-video" else "kling/v4/flash/image-to-video"
+                    "kling/v4/text-to-video" -> "kling/v4/text-to-video"
+                    "kling/v4/image-to-video" -> "kling/v4/image-to-video"
+                    "kling v4" -> if (mode == "Text to Video") "kling/v4/text-to-video" else "kling/v4/image-to-video"
+                    "fal-ai/kling-video/o1/image-to-video", "kling o1" -> "fal-ai/kling-video/o1/image-to-video"
+                    "fal-ai/kling-video/o1/standard/image-to-video", "kling o1 standard" -> "fal-ai/kling-video/o1/standard/image-to-video"
                     "sora 2" -> "fal-ai/sora-2"
                     "sora 2 pro" -> "fal-ai/sora-2-pro"
                     else -> {
@@ -2138,6 +2147,10 @@ class ChatRepository {
                     elementsJson = elementsJson,
                     voiceIds = voiceIds,
                     startImageUrl = startImageUrl,
+                    resolution = resolution,
+                    hdr = lumaHdr,
+                    middleImageUrls = referenceImageUrls,
+                    enableSafetyChecker = autoFix,
                     proxyUrl = resolvedProxyUrl,
                     onLogMessage = onLogMessage
                 )
@@ -2145,12 +2158,20 @@ class ChatRepository {
 
             val isImageToVideo = mode == "Image to Video" && !imageUrl.isNullOrBlank()
             val resolvedFalModelId = when {
+                actualModel.lowercase().trim().contains("happy-horse/v1.1/reference-to-video") ->
+                    "alibaba/happy-horse/v1.1/reference-to-video"
+                actualModel.lowercase().trim().contains("happy-horse/reference-to-video") ->
+                    "alibaba/happy-horse/reference-to-video"
+                actualModel.lowercase().trim().contains("happy-horse/v1.1/image-to-video") ->
+                    "alibaba/happy-horse/v1.1/image-to-video"
                 actualModel.lowercase().trim().contains("happy-horse/v1.1") ->
-                    "alibaba/happy-horse/v1.1/text-to-video"
+                    if (isImageToVideo) "alibaba/happy-horse/v1.1/image-to-video" else "alibaba/happy-horse/v1.1/text-to-video"
                 actualModel.lowercase().trim().contains("happy-horse") ->
                     if (isImageToVideo) "alibaba/happy-horse/image-to-video" else "alibaba/happy-horse/text-to-video"
+                actualModel.lowercase().trim().contains("wan-3.0-prime/image-to-video") ->
+                    "alibaba/wan-3.0-prime/image-to-video"
                 actualModel.lowercase().trim().contains("wan-3.0-prime") ->
-                    "alibaba/wan-3.0-prime/text-to-video"
+                    if (isImageToVideo) "alibaba/wan-3.0-prime/image-to-video" else "alibaba/wan-3.0-prime/text-to-video"
                 actualModel.lowercase().trim().contains("wan-3.0/image-to-video") ->
                     "alibaba/wan-3.0/image-to-video"
                 actualModel.lowercase().trim().contains("wan-3.0") ->
@@ -2302,17 +2323,22 @@ class ChatRepository {
                         put("image_url", resolvedImg)
                     }
                 } else if (isAlibaba) {
-                    put("prompt", prompt)
+                    val isHappyHorse11I2V = actualModel.contains("happy-horse/v1.1/image-to-video") || (isImageToVideo && actualModel.contains("happy-horse/v1.1") && !actualModel.contains("reference-to-video"))
+                    if (prompt.isNotBlank() || !isHappyHorse11I2V) {
+                        put("prompt", prompt)
+                    }
                     val durClean = duration.replace("s", "").replace(" seconds", "").trim()
                     if (actualModel.contains("happy-horse/v1.1")) {
                         val durVal = (durClean.toIntOrNull() ?: 5).coerceIn(3, 15)
                         put("duration", durVal)
 
-                        val aspectToUse = when (aspectRatio) {
-                            "16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "9:21", "5:4", "4:5" -> aspectRatio
-                            else -> "16:9"
+                        if (!isHappyHorse11I2V) {
+                            val aspectToUse = when (aspectRatio) {
+                                "16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "9:21", "5:4", "4:5" -> aspectRatio
+                                else -> "16:9"
+                            }
+                            put("aspect_ratio", aspectToUse)
                         }
-                        put("aspect_ratio", aspectToUse)
 
                         val resToUse = when (resolution) {
                             "720p", "1080p" -> resolution
@@ -2325,10 +2351,11 @@ class ChatRepository {
                         }
                         put("enable_safety_checker", autoFix)
                     } else if (actualModel.contains("happy-horse")) {
-                        val durVal = durClean.toIntOrNull() ?: 5
+                        val isHappyHorseRef = actualModel.contains("happy-horse/reference-to-video")
+                        val durVal = (durClean.toIntOrNull() ?: 5).coerceIn(3, 15)
                         put("duration", durVal)
                         
-                        if (!isImageToVideo) {
+                        if (!isImageToVideo || isHappyHorseRef) {
                             val aspectToUse = when (aspectRatio) {
                                 "16:9", "9:16", "1:1", "4:3", "3:4" -> aspectRatio
                                 else -> "16:9"
@@ -2383,10 +2410,11 @@ class ChatRepository {
                         put("aspect_ratio", aspectToUse)
                     }
                     
-                    if (actualModel.contains("wan-3.0/image-to-video") || (isImageToVideo && actualModel.contains("wan-3.0"))) {
+                    if (actualModel.contains("wan-3.0/image-to-video") || actualModel.contains("wan-3.0-prime/image-to-video") || (isImageToVideo && actualModel.contains("wan-3.0"))) {
                         val startImg = startImageUrl?.takeIf { it.isNotBlank() } ?: imageUrl
                         if (startImg.isNullOrBlank()) {
-                            throw Exception("Start image (start_image_url) is required for Wan 3.1 Image-to-Video. Please select or upload a reference image.")
+                            val wanName = if (actualModel.contains("wan-3.0-prime")) "Wan 3.0 Prime" else "Wan 3.0"
+                            throw Exception("Start image (start_image_url) is required for $wanName Image-to-Video. Please select or upload a reference image.")
                         }
                         onLogMessage("> Resolving start frame image to web-compatible format...\n")
                         val resolvedStartImg = resolveImageToDataUrlOrKeep(startImg)
@@ -2398,9 +2426,25 @@ class ChatRepository {
                             onLogMessage("> End image resolved successfully! Binding to payload as end_image_url.\n")
                             put("end_image_url", resolvedEndImg)
                         }
-                    } else if (isImageToVideo) {
+                    } else if (actualModel.contains("happy-horse/v1.1/reference-to-video") || actualModel.contains("happy-horse/reference-to-video")) {
+                        val refList = referenceImageUrls.ifEmpty { listOfNotNull(imageUrl) }.take(9)
+                        if (refList.isEmpty()) {
+                            val modelLabel = if (actualModel.contains("happy-horse/v1.1")) "Happy Horse v1.1 Reference" else "Happy Horse Reference"
+                            throw Exception("At least 1 reference image (image_urls) is required for $modelLabel. Please select or upload 1-9 reference images.")
+                        }
+                        val imgUrlsArray = org.json.JSONArray()
+                        refList.forEachIndexed { idx, rawUrl ->
+                            onLogMessage("> Resolving reference image ${idx + 1}/${refList.size} (character${idx + 1})...\n")
+                            imgUrlsArray.put(resolveImageToDataUrlOrKeep(rawUrl))
+                        }
+                        put("image_urls", imgUrlsArray)
+                        onLogMessage("> Bound ${refList.size} reference image(s) to image_urls.\n")
+                    } else if (actualModel.contains("happy-horse/v1.1/image-to-video") || isImageToVideo) {
+                        if (imageUrl.isNullOrBlank()) {
+                            throw Exception("First frame image (image_url) is required for Happy Horse v1.1 Image-to-Video. Please select or upload a reference image.")
+                        }
                         onLogMessage("> Resolving reference image to web-compatible format...\n")
-                        val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl!!)
+                        val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl)
                         onLogMessage("> Image size/format resolved successfully! Binding to payload.\n")
                         put("image_url", resolvedImg)
                     }
