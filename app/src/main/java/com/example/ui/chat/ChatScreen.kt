@@ -798,7 +798,7 @@ fun ChatScreen(
                     uiState = uiState,
                     paddingValues = paddingValues,
                     chatViewModel = vm,
-                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, alibAudioUrl, alibMultiShots, alibVideoUrl, hunySteps, hunyFrames ->
+                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames ->
                         viewModel.generateVideo(
                             prompt = prompt,
                             style = style,
@@ -832,6 +832,7 @@ fun ChatScreen(
                             alibabaAudioUrl = alibAudioUrl,
                             alibabaMultiShots = alibMultiShots,
                             alibabaVideoUrl = alibVideoUrl,
+                            alibabaEnableThinking = alibEnableThinking,
                             hunyuanInferenceSteps = hunySteps,
                             hunyuanFrames = hunyFrames,
                             onSubscriptionRequired = {
@@ -6265,10 +6266,11 @@ fun VideoPlayerDialog(
                             m.contains("kling/v3/pro") -> "Kling v3 Pro"
                             m.contains("kling/v3/standard") -> "Kling v3 Std"
                             m.contains("kling") -> "Kling"
-                            m.contains("wan/v2.7") -> "Wan v2.7"
-                            m.contains("wan/v2.6") -> "Wan v2.6"
-                            m.contains("wan/v2.5") -> "Wan v2.5"
-                            m.contains("wan") -> "Wan"
+                            m.contains("wan-3.0-prime") -> "Wan 3.0 Prime"
+                            m.contains("wan-3.0/image-to-video") -> "Wan 3.1"
+                            m.contains("wan-3.0") -> "Wan 3.0"
+                            m.contains("happy-horse/v1.1") -> "Happy Horse v1.1"
+                            m.contains("happy-horse") -> "Happy Horse"
                             m.contains("veed") -> "Veed"
                             else -> videoItem.model
                         }
@@ -6566,6 +6568,7 @@ fun EddieVideoGeneratorView(
         alibabaAudioUrl: String,
         alibabaMultiShots: Boolean,
         alibabaVideoUrl: String?,
+        alibabaEnableThinking: Boolean,
         hunyuanInferenceSteps: Int,
         hunyuanFrames: Int
     ) -> Unit,
@@ -6595,10 +6598,8 @@ fun EddieVideoGeneratorView(
     var enhancePrompt by remember { mutableStateOf(true) }
     var seedText by remember { mutableStateOf("") }
     var autoFix by remember { mutableStateOf(true) }
-    var alibabaAudioUrl by remember { mutableStateOf("") }
-    var wanMultiShots by remember { mutableStateOf(true) }
-    var wanEndImageUrl by remember { mutableStateOf("") }
-    var wanVideoUrl by remember { mutableStateOf("") }
+    var wanEnableThinking by remember { mutableStateOf(false) }
+    var alibabaEndImageUrl by remember { mutableStateOf("") }
     var safetyTolerance by remember { mutableStateOf("4") }
 
     var minimaxPromptOptimizer by remember { mutableStateOf(true) }
@@ -6664,10 +6665,21 @@ fun EddieVideoGeneratorView(
             selectedResolution = "720p"
             selectedDuration = "5s"
             selectedAudioOption = "On"
+        } else if (uiState.selectedVideoProvider == "Alibaba" && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
+            negativePromptText = "blurry, text, watermark, bad lighting"
+            selectedResolution = "1080p"
+            selectedAspectRatio = "adaptive"
+            selectedDuration = "5s"
+            selectedAudioOption = "On"
+            enhancePrompt = true
+            autoFix = true
+            wanEnableThinking = false
         } else if (uiState.selectedVideoProvider == "Alibaba" && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse")) {
             negativePromptText = "blurry, text, watermark, bad lighting"
             selectedResolution = "1080p"
+            selectedAspectRatio = "16:9"
             selectedDuration = "5s"
+            autoFix = true
         } else if (uiState.selectedVideoProvider == "FalAI" && uiState.selectedVideoModel.lowercase().trim().contains("hunyuan-video-v1.5")) {
             negativePromptText = ""
             selectedResolution = "480p"
@@ -6913,7 +6925,7 @@ fun EddieVideoGeneratorView(
 
                 val imageRatio = imageWidth.toFloat() / imageHeight.toFloat()
                 val diff = kotlin.math.abs(imageRatio - targetRatioVal)
-                if (diff >= 0.05f && uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Bytedance") {
+                if (diff >= 0.05f && selectedAspectRatio != "adaptive" && uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "Alibaba") {
                     Toast.makeText(
                         context,
                         "Image aspect ratio must match the chosen aspect ratio ($selectedAspectRatio)!\n" +
@@ -7011,8 +7023,29 @@ fun EddieVideoGeneratorView(
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video")) {
             emptyList()
-        } else if (isAlibabaVideo && (modelLower.contains("wan/v2.6") || modelLower.contains("wan/v2.7") || modelLower.contains("happy-horse"))) {
-            if ((modelLower.contains("wan/v2.6") || modelLower.contains("wan/v2.7") || modelLower.contains("happy-horse")) && uiState.selectedVideoMode == "Image to Video") {
+        } else if (isAlibabaVideo && modelLower.contains("wan-3.0")) {
+            listOf(
+                "adaptive" to false to "Adaptive (Auto)",
+                "16:9" to false to "Landscape",
+                "4:3" to false to "Classic TV",
+                "1:1" to false to "Square",
+                "3:4" to false to "Portrait",
+                "9:16" to false to "Shorts/TikTok"
+            )
+        } else if (isAlibabaVideo && modelLower.contains("happy-horse/v1.1")) {
+            listOf(
+                "16:9" to false to "Landscape",
+                "9:16" to false to "Shorts/TikTok",
+                "1:1" to false to "Square",
+                "4:3" to false to "Classic TV",
+                "3:4" to false to "Portrait",
+                "21:9" to false to "Ultra-Wide",
+                "9:21" to false to "Tall Cinema",
+                "5:4" to false to "Landscape 5:4",
+                "4:5" to false to "Portrait 4:5"
+            )
+        } else if (isAlibabaVideo && modelLower.contains("happy-horse")) {
+            if (uiState.selectedVideoMode == "Image to Video") {
                 emptyList()
             } else {
                 listOf(
@@ -7021,16 +7054,6 @@ fun EddieVideoGeneratorView(
                     "1:1" to false to "Square",
                     "4:3" to false to "Classic TV",
                     "3:4" to false to "Portrait"
-                )
-            }
-        } else if (isAlibabaVideo && (modelLower.contains("wan/v2.5") || modelLower.contains("wan-25-preview"))) {
-            if (uiState.selectedVideoMode == "Image to Video") {
-                emptyList()
-            } else {
-                listOf(
-                    "16:9" to false to "Landscape",
-                    "1:1" to false to "Square",
-                    "9:16" to true to "Shorts/TikTok"
                 )
             }
         } else if (isSora2ImageToVideo || isSora2ProImageToVideo) {
@@ -7152,14 +7175,14 @@ fun EddieVideoGeneratorView(
             listOf(
                 "1080p" to false to "1080p Full HD"
             )
-        } else if (isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.6") || uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.7") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse"))) {
+        } else if (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
             listOf(
+                "480p" to false to "Standard SD",
                 "720p" to false to "High HD",
                 "1080p" to true to "Full HD Pro"
             )
-        } else if (isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.5") || uiState.selectedVideoModel.lowercase().trim().contains("wan-25-preview"))) {
+        } else if (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse")) {
             listOf(
-                "480p" to false to "Standard SD",
                 "720p" to false to "High HD",
                 "1080p" to true to "Full HD Pro"
             )
@@ -7267,7 +7290,7 @@ fun EddieVideoGeneratorView(
                 "768P"
             } else if ((isSora2ImageToVideo || isSora2ProImageToVideo) && "auto" in availableRes) {
                 "auto"
-            } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") && uiState.isSubscribed && "1080p" in availableRes) {
+            } else if ((uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") || uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) && uiState.isSubscribed && "1080p" in availableRes) {
                 "1080p"
             } else if ("720p" in availableRes) {
                 "720p"
@@ -7367,39 +7390,48 @@ fun EddieVideoGeneratorView(
                 "10s" to false to "$cost10s Token"
             )
         } else if (uiState.selectedVideoProvider == "Alibaba") {
-            if (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.7")) {
+            if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
-                    "720p" -> 35
-                    "1080p" -> 45
-                    else -> 45
+                    "480p" -> 25
+                    "720p" -> 65
+                    "1080p" -> 115
+                    else -> 115
                 }
-                listOf(
-                    "2s" to false to "${2 * rate} Token",
-                    "3s" to false to "${3 * rate} Token",
-                    "4s" to false to "${4 * rate} Token",
-                    "5s" to false to "${5 * rate} Token",
-                    "6s" to false to "${6 * rate} Token",
-                    "7s" to false to "${7 * rate} Token",
-                    "8s" to false to "${8 * rate} Token",
-                    "9s" to false to "${9 * rate} Token",
-                    "10s" to false to "${10 * rate} Token",
-                    "11s" to false to "${11 * rate} Token",
-                    "12s" to false to "${12 * rate} Token",
-                    "13s" to false to "${13 * rate} Token",
-                    "14s" to false to "${14 * rate} Token",
-                    "15s" to false to "${15 * rate} Token"
-                )
-            } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.6")) {
+                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Token est.)") +
+                    (3..15).map { sec ->
+                        "${sec}s" to false to "${sec * rate} Token"
+                    }
+            } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
+                    "480p" -> 20
                     "720p" -> 35
-                    "1080p" -> 45
-                    else -> 45
+                    "1080p" -> 60
+                    else -> 60
                 }
-                listOf(
-                    "5s" to false to "${5 * rate} Token",
-                    "10s" to true to "${10 * rate} Token",
-                    "15s" to true to "${15 * rate} Token"
-                )
+                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Token est.)") +
+                    (3..15).map { sec ->
+                        "${sec}s" to false to "${sec * rate} Token"
+                    }
+            } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
+                val rate = when (selectedResolution.lowercase().trim()) {
+                    "480p" -> 20
+                    "720p" -> 50
+                    "1080p" -> 100
+                    else -> 100
+                }
+                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Token est.)") +
+                    (3..15).map { sec ->
+                        "${sec}s" to false to "${sec * rate} Token"
+                    }
+            } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1")) {
+                val rate = when (selectedResolution.lowercase().trim()) {
+                    "720p" -> 50
+                    "1080p" -> 75
+                    else -> 75
+                }
+                (3..15).map { sec ->
+                    "${sec}s" to false to "${sec * rate} Token"
+                }
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
                     "720p" -> 45
@@ -7420,17 +7452,6 @@ fun EddieVideoGeneratorView(
                     "13s" to false to "${13 * rate} Token",
                     "14s" to false to "${14 * rate} Token",
                     "15s" to false to "${15 * rate} Token"
-                )
-            } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.5")) {
-                val rate = when (selectedResolution.lowercase().trim()) {
-                    "480p" -> if (uiState.selectedVideoMode == "Image to Video") 25 else 20
-                    "720p" -> 35
-                    "1080p" -> 45
-                    else -> 35
-                }
-                listOf(
-                    "5s" to false to "${5 * rate} Token",
-                    "10s" to true to "${10 * rate} Token"
                 )
             } else {
                 listOf(
@@ -8151,7 +8172,7 @@ fun EddieVideoGeneratorView(
                         )
                         "Alibaba" -> Icon(
                             painter = painterResource(id = R.drawable.ic_alibaba_wan),
-                            contentDescription = "Alibaba Wan AI",
+                            contentDescription = "Alibaba AI",
                             tint = Color.Unspecified,
                             modifier = Modifier.size(18.dp)
                         )
@@ -8264,10 +8285,10 @@ fun EddieVideoGeneratorView(
                                 Triple("Luma Ray 3.2", "luma/agent/ray/v3.2/text-to-video", 125.0)
                             )
                             "Alibaba" -> listOf(
-                                Triple("Wan 2.5", "fal-ai/wan-25-preview/text-to-video", 125.0),
-                                Triple("Wan 2.6", "fal-ai/wan/v2.6/text-to-video", 125.0),
-                                Triple("Wan 2.7", "fal-ai/wan/v2.7/text-to-video", 125.0),
-                                Triple("Happy Horse", "alibaba/happy-horse/text-to-video", 125.0)
+                                Triple("Happy Horse", "alibaba/happy-horse/text-to-video", 125.0),
+                                Triple("Happy Horse v1.1", "alibaba/happy-horse/v1.1/text-to-video", 125.0),
+                                Triple("Wan 3.0", "alibaba/wan-3.0/text-to-video", 125.0),
+                                Triple("Wan 3.0 Prime", "alibaba/wan-3.0-prime/text-to-video", 150.0)
                             )
                             "Kling" -> listOf(
                                 Triple("Kling v3 4k", "fal-ai/kling-video/v3/4k/text-to-video", 625.0),
@@ -8335,10 +8356,8 @@ fun EddieVideoGeneratorView(
                                 Triple("PixVerse 5.6", "fal-ai/pixverse/v5.6/image-to-video", 120.0)
                             )
                             "Alibaba" -> listOf(
-                                Triple("Wan 2.5", "fal-ai/wan-25-preview/image-to-video", 125.0),
-                                Triple("Wan 2.6", "fal-ai/wan/v2.6/image-to-video", 125.0),
-                                Triple("Wan 2.7", "fal-ai/wan/v2.7/image-to-video", 125.0),
-                                Triple("Happy Horse", "alibaba/happy-horse/image-to-video", 125.0)
+                                Triple("Happy Horse", "alibaba/happy-horse/image-to-video", 125.0),
+                                Triple("Wan 3.1", "alibaba/wan-3.0/image-to-video", 125.0)
                             )
                             "Minimax" -> listOf(
                                 Triple("Hailuo 02 Standard", "fal-ai/minimax/hailuo-02/standard/image-to-video", 75.0),
@@ -8468,27 +8487,14 @@ fun EddieVideoGeneratorView(
                     "Alibaba" -> {
                         val mLower = uiState.selectedVideoModel.lowercase().trim()
                         when {
-                            mLower.contains("wan/v2.5") -> {
-                                if (uiState.selectedVideoMode == "Image to Video") {
-                                    "Wan 2.5 image-to-video model."
-                                } else {
-                                    "Wan 2.5 video model by Alibaba."
-                                }
-                            }
-                            mLower.contains("wan/v2.6") -> {
-                                if (uiState.selectedVideoMode == "Image to Video") {
-                                    "Wan 2.6 image-to-video model."
-                                } else {
-                                    "Wan 2.6 video model by Alibaba."
-                                }
-                            }
-                            mLower.contains("wan/v2.7") -> {
-                                if (uiState.selectedVideoMode == "Image to Video") {
-                                    "Wan 2.7 is the latest generation AI video model, delivering enhanced motion smoothness, superior scene fidelity, and greater visual coherence."
-                                } else {
-                                    "Alibaba's Wan 2.7 is a state-of-the-art cinematic engine providing extremely realistic texture details and light simulations."
-                                }
-                            }
+                            mLower.contains("wan-3.0-prime") ->
+                                "Alibaba's Wan 3.0 Prime flagship text-to-video engine with native audio, prompt expansion, enhanced thinking mode, and smart duration."
+                            mLower.contains("wan-3.0/image-to-video") ->
+                                "Alibaba's Wan 3.1 image-to-video engine — animate start and optional end frames with native audio, prompt expansion, thinking mode, and smart duration."
+                            mLower.contains("wan-3.0") ->
+                                "Alibaba's Wan 3.0 text-to-video engine with native audio, intelligent prompt expansion, enhanced thinking mode, and smart duration."
+                            mLower.contains("happy-horse/v1.1") ->
+                                "Alibaba's Happy Horse v1.1 text-to-video model — generate 720p or 1080p videos (3–15s) across 9 aspect ratios including 21:9, 9:21, 5:4, and 4:5."
                             mLower.contains("happy-horse") -> {
                                 if (uiState.selectedVideoMode == "Image to Video") {
                                     "Alibaba's #1-ranked Happy Horse 1.0 — generate 1080p video with synchronized native audio and multilingual lip-sync from text prompts or images"
@@ -8677,7 +8683,7 @@ fun EddieVideoGeneratorView(
                                     else -> null
                                 }
 
-                                if (uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Veo" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "PixVerse" && uiState.selectedVideoProvider != "Alibaba" && uiState.selectedVideoProvider != "Minimax" && !uiState.selectedVideoModel.lowercase().contains("minimax") && !uiState.selectedVideoModel.contains("grok-imagine-video") && !uiState.selectedVideoModel.contains("luma") && !uiState.selectedVideoModel.contains("wan") && !uiState.selectedVideoModel.contains("happy-horse")) {
+                                if (uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Veo" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "PixVerse" && uiState.selectedVideoProvider != "Alibaba" && uiState.selectedVideoProvider != "Minimax" && !uiState.selectedVideoModel.lowercase().contains("minimax") && !uiState.selectedVideoModel.contains("grok-imagine-video") && !uiState.selectedVideoModel.contains("luma") && !uiState.selectedVideoModel.contains("happy-horse") && !uiState.selectedVideoModel.contains("wan-3.0")) {
                                     Text(
                                         text = if (actualKlingId != null) "${uiState.selectedVideoModel} ($actualKlingId)" else uiState.selectedVideoModel,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -8729,7 +8735,7 @@ fun EddieVideoGeneratorView(
                     }
 
                     Text(
-                        text = if (uiState.selectedVideoProvider == "Kling" || uiState.selectedVideoProvider == "Bytedance" || uiState.selectedVideoProvider == "PixVerse" || uiState.selectedVideoProvider == "Xai") "Accepts: .jpg/.png up to 10MB" else "Accepts: .jpg/.png up to 10MB matching chosen aspect ratio ($selectedAspectRatio)",
+                        text = if (uiState.selectedVideoProvider == "Kling" || uiState.selectedVideoProvider == "Bytedance" || uiState.selectedVideoProvider == "PixVerse" || uiState.selectedVideoProvider == "Xai" || uiState.selectedVideoProvider == "Alibaba") "Accepts: .jpg/.png up to 10MB" else "Accepts: .jpg/.png up to 10MB matching chosen aspect ratio ($selectedAspectRatio)",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
@@ -9679,7 +9685,7 @@ fun EddieVideoGeneratorView(
             }
         }
 
-    if (isFalVeo3 || isFalVeo3FastModel || isKlingV26Pro || isKlingV3Standard || isKlingV3Pro || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k || isBytedance || uiState.selectedVideoProvider == "PixVerse") {
+    if (isFalVeo3 || isFalVeo3FastModel || isKlingV26Pro || isKlingV3Standard || isKlingV3Pro || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k || isBytedance || uiState.selectedVideoProvider == "PixVerse" || (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0"))) {
             Column {
                 Text(
                     text = "Generate Audio",
@@ -9698,6 +9704,13 @@ fun EddieVideoGeneratorView(
                 } else if (uiState.selectedVideoProvider == "PixVerse") {
                     Text(
                         text = "Generate immersive sound effects, background soundtracks, or atmospheric audio synchronized directly with your video flow.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                } else if (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
+                    Text(
+                        text = "Include generated audio synchronized with your video.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -9946,26 +9959,28 @@ fun EddieVideoGeneratorView(
             )
         }
 
-        if (isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.5") || uiState.selectedVideoModel.lowercase().trim().contains("wan-25-preview") || uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.6") || uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.7") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse"))) {
+        if (isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") || uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0"))) {
+            val mLowerCard = uiState.selectedVideoModel.lowercase().trim()
+            val isWan31ImageToVideo = mLowerCard.contains("wan-3.0/image-to-video")
+            val isWan30Prime = mLowerCard.contains("wan-3.0-prime")
+            val isWan30 = mLowerCard.contains("wan-3.0") && !isWan30Prime && !isWan31ImageToVideo
+            val isHappyHorse11 = mLowerCard.contains("happy-horse/v1.1")
             AlibabaWanParametersCard(
-                selectedModel = uiState.selectedVideoModel,
-                selectedVideoMode = uiState.selectedVideoMode,
-                negativePromptText = negativePromptText,
-                onNegativePromptTextChange = { negativePromptText = it },
+                isWan30 = isWan30,
+                isWan30Prime = isWan30Prime,
+                isWan31ImageToVideo = isWan31ImageToVideo,
+                isHappyHorse11 = isHappyHorse11,
                 enhancePrompt = enhancePrompt,
                 onEnhancePromptChange = { enhancePrompt = it },
+                enableThinking = wanEnableThinking,
+                onEnableThinkingChange = { wanEnableThinking = it },
                 seedText = seedText,
                 onSeedTextChange = { seedText = it },
                 autoFix = autoFix,
                 onAutoFixChange = { autoFix = it },
-                alibabaAudioUrl = alibabaAudioUrl,
-                onAlibabaAudioUrlChange = { alibabaAudioUrl = it },
-                wanMultiShots = wanMultiShots,
-                onWanMultiShotsChange = { wanMultiShots = it },
-                wanEndImageUrl = wanEndImageUrl,
-                onWanEndImageUrlChange = { wanEndImageUrl = it },
-                wanVideoUrl = wanVideoUrl,
-                onWanVideoUrlChange = { wanVideoUrl = it }
+                showEndImageUrl = isWan31ImageToVideo,
+                endImageUrl = alibabaEndImageUrl,
+                onEndImageUrlChange = { alibabaEndImageUrl = it }
             )
         }
 
@@ -10086,15 +10101,14 @@ fun EddieVideoGeneratorView(
 
                 val finalSeed = seedText.trim().toIntOrNull()
                 
-                val isWan27 = isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.7")
                 val endImgParam = if ((isKlingV3Standard || isKlingV3Pro || isKlingV25TurboPro || isKlingO3Standard || isKlingO3Pro || isKlingO3_4k) && klingEndImageUrl.isNotBlank()) {
                     klingEndImageUrl
                 } else if (isKlingV26Pro && klingV26EndImageUrl.isNotBlank()) {
                     klingEndImageUrl
-                } else if (isWan27 && wanEndImageUrl.isNotBlank()) {
-                    wanEndImageUrl
                 } else if ((uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video") && minimaxEndImageUrl.isNotBlank()) {
                     minimaxEndImageUrl
+                } else if (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video") && alibabaEndImageUrl.isNotBlank()) {
+                    alibabaEndImageUrl
                 } else {
                     null
                 }
@@ -10150,9 +10164,10 @@ fun EddieVideoGeneratorView(
                     lumaLoop,
                     lumaHdr,
                     lumaExrExport,
-                    alibabaAudioUrl,
-                    wanMultiShots,
-                    if (isWan27) wanVideoUrl else null,
+                    "",
+                    false,
+                    null,
+                    wanEnableThinking,
                     hunyuanInferenceSteps,
                     hunyuanFrames
                 )
@@ -14442,17 +14457,12 @@ fun getLumaVideoCostHint(
         (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" -> "For each second of video generated, it will cost 30 token /sec. A single 6 second video will cost 130 token /video."
         (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" -> "For each second of video generated, it will cost 20 token /sec. A single 6 second video will cost 80 token /video."
         (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" -> "For each second of video generated at 768P, it will cost 20 token /sec. For each second of video generated at 512P, it will cost roughly 15 token /sec. A single 6 second 768p video will cost 75 token /video"
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime") -> "Billing is calculated per second of video generated: 25 token at 480p, 65 token at 720p, or 115 token at 1080p. Pricing is subject to change."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video") -> "For every second of video you generate, you will be charged 20 token 480p, 35 token 720p, or 60 token 1080p. Pricing is subject to change."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0") -> "For every second of video you generate, you will be charged 20 token 480p, 50 token 720p, or 100 token 1080p. Pricing is subject to change."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1") -> "For every second of 720p video you generate, you will be charged 50 tokens/second. For 1080p video you will be charged 75 tokens/second."
         isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") -> "For every second of 720p video you generate, you will be charged 45 tokens/second. For 1080p video you will be charged 80 tokens/second."
-        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.7") -> "Your request will cost 35 token per second for 720p resolution. For 1080p your request will cost 45 token per second."
-        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.6") -> "Your request will cost 35 token per second for 720p, 45 token per second for 1080p."
-        isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("wan/v2.5") || uiState.selectedVideoModel.lowercase().trim().contains("wan-25-preview")) -> {
-            if (uiState.selectedVideoMode == "Image to Video") {
-                "Your request will cost 25 token per second for 480p, 35 token per second for 720p, 45 token per second for 1080p."
-            } else {
-                "Your request will cost 20 token per second for 480p, 35 token per second for 720p, 45 token per second for 1080p."
-            }
-        }
-        isAlibabaVideo -> "For a 5s Alibaba Wan video, your request will cost 125 tokens. For a 10s video, it will cost 250 tokens."
+        isAlibabaVideo -> "For every second of 720p video you generate, you will be charged 45 tokens/second. For 1080p video you will be charged 80 tokens/second."
         isLumaRayVideo && uiState.selectedVideoMode == "Image to Video" -> "For 5s video your request will cost 45 token for 540p, 85 token for 720p and 310 token for 1080p. 10s is not available for image-to-video (start-frame requirement). HDR (5s) costs 160 token at 720p and 610 token at 1080p; HDR + EXR (5s) costs 235 token at 720p and 920 token at 1080p (540p not available in HDR). For 275 token you can run this model approximately 6 times (540p/5s)."
         isLumaRayVideo -> "For 5s video your request will cost 150 token for 540p, 275 token for 720p and 525 token for 1080p. For 10s, 275 token at 540p, 525 token at 720p and 1100 token at 1080p. For 275 token you can run this model approximately 2 times (540p/5s)"
         isGrokImagineVideo -> "For 6s 480p video your request will cost 85 token. At an output resolution of 480p every second costs 20 token, 720p costs 25 token, and 1080p costs 35 token."

@@ -1728,7 +1728,7 @@ class ChatViewModel(
                 "Kling" -> "kling"
                 "PixVerse" -> "fal-ai/pixverse/v6/text-to-video"
                 "Xai" -> "xai/grok-imagine-video/text-to-video"
-                "Alibaba" -> "fal-ai/wan-25-preview/text-to-video"
+                "Alibaba" -> "alibaba/happy-horse/text-to-video"
                 "Minimax" -> "fal-ai/minimax/hailuo-02/standard/text-to-video"
                 else -> "Sora 2"
             }
@@ -1741,7 +1741,7 @@ class ChatViewModel(
                 "Kling" -> "klingImage"
                 "PixVerse" -> "fal-ai/pixverse/v6/image-to-video"
                 "Xai" -> "xai/grok-imagine-video/image-to-video"
-                "Alibaba" -> "fal-ai/wan-25-preview/image-to-video"
+                "Alibaba" -> "alibaba/happy-horse/image-to-video"
                 "Minimax" -> "fal-ai/minimax/hailuo-02/standard/image-to-video"
                 else -> "fal-ai/veo3.1/lite"
             }
@@ -2619,20 +2619,37 @@ class ChatViewModel(
         return when (provider) {
             "Alibaba" -> {
                 val secClean = duration.replace("s", "").replace(" seconds", "").trim()
-                val seconds = secClean.toIntOrNull() ?: 5
-                if (modelLower.contains("wan/v2.6") || modelLower.contains("wan/v2.7")) {
+                val isSmartDuration = secClean.equals("Smart (Auto)", ignoreCase = true) || secClean.equals("smart", ignoreCase = true) || secClean.equals("null", ignoreCase = true)
+                val seconds = if (isSmartDuration) 5 else (secClean.toIntOrNull() ?: 5)
+                if (modelLower.contains("wan-3.0-prime")) {
                     val rate = when (resolution.lowercase().trim()) {
-                        "720p" -> 35.0
-                        "1080p" -> 45.0
-                        else -> 45.0
+                        "480p" -> 25.0
+                        "720p" -> 65.0
+                        "1080p" -> 115.0
+                        else -> 115.0
                     }
                     seconds * rate
-                } else if (modelLower.contains("wan/v2.5") || modelLower.contains("wan-25-preview")) {
+                } else if (modelLower.contains("wan-3.0/image-to-video")) {
                     val rate = when (resolution.lowercase().trim()) {
-                        "480p" -> if (modelLower.contains("image-to-video")) 25.0 else 20.0
+                        "480p" -> 20.0
                         "720p" -> 35.0
-                        "1080p" -> 45.0
-                        else -> 35.0
+                        "1080p" -> 60.0
+                        else -> 60.0
+                    }
+                    seconds * rate
+                } else if (modelLower.contains("wan-3.0")) {
+                    val rate = when (resolution.lowercase().trim()) {
+                        "480p" -> 20.0
+                        "720p" -> 50.0
+                        "1080p" -> 100.0
+                        else -> 100.0
+                    }
+                    seconds * rate
+                } else if (modelLower.contains("happy-horse/v1.1")) {
+                    val rate = when (resolution.lowercase().trim()) {
+                        "720p" -> 50.0
+                        "1080p" -> 75.0
+                        else -> 75.0
                     }
                     seconds * rate
                 } else if (modelLower.contains("happy-horse")) {
@@ -3923,6 +3940,7 @@ class ChatViewModel(
         alibabaAudioUrl: String? = null,
         alibabaMultiShots: Boolean = true,
         alibabaVideoUrl: String? = null,
+        alibabaEnableThinking: Boolean = false,
         hunyuanInferenceSteps: Int = 28,
         hunyuanFrames: Int = 121,
         onSubscriptionRequired: () -> Unit,
@@ -3968,7 +3986,7 @@ class ChatViewModel(
         val isProOpenAiSize = provider == "OpenAI" && resolution in setOf("1024x1792", "1792x1024", "1080x1920", "1920x1080")
         val isProAspectRatio = when {
             modelLower.contains("hunyuan") -> aspectRatio == "9:16"
-            modelLower.contains("wan/v2.6") || modelLower.contains("wan/v2.7") || modelLower.contains("happy-horse") -> false
+            modelLower.contains("happy-horse") || modelLower.contains("wan-3.0") -> false
             provider == "OpenAI" -> false
             provider == "Bytedance" -> aspectRatio == "9:16"
             else -> aspectRatio in setOf("9:16", "21:9", "2:3")
@@ -3987,7 +4005,6 @@ class ChatViewModel(
         val durSecs = Regex("\\d+").find(duration)?.value?.toIntOrNull()
         val isProDuration = when {
             modelLower.contains("luma/agent/ray") && _uiState.value.selectedVideoMode == "Text to Video" -> durSecs != null && durSecs >= 10
-            modelLower.contains("wan/v2.6") || modelLower.contains("wan/v2.5") || modelLower.contains("wan-25") -> durSecs != null && durSecs >= 10
             modelLower.contains("grok-imagine-video") -> durSecs != null && durSecs > 6
             provider == "Kling" -> durSecs != null && durSecs > 5
             provider == "Bytedance" -> durSecs != null && durSecs > 10
@@ -4269,91 +4286,14 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
-                    } else if (provider == "Alibaba" && modelLower.contains("wan/v2.7")) {
-                        val isImage = modelLower.contains("image-to-video")
-                        val typeStr = if (isImage) "Image-to-Video" else "Text-to-Video"
-                        val customLog = StringBuilder("> [Alibaba Wan 2.7 $typeStr Input Schema Details]\n")
-                        if (isImage) {
-                            customLog.append("  - prompt: ${prompt.trim()} (string: Text prompt describing the desired video. Max 5000 characters.)\n")
-                            customLog.append("  - image_url: ${imageUrl ?: "null"} (string: URL of the first frame image. Formats: JPEG, JPG, PNG, BMP, WEBP. Max 20 MB.)\n")
-                            customLog.append("  - end_image_url: ${endImageUrl ?: "null"} (string: URL of the last frame image for first-and-last-frame-to-video. Same constraints as image_url.)\n")
-                            customLog.append("  - video_url: ${alibabaVideoUrl ?: "null"} (string: URL of a video clip to continue from. Format: MP4, MOV. Duration: 2-10s. Max 100 MB. Cannot be combined with image_url.)\n")
-                            customLog.append("  - audio_url: ${alibabaAudioUrl ?: "null"} (string: URL of driving audio. Supports WAV and MP3. Duration: 2-30s. Max 15 MB.)\n")
-                            customLog.append("  - resolution: $resolution (ResolutionEnum: Output video resolution tier. Default value: \"1080p\"\nPossible enum values: 720p, 1080p)\n")
-                            customLog.append("  - duration: $duration (DurationEnum: Output video duration in seconds (2-15). Default value: \"5\"\nPossible enum values: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\n")
-                            customLog.append("  - negative_prompt: $negativePrompt (string: Content to avoid in the video. Max 500 characters.)\n")
-                            customLog.append("  - enable_prompt_expansion: $enhancePrompt (boolean: Enable intelligent prompt rewriting. Default value: true)\n")
-                            customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility (0-2147483647).)\n")
-                            customLog.append("  - enable_safety_checker: $autoFix (boolean: Enable content moderation for input and output. Default value: true)\n")
-                        } else {
-                            customLog.append("  - prompt: ${prompt.trim()} (string: Text prompt describing the desired video. Max 5000 characters.)\n")
-                            customLog.append("  - audio_url: ${alibabaAudioUrl ?: "null"} (string: URL of driving audio. Supports WAV and MP3. Duration: 3-30s. Max 15 MB. If not provided, the model auto-generates matching background music.)\n")
-                            customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: Aspect ratio of the generated video. Default value: \"16:9\". Possible enum values: 16:9, 9:16, 1:1, 4:3, 3:4)\n")
-                            customLog.append("  - resolution: $resolution (ResolutionEnum: Output video resolution tier. Default value: \"1080p\". Possible enum values: 720p, 1080p)\n")
-                            customLog.append("  - duration: $duration (DurationEnum: Output video duration in seconds (2-15). Default value: \"5\". Possible enum values: 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\n")
-                            customLog.append("  - negative_prompt: $negativePrompt (string: Content to avoid in the video. Max 500 characters.)\n")
-                            customLog.append("  - enable_prompt_expansion: $enhancePrompt (boolean: Enable intelligent prompt rewriting. Default value: true)\n")
-                            customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility (0-2147483647).)\n")
-                            customLog.append("  - enable_safety_checker: $autoFix (boolean: Enable content moderation for input and output. Default value: true)\n")
-                        }
-                        _uiState.update { state ->
-                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
-                        }
-                    } else if (provider == "Alibaba" && modelLower.contains("wan/v2.6")) {
-                        val isImage = modelLower.contains("image-to-video")
-                        val typeStr = if (isImage) "Image-to-Video" else "Text-to-Video"
-                        val customLog = StringBuilder("> [Alibaba Wan 2.6 $typeStr Input Schema Details]\n")
-                        if (isImage) {
-                            customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt describing the desired video motion. Max 1500 characters.)\n")
-                            customLog.append("  - image_url: ${imageUrl ?: "null"} (string: URL of the image to use as the first frame. Must be publicly accessible or base64 data URI. Image dimensions must be between 240 and 7680.)\n")
-                            customLog.append("  - audio_url: ${alibabaAudioUrl ?: "null"} (string: URL of the audio to use as the background music. Must be publicly accessible. Limit handling: If the audio duration exceeds the duration value (5, 10, or 15 seconds), the audio is truncated to the first N seconds, and the rest is discarded. If the audio is shorter than the video, the remaining part of the video will be silent. For example, if the audio is 3 seconds long and the video duration is 5 seconds, the first 3 seconds of the output video will have sound, and the last 2 seconds will be silent.\nFormat: WAV, MP3.\nDuration: 3 to 30 s.\nFile size: Up to 15 MB.)\n")
-                            customLog.append("  - resolution: $resolution (ResolutionEnum: Video resolution. Valid values: 720p, 1080p Default value: \"1080p\"\nPossible enum values: 720p, 1080p)\n")
-                            customLog.append("  - duration: $duration (DurationEnum: Duration of the generated video in seconds. Choose between 5, 10 or 15 seconds. Default value: \"5\"\nPossible enum values: 5, 10, 15)\n")
-                            customLog.append("  - negative_prompt: $negativePrompt (string: Negative prompt to describe content to avoid. Max 500 characters. Default value: \"\")\n")
-                            customLog.append("  - enable_prompt_expansion: $enhancePrompt (boolean: Whether to enable prompt rewriting using LLM. Default value: true)\n")
-                            customLog.append("  - multi_shots: $alibabaMultiShots (boolean: When true, enables intelligent multi-shot segmentation. Only active when enable_prompt_expansion is True. Set to false for single-shot generation.)\n")
-                            customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility. If None, a random seed is chosen.)\n")
-                            customLog.append("  - enable_safety_checker: $autoFix (boolean: If set to true, the safety checker will be enabled. Default value: true)\n")
-                        } else {
-                            customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt for video generation. Supports Chinese and English, max 1500 characters. For multi-shot videos, use format: 'Overall description. First shot [0-3s] content. Second shot [3-5s] content.')\n")
-                            customLog.append("  - audio_url: ${alibabaAudioUrl ?: "null"} (string: URL of the audio to use as the background music. Must be publicly accessible. Limit handling: If the audio duration exceeds the duration value (5, 10, or 15 seconds), the audio is truncated to the first N seconds, and the rest is discarded. If the audio is shorter than the video, the remaining part of the video will be silent. Format: WAV, MP3. Duration: 3 to 30 s. File size: Up to 15 MB.)\n")
-                            customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: The aspect ratio of the generated video. Wan 2.6 supports additional ratios. Default value: \"16:9\". Possible enum values: 16:9, 9:16, 1:1, 4:3, 3:4)\n")
-                            customLog.append("  - resolution: $resolution (ResolutionEnum: Video resolution tier. Default value: \"1080p\". Possible enum values: 720p, 1080p)\n")
-                            customLog.append("  - duration: $duration (DurationEnum: Duration of the generated video in seconds. Choose between 5, 10, or 15 seconds. Default value: \"5\". Possible enum values: 5, 10, 15)\n")
-                            customLog.append("  - negative_prompt: $negativePrompt (string: Negative prompt to describe content to avoid. Max 500 characters. Default value: \"\")\n")
-                            customLog.append("  - enable_prompt_expansion: $enhancePrompt (boolean: Whether to enable prompt rewriting using LLM. Improves results for short prompts but increases processing time. Default value: true)\n")
-                            customLog.append("  - multi_shots: true (boolean: When true, enables intelligent multi-shot segmentation for coherent narrative videos. Only active when enable_prompt_expansion is True. Set to false for single-shot generation. Default value: true)\n")
-                            customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility. If None, a random seed is chosen.)\n")
-                            customLog.append("  - enable_safety_checker: $autoFix (boolean: If set to true, the safety checker will be enabled. Default value: true)\n")
-                        }
-                        _uiState.update { state ->
-                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
-                        }
-                    } else if (provider == "Alibaba" && (modelLower.contains("wan/v2.5") || modelLower.contains("wan-25-preview"))) {
-                        val isImage = modelLower.contains("image-to-video")
-                        val typeStr = if (isImage) "Image-to-Video" else "Text-to-Video"
-                        val customLog = StringBuilder("> [Alibaba Wan 2.5 $typeStr Input Schema Details]\n")
-                        if (isImage) {
-                            customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt describing the desired video motion. Max 1500 characters.)\n")
-                            customLog.append("  - image_url: ${imageUrl ?: "null"} (string: URL of the image to use as the first frame. Must be publicly accessible or base64 data URI.)\n")
-                            customLog.append("  - audio_url: ${alibabaAudioUrl ?: "null"} (string: URL of the audio to use as the background music. Must be publicly accessible. Limit handling: If the audio duration exceeds the duration value (5 or 10 seconds), the audio is truncated to the first 5 or 10 seconds, and the rest is discarded. If the audio is shorter than the video, the remaining part of the video will be silent. For example, if the audio is 3 seconds long and the video duration is 5 seconds, the first 3 seconds of the output video will have sound, and the last 2 seconds will be silent.\nFormat: WAV, MP3.\nDuration: 3 to 30 s.\nFile size: Up to 15 MB.)\n")
-                            customLog.append("  - resolution: $resolution (ResolutionEnum: Video resolution. Valid values: 480p, 720p, 1080p Default value: \"1080p\"\nPossible enum values: 480p, 720p, 1080p)\n")
-                            customLog.append("  - duration: $duration (DurationEnum: Duration of the generated video in seconds. Choose between 5 or 10 seconds. Default value: \"5\"\nPossible enum values: 5, 10)\n")
-                            customLog.append("  - negative_prompt: $negativePrompt (string: Negative prompt to describe content to avoid. Max 500 characters.)\n")
-                            customLog.append("  - enable_prompt_expansion: $enhancePrompt (boolean: Whether to enable prompt rewriting using LLM. Default value: true)\n")
-                            customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility. If None, a random seed is chosen.)\n")
-                            customLog.append("  - enable_safety_checker: $autoFix (boolean: If set to true, the safety checker will be enabled. Default value: true)\n")
-                        } else {
-                            customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt for video generation. Supports Chinese and English, max 1500 characters.)\n")
-                            customLog.append("  - audio_url: ${alibabaAudioUrl ?: "null"} (string: URL of the audio to use as the background music. Must be publicly accessible.)\n")
-                            customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: The aspect ratio of the generated video. Default value: \"16:9\". Possible enum values: 16:9, 9:16, 1:1)\n")
-                            customLog.append("  - resolution: $resolution (ResolutionEnum: Video resolution tier. Default value: \"1080p\". Possible enum values: 480p, 720p, 1080p)\n")
-                            customLog.append("  - duration: $duration (DurationEnum: Duration of the generated video in seconds. Choose between 5 or 10 seconds. Default value: \"5\". Possible enum values: 5, 10)\n")
-                            customLog.append("  - negative_prompt: $negativePrompt (string: Negative prompt to describe content to avoid. Max 500 characters.)\n")
-                            customLog.append("  - enable_prompt_expansion: $enhancePrompt (boolean: Whether to enable prompt rewriting using LLM. Default value: true)\n")
-                            customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility. If None, a random seed is chosen.)\n")
-                            customLog.append("  - enable_safety_checker: $autoFix (boolean: If set to true, the safety checker will be enabled. Default value: true)\n")
-                        }
+                    } else if (provider == "Alibaba" && modelLower.contains("happy-horse/v1.1")) {
+                        val customLog = StringBuilder("> [Alibaba Happy Horse v1.1 Text-to-Video Input Schema Details]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: Text prompt describing the desired video. Max 2500 characters.)\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: Aspect ratio of the generated video. Default value: \"16:9\". Possible enum values: 16:9, 9:16, 1:1, 4:3, 3:4, 21:9, 9:21, 5:4, 4:5)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: Output video resolution tier. Default value: \"1080p\". Possible enum values: 720p, 1080p)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Output video duration in seconds (3-15). Default value: \"5\". Possible enum values: 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\n")
+                        customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility (0-2147483647).)\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Enable content moderation for input and output. Disabling it requires account authorization; unauthorized requests are always checked. Default value: true)\n")
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
@@ -4379,7 +4319,32 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
-                    } else if (provider == "Alibaba" || modelLower.contains("wan") || modelLower.contains("happy-horse")) {
+                    } else if (provider == "Alibaba" && modelLower.contains("wan-3.0")) {
+                        val durLog = if (duration.equals("Smart (Auto)", ignoreCase = true)) "null (smart duration)" else duration
+                        val isI2V = modelLower.contains("image-to-video")
+                        val modelTitle = when {
+                            isI2V -> "Alibaba Wan 3.1 Image-to-Video"
+                            modelLower.contains("wan-3.0-prime") -> "Alibaba Wan 3.0 Prime Text-to-Video"
+                            else -> "Alibaba Wan 3.0 Text-to-Video"
+                        }
+                        val customLog = StringBuilder("> [$modelTitle Input Schema Details]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: Text prompt for the generated video.)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: Output video resolution tier. Default: \"1080p\". Values: 480p, 720p, 1080p)\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: Output aspect ratio, or adaptive selection. Default: \"adaptive\". Values: adaptive, 16:9, 4:3, 1:1, 3:4, 9:16)\n")
+                        customLog.append("  - duration: $durLog (integer|null: Output duration in seconds, or null for smart duration. Default: 5)\n")
+                        customLog.append("  - audio: ${generateAudio.trim().lowercase() == "on"} (boolean: Include generated audio. Default: true)\n")
+                        customLog.append("  - enable_prompt_expansion: $enhancePrompt (boolean: Enable intelligent prompt rewriting. Default: true)\n")
+                        customLog.append("  - enable_thinking: $alibabaEnableThinking (boolean: Enable enhanced reasoning before generation.)\n")
+                        customLog.append("  - seed: ${seed ?: "None"} (integer: Random seed for reproducibility.)\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Enable content moderation for input and output. Default: true)\n")
+                        if (isI2V) {
+                            customLog.append("  - start_image_url: ${imageUrl ?: "null"} (string: First frame of the generated video.)\n")
+                            customLog.append("  - end_image_url: ${endImageUrl ?: "None"} (string: Last frame of the generated video. Requires start_image_url.)\n")
+                        }
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Alibaba" || modelLower.contains("happy-horse")) {
                         val customLog = StringBuilder("> [Alibaba Video Generation Input Schema Details]\n")
                         customLog.append("  - prompt: ${prompt.trim()} (string: Text description of the desired video.)\n")
                         customLog.append("  - duration: $duration (string: Video length options like 5s or 10s.)\n")
@@ -4518,6 +4483,7 @@ class ChatViewModel(
                         alibabaAudioUrl = alibabaAudioUrl,
                         alibabaMultiShots = alibabaMultiShots,
                         alibabaVideoUrl = alibabaVideoUrl,
+                        alibabaEnableThinking = alibabaEnableThinking,
                         hunyuanInferenceSteps = hunyuanInferenceSteps,
                         hunyuanFrames = hunyuanFrames,
                         customBaseUrl = _uiState.value.proxyBaseUrl,
