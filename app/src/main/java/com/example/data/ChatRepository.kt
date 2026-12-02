@@ -2047,6 +2047,7 @@ class ChatRepository {
         alibabaAudioUrl: String? = null,
         alibabaMultiShots: Boolean = true,
         alibabaVideoUrl: String? = null,
+        alibabaEnableThinking: Boolean = false,
         hunyuanInferenceSteps: Int = 28,
         hunyuanFrames: Int = 121,
         customBaseUrl: String? = null,
@@ -2142,16 +2143,18 @@ class ChatRepository {
                 )
             }
 
-            val isImageToVideo = mode == "Image to Video" && (!imageUrl.isNullOrBlank() || !alibabaVideoUrl.isNullOrBlank())
+            val isImageToVideo = mode == "Image to Video" && !imageUrl.isNullOrBlank()
             val resolvedFalModelId = when {
+                actualModel.lowercase().trim().contains("happy-horse/v1.1") ->
+                    "alibaba/happy-horse/v1.1/text-to-video"
                 actualModel.lowercase().trim().contains("happy-horse") ->
                     if (isImageToVideo) "alibaba/happy-horse/image-to-video" else "alibaba/happy-horse/text-to-video"
-                actualModel.lowercase().trim().contains("wan/v2.7") ->
-                    if (isImageToVideo) "fal-ai/wan/v2.7/image-to-video" else "fal-ai/wan/v2.7/text-to-video"
-                actualModel.lowercase().trim().contains("wan/v2.6") ->
-                    if (isImageToVideo) "fal-ai/wan/v2.6/image-to-video" else "fal-ai/wan/v2.6/text-to-video"
-                actualModel.lowercase().trim().contains("wan/v2.5") || actualModel.lowercase().trim().contains("wan-25-preview") ->
-                    if (isImageToVideo) "fal-ai/wan-25-preview/image-to-video" else "fal-ai/wan-25-preview/text-to-video"
+                actualModel.lowercase().trim().contains("wan-3.0-prime") ->
+                    "alibaba/wan-3.0-prime/text-to-video"
+                actualModel.lowercase().trim().contains("wan-3.0/image-to-video") ->
+                    "alibaba/wan-3.0/image-to-video"
+                actualModel.lowercase().trim().contains("wan-3.0") ->
+                    if (isImageToVideo) "alibaba/wan-3.0/image-to-video" else "alibaba/wan-3.0/text-to-video"
                 actualModel.lowercase().trim().contains("sora-2-pro") ->
                     if (isImageToVideo) "fal-ai/sora-2/image-to-video/pro" else "fal-ai/sora-2/text-to-video/pro"
                 actualModel.lowercase().trim().contains("sora-2") ->
@@ -2167,7 +2170,7 @@ class ChatRepository {
             val isPixVerse = actualModel.contains("pixverse")
             val isGrokImagine = actualModel.contains("grok-imagine-video")
             val isLumaRay = actualModel.contains("luma/agent/ray") || actualModel.contains("luma-dream-machine")
-            val isAlibaba = actualModel.contains("wan") || actualModel.contains("happy-horse")
+            val isAlibaba = actualModel.contains("happy-horse") || actualModel.contains("wan-3.0")
             val isSora2 = actualModel.lowercase().trim().contains("sora-2")
             val isMinimaxHailuo = actualModel.contains("minimax/hailuo-02") || actualModel.contains("minimax/hailuo-2.3")
             
@@ -2301,7 +2304,27 @@ class ChatRepository {
                 } else if (isAlibaba) {
                     put("prompt", prompt)
                     val durClean = duration.replace("s", "").replace(" seconds", "").trim()
-                    if (actualModel.contains("happy-horse")) {
+                    if (actualModel.contains("happy-horse/v1.1")) {
+                        val durVal = (durClean.toIntOrNull() ?: 5).coerceIn(3, 15)
+                        put("duration", durVal)
+
+                        val aspectToUse = when (aspectRatio) {
+                            "16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "9:21", "5:4", "4:5" -> aspectRatio
+                            else -> "16:9"
+                        }
+                        put("aspect_ratio", aspectToUse)
+
+                        val resToUse = when (resolution) {
+                            "720p", "1080p" -> resolution
+                            else -> "1080p"
+                        }
+                        put("resolution", resToUse)
+
+                        if (seed != null) {
+                            put("seed", seed)
+                        }
+                        put("enable_safety_checker", autoFix)
+                    } else if (actualModel.contains("happy-horse")) {
                         val durVal = durClean.toIntOrNull() ?: 5
                         put("duration", durVal)
                         
@@ -2323,84 +2346,33 @@ class ChatRepository {
                             put("seed", seed)
                         }
                         put("enable_safety_checker", autoFix)
-                    } else if (actualModel.contains("wan/v2.7")) {
-                        val durVal = durClean.toIntOrNull() ?: 5
-                        put("duration", durVal)
-                        
-                        val aspectToUse = when (aspectRatio) {
-                            "16:9", "9:16", "1:1", "4:3", "3:4" -> aspectRatio
-                            else -> "16:9"
-                        }
-                        put("aspect_ratio", aspectToUse)
-                        
-                        val resToUse = when (resolution) {
-                            "720p", "1080p" -> resolution
-                            else -> "1080p"
-                        }
-                        put("resolution", resToUse)
-                        
-                        put("negative_prompt", negativePrompt)
-                        put("enable_prompt_expansion", enhancePrompt)
-                        if (seed != null) {
-                            put("seed", seed)
-                        }
-                        put("enable_safety_checker", autoFix)
-                        if (!alibabaAudioUrl.isNullOrBlank()) {
-                            put("audio_url", alibabaAudioUrl)
-                        }
-                    } else if (actualModel.contains("wan/v2.6")) {
-                        val durVal = durClean.toIntOrNull() ?: 5
-                        put("duration", durVal)
-                        
-                        if (!isImageToVideo) {
-                            val aspectToUse = when (aspectRatio) {
-                                "16:9", "9:16", "1:1", "4:3", "3:4" -> aspectRatio
-                                else -> "16:9"
-                            }
-                            put("aspect_ratio", aspectToUse)
-                        }
-                        
-                        val resToUse = when (resolution) {
-                            "720p", "1080p" -> resolution
-                            else -> "1080p"
-                        }
-                        put("resolution", resToUse)
-                        
-                        put("negative_prompt", negativePrompt)
-                        put("enable_prompt_expansion", enhancePrompt)
-                        put("multi_shots", alibabaMultiShots)
-                        if (seed != null) {
-                            put("seed", seed)
-                        }
-                        put("enable_safety_checker", autoFix)
-                        if (!alibabaAudioUrl.isNullOrBlank()) {
-                            put("audio_url", alibabaAudioUrl)
-                        }
-                    } else if (actualModel.contains("wan/v2.5") || actualModel.contains("wan-25-preview")) {
-                        val durVal = durClean.toIntOrNull() ?: 5
-                        put("duration", durVal)
-                        
-                        val aspectToUse = when (aspectRatio) {
-                            "16:9", "9:16", "1:1" -> aspectRatio
-                            else -> "16:9"
-                        }
-                        put("aspect_ratio", aspectToUse)
-                        
+                    } else if (actualModel.contains("wan-3.0")) {
                         val resToUse = when (resolution) {
                             "480p", "720p", "1080p" -> resolution
-                            else -> "720p"
+                            else -> "1080p"
                         }
                         put("resolution", resToUse)
-                        
-                        put("negative_prompt", negativePrompt)
+
+                        val aspectToUse = when (aspectRatio) {
+                            "adaptive", "16:9", "4:3", "1:1", "3:4", "9:16" -> aspectRatio
+                            else -> "adaptive"
+                        }
+                        put("aspect_ratio", aspectToUse)
+
+                        if (durClean.equals("Smart (Auto)", ignoreCase = true) || durClean.equals("smart", ignoreCase = true) || durClean.equals("null", ignoreCase = true)) {
+                            put("duration", JSONObject.NULL)
+                        } else {
+                            val durVal = durClean.toIntOrNull() ?: 5
+                            put("duration", durVal)
+                        }
+
+                        put("audio", generateAudio)
                         put("enable_prompt_expansion", enhancePrompt)
+                        put("enable_thinking", alibabaEnableThinking)
                         if (seed != null) {
                             put("seed", seed)
                         }
                         put("enable_safety_checker", autoFix)
-                        if (!alibabaAudioUrl.isNullOrBlank()) {
-                            put("audio_url", alibabaAudioUrl)
-                        }
                     } else {
                         val durationStr = if (durClean == "10") "10s" else "5s"
                         put("duration", durationStr)
@@ -2411,28 +2383,26 @@ class ChatRepository {
                         put("aspect_ratio", aspectToUse)
                     }
                     
-                    if (isImageToVideo) {
-                        if (actualModel.contains("wan/v2.7")) {
-                            if (!alibabaVideoUrl.isNullOrBlank()) {
-                                put("video_url", alibabaVideoUrl)
-                            } else if (!imageUrl.isNullOrBlank()) {
-                                onLogMessage("> Resolving reference image to web-compatible format...\n")
-                                val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl)
-                                onLogMessage("> Image size/format resolved successfully! Binding to payload.\n")
-                                put("image_url", resolvedImg)
-                            }
-                            if (!endImageUrl.isNullOrBlank()) {
-                                onLogMessage("> Resolving end image to web-compatible format...\n")
-                                val resolvedEndImg = resolveImageToDataUrlOrKeep(endImageUrl)
-                                onLogMessage("> End image resolved successfully! Binding to payload.\n")
-                                put("end_image_url", resolvedEndImg)
-                            }
-                        } else {
-                            onLogMessage("> Resolving reference image to web-compatible format...\n")
-                            val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl!!)
-                            onLogMessage("> Image size/format resolved successfully! Binding to payload.\n")
-                            put("image_url", resolvedImg)
+                    if (actualModel.contains("wan-3.0/image-to-video") || (isImageToVideo && actualModel.contains("wan-3.0"))) {
+                        val startImg = startImageUrl?.takeIf { it.isNotBlank() } ?: imageUrl
+                        if (startImg.isNullOrBlank()) {
+                            throw Exception("Start image (start_image_url) is required for Wan 3.1 Image-to-Video. Please select or upload a reference image.")
                         }
+                        onLogMessage("> Resolving start frame image to web-compatible format...\n")
+                        val resolvedStartImg = resolveImageToDataUrlOrKeep(startImg)
+                        onLogMessage("> Start image resolved successfully! Binding to payload as start_image_url.\n")
+                        put("start_image_url", resolvedStartImg)
+                        if (!endImageUrl.isNullOrBlank()) {
+                            onLogMessage("> Resolving end frame image to web-compatible format...\n")
+                            val resolvedEndImg = resolveImageToDataUrlOrKeep(endImageUrl)
+                            onLogMessage("> End image resolved successfully! Binding to payload as end_image_url.\n")
+                            put("end_image_url", resolvedEndImg)
+                        }
+                    } else if (isImageToVideo) {
+                        onLogMessage("> Resolving reference image to web-compatible format...\n")
+                        val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl!!)
+                        onLogMessage("> Image size/format resolved successfully! Binding to payload.\n")
+                        put("image_url", resolvedImg)
                     }
                 } else if (isLumaRay) {
                     put("prompt", prompt)
