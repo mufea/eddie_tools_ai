@@ -210,20 +210,20 @@ object ElevenLabsMusicSpec {
             val needsStarterStyles = index == 0 && chunk.positiveStyles.size < RECOMMENDED_EARLY_STYLES_COUNT
 
             if (emptyText) {
-                errors.add("Chunk #$chunkNum: text cannot be empty (include a [Section] tag or lyrics).")
+                errors.add("Chunk #$chunkNum: Text cannot be empty (include a [Section] tag or lyrics).")
             }
             if (invalidDuration) {
-                errors.add("Chunk #$chunkNum: duration_ms must be between 3,000 and 120,000 ms.")
+                errors.add("Chunk #$chunkNum: Duration (ms) must be between 3,000 and 120,000 ms.")
             }
             if (tooManyPos) {
-                errors.add("Chunk #$chunkNum: positive_styles cannot exceed $MAX_STYLES_PER_LIST items.")
+                errors.add("Chunk #$chunkNum: Positive Styles cannot exceed $MAX_STYLES_PER_LIST items.")
             }
             if (tooManyNeg) {
-                errors.add("Chunk #$chunkNum: negative_styles cannot exceed $MAX_STYLES_PER_LIST items.")
+                errors.add("Chunk #$chunkNum: Negative Styles cannot exceed $MAX_STYLES_PER_LIST items.")
             }
 
             if (needsStarterStyles) {
-                warnings.add("Chunk #1 sets overall tone & genre — aim for 6-7+ positive_styles.")
+                warnings.add("Chunk #1 sets overall tone & genre — aim for 6-7+ Positive Styles.")
             }
             if (missingSection) {
                 warnings.add("Chunk #$chunkNum: consider starting with a [Section] tag like [Verse 1] or [Chorus].")

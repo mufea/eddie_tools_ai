@@ -168,11 +168,11 @@ fun ElevenLabsCompositionPlanEditor(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "• Chunk #1 sets the overall tone & genre — aim for 6–7+ positive_styles (append 'great production quality').\n" +
+                                text = "• Chunk #1 sets the overall tone & genre — aim for 6–7+ Positive Styles (append 'great production quality').\n" +
                                     "• Section names in square brackets: [Verse 1], [Chorus], [Bridge]\n" +
                                     "• Lyrics separated by line breaks; phonetic sounds in parentheses: (hmmm hmmm), (ooh)\n" +
                                     "• Short inline cues in curly braces: {guitar solo}, {scratching}, {instrumental break}\n" +
-                                    "• Broad traits (vocal style, genre, instruments) go in positive_styles, not parentheses.",
+                                    "• Broad traits (vocal style, genre, instruments) go in Positive Styles, not parentheses.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

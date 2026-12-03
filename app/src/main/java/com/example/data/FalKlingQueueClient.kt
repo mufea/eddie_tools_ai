@@ -254,11 +254,95 @@ class FalKlingQueueClient {
         }
         val isKlingV4Flash = modelId.lowercase().contains("kling/v4/flash")
         val isKlingV4 = modelId.lowercase().contains("kling/v4") && !isKlingV4Flash
-        val isKlingO1 = modelId.lowercase().contains("kling-video/o1")
+        val modelLower = modelId.lowercase()
+        val isKlingO1StandardReference = modelLower.contains("kling-video/o1/standard/reference-to-video")
+        val isKlingO1Reference = modelLower.contains("kling-video/o1/reference-to-video") || isKlingO1StandardReference
+        val isKlingO1 = modelLower.contains("kling-video/o1") && !isKlingO1Reference
+        val o1RefLabel = if (isKlingO1StandardReference) "Kling O1 Standard Reference" else "Kling O1 Reference"
+        val isO34kReference = modelLower.contains("o3/4k/reference-to-video")
+        val isO3Reference = modelLower.contains("o3/pro/reference-to-video") || modelLower.contains("o3/standard/reference-to-video") || isO34kReference
+        val o3ReferenceLabel = when {
+            isO34kReference -> "Kling O3 4K Reference"
+            modelLower.contains("o3/standard/reference-to-video") -> "Kling O3 Standard Reference"
+            else -> "Kling O3 Pro Reference"
+        }
+        val o3MaxRefAssets = if (isO34kReference) 7 else 4
 
         val requestJson = JSONObject().apply {
             put("model", modelId)
-            if (isKlingO1) {
+            if (isKlingO1Reference) {
+                put("enable_safety_checker", enableSafetyChecker)
+                if (prompt.isBlank()) {
+                    throw IllegalArgumentException("Prompt is required for $o1RefLabel.")
+                }
+                put("prompt", prompt)
+
+                val resolvedElementsArr = org.json.JSONArray()
+                if (!elementsJson.isNullOrBlank()) {
+                    try {
+                        val rawElements = org.json.JSONArray(elementsJson)
+                        for (i in 0 until rawElements.length()) {
+                            val rawObj = rawElements.optJSONObject(i) ?: continue
+                            val rawFrontal = rawObj.optString("frontal_image_url").ifBlank {
+                                rawObj.optString("frontalImage").ifBlank { rawObj.optString("frontal_image") }
+                            }.trim()
+                            if (rawFrontal.isBlank()) {
+                                throw IllegalArgumentException("Frontal image URL is required for @Element${i + 1} in $o1RefLabel.")
+                            }
+                            onLog("> [$o1RefLabel] Resolving @Element${i + 1} frontal_image_url...\n")
+                            val omniObj = JSONObject().apply {
+                                put("frontal_image_url", resolveImageToDataUrlOrKeep(rawFrontal))
+                                val rawRefs = rawObj.optJSONArray("reference_image_urls")
+                                if (rawRefs != null && rawRefs.length() > 0) {
+                                    val resolvedRefs = org.json.JSONArray()
+                                    for (j in 0 until rawRefs.length()) {
+                                        val refUrl = rawRefs.optString(j).trim()
+                                        if (refUrl.isNotEmpty()) {
+                                            resolvedRefs.put(resolveImageToDataUrlOrKeep(refUrl))
+                                        }
+                                    }
+                                    if (resolvedRefs.length() > 0) {
+                                        put("reference_image_urls", resolvedRefs)
+                                    }
+                                }
+                            }
+                            resolvedElementsArr.put(omniObj)
+                        }
+                    } catch (e: IllegalArgumentException) {
+                        throw e
+                    } catch (e: Exception) {
+                        val safeMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), proxyUrl)
+                        onLog("> [$o1RefLabel] Failed to parse elements: $safeMsg\n")
+                    }
+                }
+
+                val nonBlankRefs = middleImageUrls.filter { it.isNotBlank() }
+                if (resolvedElementsArr.length() + nonBlankRefs.size > 7) {
+                    throw IllegalArgumentException("Maximum 7 total (elements + reference images) allowed for $o1RefLabel.")
+                }
+
+                if (nonBlankRefs.isNotEmpty()) {
+                    val refArr = org.json.JSONArray()
+                    nonBlankRefs.forEachIndexed { idx, rawRef ->
+                        onLog("> [$o1RefLabel] Resolving @Image${idx + 1} (${idx + 1}/${nonBlankRefs.size})...\n")
+                        refArr.put(resolveImageToDataUrlOrKeep(rawRef))
+                    }
+                    put("image_urls", refArr)
+                }
+
+                if (resolvedElementsArr.length() > 0) {
+                    onLog("> [$o1RefLabel] Injecting ${resolvedElementsArr.length()} custom element(s)...\n")
+                    put("elements", resolvedElementsArr)
+                }
+
+                put("duration", durationVal.coerceIn(3, 10).toString())
+
+                val o1RefAspect = when (aspectRatio) {
+                    "16:9", "9:16", "1:1" -> aspectRatio
+                    else -> "16:9"
+                }
+                put("aspect_ratio", o1RefAspect)
+            } else if (isKlingO1) {
                 put("enable_safety_checker", enableSafetyChecker)
                 put("prompt", prompt)
 
@@ -358,6 +442,71 @@ class FalKlingQueueClient {
                     }
                     put("aspect_ratio", v4Aspect)
                 }
+            } else if (isO3Reference) {
+                put("enable_safety_checker", enableSafetyChecker)
+
+                val hasMultiPrompt = !multiPromptJson.isNullOrBlank()
+                if (hasMultiPrompt) {
+                    onLog("> [$o3ReferenceLabel] Serialization of 'multi_prompt' storyboard list...\n")
+                    put("multi_prompt", org.json.JSONArray(multiPromptJson))
+                } else {
+                    if (prompt.isBlank()) {
+                        throw IllegalArgumentException("Either prompt or multi_prompt must be provided for $o3ReferenceLabel.")
+                    }
+                    put("prompt", prompt)
+                }
+
+                val resolvedStart = startImageUrl?.takeIf { it.isNotBlank() } ?: imageUrl?.takeIf { it.isNotBlank() }
+                if (!resolvedStart.isNullOrBlank()) {
+                    onLog("> [$o3ReferenceLabel] Resolving start_image_url...\n")
+                    put("start_image_url", resolveImageToDataUrlOrKeep(resolvedStart))
+                }
+
+                if (!endImageUrl.isNullOrBlank()) {
+                    onLog("> [$o3ReferenceLabel] Resolving end_image_url...\n")
+                    put("end_image_url", resolveImageToDataUrlOrKeep(endImageUrl))
+                }
+
+                val parsedElementsArray = if (!elementsJson.isNullOrBlank()) {
+                    try {
+                        org.json.JSONArray(elementsJson)
+                    } catch (e: Exception) {
+                        val safeMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), proxyUrl)
+                        onLog("> [$o3ReferenceLabel] Failed to parse elements: $safeMsg\n")
+                        null
+                    }
+                } else {
+                    null
+                }
+                val elementsCount = parsedElementsArray?.length() ?: 0
+                val nonBlankRefs = middleImageUrls.filter { it.isNotBlank() }
+                if (elementsCount + nonBlankRefs.size > o3MaxRefAssets) {
+                    throw IllegalArgumentException("Maximum $o3MaxRefAssets total (elements + reference images) allowed for $o3ReferenceLabel.")
+                }
+
+                if (nonBlankRefs.isNotEmpty()) {
+                    val refArr = org.json.JSONArray()
+                    nonBlankRefs.forEachIndexed { idx, rawRef ->
+                        onLog("> [$o3ReferenceLabel] Resolving @Image${idx + 1} (${idx + 1}/${nonBlankRefs.size})...\n")
+                        refArr.put(resolveImageToDataUrlOrKeep(rawRef))
+                    }
+                    put("image_urls", refArr)
+                }
+
+                if (parsedElementsArray != null && parsedElementsArray.length() > 0) {
+                    onLog("> [$o3ReferenceLabel] Injecting ${parsedElementsArray.length()} custom element(s)...\n")
+                    put("elements", parsedElementsArray)
+                }
+
+                put("generate_audio", generateAudio)
+                put("duration", durationVal.coerceIn(3, 15).toString())
+                put("shot_type", if (shotType == "intelligent") "intelligent" else "customize")
+
+                val o3RefAspect = when (aspectRatio) {
+                    "16:9", "9:16", "1:1" -> aspectRatio
+                    else -> "16:9"
+                }
+                put("aspect_ratio", o3RefAspect)
             } else {
                 val isO3Model = modelId.contains("o3/standard") || modelId.contains("o3/pro") || modelId.contains("o3/4k")
                 val isO3TextToVideo = modelId.lowercase().contains("o3/standard/text-to-video") || modelId.lowercase().contains("o3/pro/text-to-video")
