@@ -2729,28 +2729,102 @@ class ChatRepository {
         customBaseUrl: String? = null,
         onLogMessage: (String) -> Unit = {}
     ): String {
+        val parsedSeconds = duration.lowercase().replace("s", "").trim().toIntOrNull() ?: 15
+        val musicLengthMs = (parsedSeconds * 1000).coerceIn(3000, 600000)
+        val fullPrompt = buildString {
+            append(prompt.trim())
+            if (genre.isNotBlank()) append(". Genre: $genre")
+            if (tempo.isNotBlank()) append(". Tempo: $tempo")
+        }.take(4100)
+
+        return executeElevenLabsMusicRequest(
+            model = model,
+            logSummary = "Length: ${musicLengthMs}ms",
+            buildPrimaryPayload = { useDirect ->
+                JSONObject().apply {
+                    if (!useDirect) {
+                        put("provider", "elevenlabs")
+                    }
+                    put("model_id", resolveElevenLabsModelId(model))
+                    put("prompt", fullPrompt)
+                    put("music_length_ms", musicLengthMs)
+                }
+            },
+            buildProxyFallbackPayload = null,
+            customApiKey = customApiKey,
+            customBaseUrl = customBaseUrl,
+            onLogMessage = onLogMessage
+        )
+    }
+
+    suspend fun generateElevenLabsCompositionPlanMusic(
+        chunks: List<MusicCompositionChunk>,
+        model: String = "music_v2_5",
+        customApiKey: String? = null,
+        customBaseUrl: String? = null,
+        onLogMessage: (String) -> Unit = {}
+    ): String {
+        val validation = ElevenLabsMusicSpec.validatePlan(chunks)
+        if (!validation.isValid) {
+            throw IllegalArgumentException(validation.errors.first())
+        }
+        val totalMs = validation.totalDurationMs.coerceIn(
+            ElevenLabsMusicSpec.MIN_TOTAL_DURATION_MS,
+            ElevenLabsMusicSpec.MAX_TOTAL_DURATION_MS
+        )
+        val resolvedModelId = resolveElevenLabsModelId(model)
+        val compositionPlanJson = ElevenLabsMusicSpec.toCompositionPlanJson(chunks)
+
+        return executeElevenLabsMusicRequest(
+            model = resolvedModelId,
+            logSummary = "Chunks: ${chunks.size} | Total Length: ${totalMs}ms",
+            buildPrimaryPayload = { useDirect ->
+                JSONObject().apply {
+                    if (!useDirect) {
+                        put("provider", "elevenlabs")
+                    }
+                    put("model_id", resolvedModelId)
+                    put("composition_plan", compositionPlanJson)
+                }
+            },
+            buildProxyFallbackPayload = {
+                JSONObject().apply {
+                    put("provider", "elevenlabs")
+                    put("model_id", resolvedModelId)
+                    put("prompt", ElevenLabsMusicSpec.toStructuredPromptFallback(chunks))
+                    put("music_length_ms", totalMs)
+                }
+            },
+            customApiKey = customApiKey,
+            customBaseUrl = customBaseUrl,
+            onLogMessage = onLogMessage
+        )
+    }
+
+    private fun resolveElevenLabsModelId(model: String): String {
+        return when (model.trim()) {
+            "Eleven Music v1", "music_v1" -> "music_v1"
+            "Eleven Music v2", "music_v2" -> "music_v2"
+            "Eleven Music v2.5", "music_v2_5" -> "music_v2_5"
+            else -> "music_v2_5"
+        }
+    }
+
+    private suspend fun executeElevenLabsMusicRequest(
+        model: String,
+        logSummary: String,
+        buildPrimaryPayload: (useDirectElevenLabs: Boolean) -> JSONObject,
+        buildProxyFallbackPayload: (() -> JSONObject)?,
+        customApiKey: String?,
+        customBaseUrl: String?,
+        onLogMessage: (String) -> Unit
+    ): String {
         return withContext(Dispatchers.IO) {
             val rootProxyUrl = BackendProxyClient.normalizeProxyRoot(customBaseUrl)
             val firebaseToken = BackendProxyClient.getFirebaseIdToken()
             val resolvedProxyUrl = BackendProxyClient.resolveEndpoint(rootProxyUrl, "/api/music")
-
-            val resolvedModelId = when (model.trim()) {
-                "Eleven Music v1", "music_v1" -> "music_v1"
-                "Eleven Music v2", "music_v2" -> "music_v2"
-                "Eleven Music v2.5", "music_v2_5" -> "music_v2_5"
-                else -> "music_v2_5"
-            }
-
+            val resolvedModelId = resolveElevenLabsModelId(model)
             val resolvedApiKey = customApiKey?.trim()?.takeIf { it.isNotBlank() && it != "proxy_active" }
-
-            val parsedSeconds = duration.lowercase().replace("s", "").trim().toIntOrNull() ?: 15
-            val musicLengthMs = (parsedSeconds * 1000).coerceIn(3000, 600000)
-
-            val fullPrompt = buildString {
-                append(prompt.trim())
-                if (genre.isNotBlank()) append(". Genre: $genre")
-                if (tempo.isNotBlank()) append(". Tempo: $tempo")
-            }.take(4100)
 
             val useDirectElevenLabs = !resolvedApiKey.isNullOrBlank()
             val targetUrl = if (useDirectElevenLabs) {
@@ -2767,37 +2841,12 @@ class ChatRepository {
                     "> Proxy key kept server-side; routing via secure backend proxy (provider: elevenlabs)\n"
                 }
             )
-            onLogMessage("> Model ID: $resolvedModelId | Length: ${musicLengthMs}ms\n")
-
-            val jsonBody = JSONObject().apply {
-                if (!useDirectElevenLabs) {
-                    put("provider", "elevenlabs")
-                }
-                put("model_id", resolvedModelId)
-                put("prompt", fullPrompt)
-                put("music_length_ms", musicLengthMs)
-            }
-
-            val requestBody = jsonBody.toString().toRequestBody("application/json".toMediaTypeOrNull())
-            val requestBuilder = Request.Builder()
-                .url(targetUrl)
-                .header("Content-Type", "application/json")
-                .header("Accept", "audio/mpeg, audio/*, application/json")
-                .post(requestBody)
-
-            if (useDirectElevenLabs) {
-                requestBuilder.header("xi-api-key", resolvedApiKey!!)
-            } else {
-                requestBuilder.withProxyAuth("Bearer", firebaseToken)
-            }
-            val request = requestBuilder.build()
+            onLogMessage("> Model ID: $resolvedModelId | $logSummary\n")
 
             val musicClient = client.newBuilder()
                 .readTimeout(180, TimeUnit.SECONDS)
                 .writeTimeout(60, TimeUnit.SECONDS)
                 .build()
-
-            onLogMessage("> Sending music composition request ($resolvedModelId)...\n")
 
             fun extractElevenLabsError(rawBody: String, fallback: String): String {
                 return try {
@@ -2853,23 +2902,23 @@ class ChatRepository {
                 return "file://${outFile.absolutePath}"
             }
 
-            musicClient.newCall(request).execute().use { response ->
-                val contentType = response.header("Content-Type").orEmpty().lowercase()
-                if (!response.isSuccessful) {
-                    val errorBody = response.body?.string().orEmpty()
-                    val parsedMsg = extractElevenLabsError(errorBody, response.message)
-                    val hint = when (response.code) {
-                        404 -> " (Endpoint POST /api/music is not active on the proxy or URL not found)"
-                        422 -> " (Parameters rejected by ElevenLabs — ensure proxy only forwards model_id, prompt, music_length_ms and removes the 'provider' field)"
-                        401, 403 -> " (Invalid ElevenLabs API key or account is not subscribed to Music API)"
-                        else -> ""
-                    }
-                    throw IllegalStateException("ElevenLabs Error HTTP ${response.code}: ${BackendProxyClient.sanitizeForDisplay(parsedMsg, customBaseUrl)}$hint")
+            fun buildPostRequest(payloadJson: JSONObject): Request {
+                val requestBody = payloadJson.toString().toRequestBody("application/json".toMediaTypeOrNull())
+                val requestBuilder = Request.Builder()
+                    .url(targetUrl)
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "audio/mpeg, audio/*, application/json")
+                    .post(requestBody)
+
+                if (useDirectElevenLabs) {
+                    requestBuilder.header("xi-api-key", resolvedApiKey!!)
+                } else {
+                    requestBuilder.withProxyAuth("Bearer", firebaseToken)
                 }
+                return requestBuilder.build()
+            }
 
-                val body = response.body ?: throw IllegalStateException("Backend proxy returned an empty response body.")
-                val rawBytes = body.bytes()
-
+            fun handleSuccessfulResponse(rawBytes: ByteArray, contentType: String): String {
                 if (contentType.contains("application/json") || (rawBytes.isNotEmpty() && rawBytes[0] == '{'.code.toByte())) {
                     val jsonStr = runCatching { String(rawBytes) }.getOrDefault("")
                     val json = JSONObject(jsonStr)
@@ -2885,7 +2934,7 @@ class ChatRepository {
                         val cleanB64 = remoteUrl.substringAfter("base64,", "")
                         if (cleanB64.isNotBlank()) {
                             val decodedBytes = android.util.Base64.decode(cleanB64, android.util.Base64.DEFAULT)
-                            return@withContext saveAudioBytesToLocalFile(decodedBytes)
+                            return saveAudioBytesToLocalFile(decodedBytes)
                         }
                     }
 
@@ -2899,7 +2948,7 @@ class ChatRepository {
                                 } else null
                             }
                         }.getOrNull()
-                        return@withContext localFromUrl ?: remoteUrl
+                        return localFromUrl ?: remoteUrl
                     }
 
                     val audioBase64 = json.optString("audio_base64")
@@ -2910,7 +2959,7 @@ class ChatRepository {
                     if (audioBase64.isNotBlank()) {
                         val cleanB64 = audioBase64.substringAfter("base64,", audioBase64)
                         val decodedBytes = android.util.Base64.decode(cleanB64, android.util.Base64.DEFAULT)
-                        return@withContext saveAudioBytesToLocalFile(decodedBytes)
+                        return saveAudioBytesToLocalFile(decodedBytes)
                     }
 
                     if (json.has("detail") || json.has("error") || json.optBoolean("success", true).not()) {
@@ -2921,7 +2970,51 @@ class ChatRepository {
                     throw IllegalStateException("Unexpected JSON response from music proxy: ${jsonStr.take(300)}")
                 }
 
-                saveAudioBytesToLocalFile(rawBytes)
+                return saveAudioBytesToLocalFile(rawBytes)
+            }
+
+            onLogMessage("> Sending music composition request ($resolvedModelId)...\n")
+
+            val primaryRequest = buildPostRequest(buildPrimaryPayload(useDirectElevenLabs))
+            musicClient.newCall(primaryRequest).execute().use { response ->
+                val contentType = response.header("Content-Type").orEmpty().lowercase()
+                if (!response.isSuccessful) {
+                    val errorBody = response.body?.string().orEmpty()
+                    val parsedMsg = extractElevenLabsError(errorBody, response.message)
+
+                    val shouldRetryWithProxyPrompt = !useDirectElevenLabs &&
+                        buildProxyFallbackPayload != null &&
+                        (response.code == 422 || response.code == 400) &&
+                        (parsedMsg.contains("prompt", ignoreCase = true) ||
+                            parsedMsg.contains("composition_plan", ignoreCase = true) ||
+                            parsedMsg.contains("music_length_ms", ignoreCase = true))
+
+                    if (shouldRetryWithProxyPrompt) {
+                        onLogMessage("> Proxy does not forward composition_plan directly; retrying with structured chunk prompt...\n")
+                        val fallbackReq = buildPostRequest(buildProxyFallbackPayload!!.invoke())
+                        musicClient.newCall(fallbackReq).execute().use { fbResp ->
+                            val fbContentType = fbResp.header("Content-Type").orEmpty().lowercase()
+                            if (!fbResp.isSuccessful) {
+                                val fbErrBody = fbResp.body?.string().orEmpty()
+                                val fbParsed = extractElevenLabsError(fbErrBody, fbResp.message)
+                                throw IllegalStateException("ElevenLabs Error HTTP ${fbResp.code}: ${BackendProxyClient.sanitizeForDisplay(fbParsed, customBaseUrl)}")
+                            }
+                            val fbBody = fbResp.body ?: throw IllegalStateException("Backend proxy returned an empty response body.")
+                            return@withContext handleSuccessfulResponse(fbBody.bytes(), fbContentType)
+                        }
+                    }
+
+                    val hint = when (response.code) {
+                        404 -> " (Endpoint POST /api/music is not active on the proxy or URL not found)"
+                        422 -> " (Parameters rejected by ElevenLabs — check composition_plan chunk fields & duration_ms limits)"
+                        401, 403 -> " (Invalid ElevenLabs API key or account is not subscribed to Music API)"
+                        else -> ""
+                    }
+                    throw IllegalStateException("ElevenLabs Error HTTP ${response.code}: ${BackendProxyClient.sanitizeForDisplay(parsedMsg, customBaseUrl)}$hint")
+                }
+
+                val body = response.body ?: throw IllegalStateException("Backend proxy returned an empty response body.")
+                handleSuccessfulResponse(body.bytes(), contentType)
             }
         }
     }

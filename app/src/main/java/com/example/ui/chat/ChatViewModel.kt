@@ -7,6 +7,8 @@ import com.example.AppContextProvider
 import com.example.data.BackendProxyClient
 import com.example.data.ChatMessage
 import com.example.data.ChatRepository
+import com.example.data.ElevenLabsMusicSpec
+import com.example.data.MusicCompositionChunk
 import com.example.data.Role
 import com.example.data.db.AppDatabase
 import com.example.data.db.ChatMessageEntity
@@ -3070,6 +3072,11 @@ class ChatViewModel(
         }
     }
 
+    fun getCompositionPlanTokenCost(chunks: List<MusicCompositionChunk>): Int {
+        val totalMs = chunks.sumOf { it.durationMs }
+        return ElevenLabsMusicSpec.totalSecondsRounded(totalMs).coerceAtLeast(3)
+    }
+
     fun countWords(text: String): Int {
         if (text.isBlank()) return 0
         return text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.size
@@ -4907,6 +4914,138 @@ class ChatViewModel(
                 val errorMsg = when (e) {
                     is java.net.SocketTimeoutException ->
                         "Request timed out while waiting for music from server/ElevenLabs. Try a shorter duration (15s/30s) or ensure the Render proxy does not time out."
+                    else -> BackendProxyClient.sanitizeForDisplay(
+                        e.message ?: e.localizedMessage ?: "Unknown ElevenLabs API error",
+                        _uiState.value.proxyBaseUrl
+                    )
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        musicGenIsLoading = false,
+                        musicGenLog = state.musicGenLog +
+                            "\n$provider Music Generation Failed:\n$errorMsg\n" +
+                            "> 0 Tokens deducted.\n"
+                    )
+                }
+            }
+        }
+    }
+
+    fun generateMusicWithCompositionPlan(
+        chunks: List<MusicCompositionChunk>,
+        onSubscriptionRequired: () -> Unit,
+        onTopUpRequired: () -> Unit = onSubscriptionRequired
+    ) {
+        val validation = ElevenLabsMusicSpec.validatePlan(chunks)
+        if (!validation.isValid) {
+            _uiState.update { state ->
+                state.copy(
+                    musicGenIsLoading = false,
+                    musicGenLog = "❌ Composition Plan Validation Error:\n${validation.errors.joinToString("\n")}\n"
+                )
+            }
+            return
+        }
+
+        val isSubscribed = _uiState.value.isSubscribed
+        val provider = _uiState.value.selectedMusicProvider
+        val model = _uiState.value.selectedMusicModel
+        val tokenCost = getCompositionPlanTokenCost(chunks)
+
+        val isProModel = model == "music_v2_5"
+        val isProDuration = validation.totalDurationMs > 30_000
+
+        if (!isSubscribed && (isProModel || isProDuration)) {
+            onSubscriptionRequired()
+            return
+        }
+
+        if (_uiState.value.userTokens < tokenCost.toDouble()) {
+            onTopUpRequired()
+            return
+        }
+
+        val (promptSummary, genreSummary, durationLabel) = ElevenLabsMusicSpec.buildLibraryMetadata(chunks)
+
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    musicGenIsLoading = true,
+                    musicGenLog = "> Initializing AI Music Studio ($provider)...\n" +
+                        "> Selected Model: $model | Chunks: ${chunks.size} | Total Duration: $durationLabel (${validation.totalDurationMs}ms)\n" +
+                        "> Estimated Cost: $tokenCost tokens (1 token/sec)\n"
+                )
+            }
+
+            try {
+                val proxyRoot = _uiState.value.proxyBaseUrl.ifBlank { BackendProxyClient.DEFAULT_PROXY_ROOT }
+                val cachedOrFetchedKey = _uiState.value.elevenLabsApiKey.takeIf { it.isNotBlank() }
+
+                val musicUrl = repository.generateElevenLabsCompositionPlanMusic(
+                    chunks = chunks,
+                    model = model,
+                    customApiKey = cachedOrFetchedKey,
+                    customBaseUrl = proxyRoot,
+                    onLogMessage = { msg ->
+                        val safeMsg = BackendProxyClient.sanitizeForDisplay(msg, proxyRoot)
+                        _uiState.update { state ->
+                            state.copy(musicGenLog = state.musicGenLog + safeMsg)
+                        }
+                    }
+                )
+
+                var tokenDeductedLog = ""
+                if (tokenCost > 0 && _uiState.value.userTokens >= tokenCost.toDouble()) {
+                    val nextTokens = (_uiState.value.userTokens - tokenCost.toDouble()).coerceAtLeast(0.0)
+                    _uiState.update { state ->
+                        state.copy(userTokens = nextTokens)
+                    }
+                    saveTokensToPrefs(nextTokens)
+                    logTokenUsage(
+                        featureType = "Music Generation",
+                        detail = "Model: $model | Chunks: ${chunks.size} | Duration: $durationLabel",
+                        tokenCost = tokenCost.toDouble()
+                    )
+                    tokenDeductedLog = "> $tokenCost tokens deducted after successful generation.\n"
+                }
+
+                val musicEntity = com.example.data.db.GeneratedMusicEntity(
+                    id = UUID.randomUUID().toString(),
+                    prompt = promptSummary,
+                    musicUrl = musicUrl,
+                    genre = genreSummary,
+                    duration = durationLabel,
+                    tempo = "${chunks.size} chunks",
+                    timestamp = System.currentTimeMillis(),
+                    userEmail = activeUserScopeKey,
+                    model = model.ifBlank { "music_v2" }
+                )
+
+                chatDao.insertGeneratedMusic(musicEntity)
+                firestoreSync?.saveGeneratedMusic(
+                    id = musicEntity.id,
+                    prompt = musicEntity.prompt,
+                    musicUrl = musicEntity.musicUrl,
+                    genre = musicEntity.genre,
+                    duration = musicEntity.duration,
+                    tempo = musicEntity.tempo,
+                    model = musicEntity.model,
+                    clientTimestamp = musicEntity.timestamp
+                )
+
+                _uiState.update { state ->
+                    state.copy(
+                        musicGenIsLoading = false,
+                        musicGenLog = state.musicGenLog +
+                            "> MUSIC GENERATION SUCCESSFUL!\n" +
+                            tokenDeductedLog +
+                            "> Saved composition plan track to your library."
+                    )
+                }
+            } catch (e: Exception) {
+                val errorMsg = when (e) {
+                    is java.net.SocketTimeoutException ->
+                        "Request timed out while waiting for music from server/ElevenLabs. Try fewer chunks or a shorter duration."
                     else -> BackendProxyClient.sanitizeForDisplay(
                         e.message ?: e.localizedMessage ?: "Unknown ElevenLabs API error",
                         _uiState.value.proxyBaseUrl
