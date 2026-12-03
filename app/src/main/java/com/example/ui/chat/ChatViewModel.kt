@@ -2804,7 +2804,11 @@ class ChatViewModel(
                 if (provider == "Kling" || modelLower.contains("kling")) {
                     val isAudioOn = generateAudio.trim().lowercase() == "on"
                     val is10s = duration.contains("10")
-                    if (modelLower.contains("kling-video/o1") || modelLower == "kling o1" || modelLower == "kling o1 standard") {
+                    if (modelLower.contains("kling-video/o1/standard/reference-to-video") || modelLower == "kling o1 standard reference") {
+                        val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 10)
+                        seconds * 30.0
+                    } else if (modelLower.contains("kling-video/o1") || modelLower == "kling o1" || modelLower == "kling o1 standard" || modelLower == "kling o1 reference") {
                         val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                         val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 10)
                         seconds * 35.0
@@ -2836,9 +2840,9 @@ class ChatViewModel(
                         val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 15)
                         val rate = if (isAudioOn) 45.0 else 35.0
                         seconds * rate
-                    } else if (modelLower.contains("o3/4k") || modelLower == "fal-ai/kling-video/o3/4k/image-to-video") {
+                    } else if (modelLower == "fal-ai/kling-video/o3/4k/reference-to-video" || modelLower.contains("o3/4k/reference-to-video") || modelLower == "kling o3 4k reference" || modelLower.contains("o3/4k") || modelLower == "fal-ai/kling-video/o3/4k/image-to-video") {
                         val secClean = duration.replace("s", "").replace(" seconds", "").trim()
-                        val seconds = secClean.toIntOrNull() ?: 5
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 15)
                         seconds * 115.0
                     } else if (modelLower.contains("kling v3 standard") || modelLower == "kling v3 standard" || modelLower.contains("v3/standard")) {
                         val secClean = duration.replace("s", "").replace(" seconds", "").trim()
@@ -3002,11 +3006,25 @@ class ChatViewModel(
                             val rate = if (isAudioOn) 35.0 else 30.0
                             seconds * rate
                         }
+                        modelLower == "fal-ai/kling-video/o3/standard/reference-to-video" || modelLower.contains("o3/standard/reference-to-video") || modelLower == "kling o3 standard reference" -> {
+                            val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 15)
+                            val isAudioOn = generateAudio.trim().lowercase() == "on" || generateAudio.trim().lowercase() == "true"
+                            val rate = if (isAudioOn) 40.0 else 30.0
+                            seconds * rate
+                        }
                         modelLower == "fal-ai/kling-video/o3/standard/image-to-video" || modelLower.contains("o3/standard") -> {
                             val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                             val seconds = secClean.toIntOrNull() ?: 5
                             val isAudioOn = generateAudio.trim().lowercase() == "on" || generateAudio.trim().lowercase() == "true"
                             val rate = if (isAudioOn) 40.0 else 30.0
+                            seconds * rate
+                        }
+                        modelLower == "fal-ai/kling-video/o3/pro/reference-to-video" || modelLower.contains("o3/pro/reference-to-video") || modelLower == "kling o3 pro reference" -> {
+                            val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 15)
+                            val isAudioOn = generateAudio.trim().lowercase() == "on" || generateAudio.trim().lowercase() == "true"
+                            val rate = if (isAudioOn) 45.0 else 35.0
                             seconds * rate
                         }
                         modelLower == "fal-ai/kling-video/o3/pro/text-to-video" || modelLower.contains("o3/pro/text-to-video") || modelLower == "fal-ai/kling-video/o3/pro/image-to-video" || modelLower.contains("o3/pro") -> {
@@ -3025,6 +3043,11 @@ class ChatViewModel(
                             val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                             val seconds = secClean.toIntOrNull() ?: 5
                             seconds * 125.0
+                        }
+                        modelLower == "fal-ai/kling-video/o3/4k/reference-to-video" || modelLower.contains("o3/4k/reference-to-video") || modelLower == "kling o3 4k reference" -> {
+                            val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 15)
+                            seconds * 115.0
                         }
                         modelLower == "fal-ai/kling-video/o3/4k/text-to-video" || modelLower.contains("o3/4k") -> {
                             val secClean = duration.replace("s", "").replace(" seconds", "").trim()
@@ -4046,6 +4069,7 @@ class ChatViewModel(
             "fal-ai/kling-video/v3/4k/image-to-video",
             "fal-ai/kling-video/v3/turbo/pro/image-to-video",
             "fal-ai/kling-video/o3/4k/image-to-video",
+            "fal-ai/kling-video/o3/4k/reference-to-video",
             "bytedance/seedance-2.0/text-to-video",
             "fal-ai/bytedance/seedance-2.0/text-to-video/fast",
             "fal-ai/bytedance/seedance-2.0/image-to-video",
@@ -4244,7 +4268,24 @@ class ChatViewModel(
                     val isKlingV25TurboStandard = provider == "Kling" && (modelLower == "kling v2.5 turbo standard" || modelLower.contains("kling-2.5-turbo/standard") || modelLower.contains("v2.5-turbo/standard"))
                     val isKlingV25TurboPro = provider == "Kling" && (modelLower == "kling v2.5 turbo pro" || modelLower.contains("kling-2.5-turbo/pro") || modelLower.contains("v2.5-turbo/pro"))
 
-                    if (provider == "Kling" && (modelLower.contains("kling-video/o1") || modelLower == "kling o1" || modelLower == "kling o1 standard")) {
+                    if (provider == "Kling" && (modelLower.contains("kling-video/o1/standard/reference-to-video") || modelLower == "kling o1 standard reference" || modelLower.contains("kling-video/o1/reference-to-video") || modelLower == "kling o1 reference")) {
+                        val o1RefLogLabel = if (modelLower.contains("kling-video/o1/standard/reference-to-video") || modelLower == "kling o1 standard reference") {
+                            "Kling O1 Standard Reference-to-Video"
+                        } else {
+                            "Kling O1 Reference-to-Video"
+                        }
+                        val customLog = StringBuilder("> [$o1RefLogLabel Input Schema Details]\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Disabling safety checks requires account authorization; unauthorized requests are always checked. Default: true)\n")
+                        customLog.append("  - prompt: $prompt (string: Take @Element1, @Element2 to reference elements and @Image1, @Image2 to reference images in order)\n")
+                        customLog.append("  - image_urls: ${referenceImageUrls.size} reference image(s) (list<string>, max 7 total with elements)\n")
+                        val elemCount = if (!elementsJson.isNullOrBlank()) runCatching { org.json.JSONArray(elementsJson).length() }.getOrDefault(0) else 0
+                        customLog.append("  - elements: $elemCount element(s) (list<OmniVideoElementInput>, max 7 total with image_urls)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Video duration in seconds 3-10, Default: \"5\")\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 16:9, 9:16, 1:1, Default: \"16:9\")\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Kling" && (modelLower.contains("kling-video/o1") || modelLower == "kling o1" || modelLower == "kling o1 standard")) {
                         val o1Label = if (modelLower.contains("kling-video/o1/standard") || modelLower == "kling o1 standard") "Kling O1 Standard" else "Kling O1"
                         val customLog = StringBuilder("> [$o1Label Image-to-Video Input Schema Details]\n")
                         customLog.append("  - enable_safety_checker: $autoFix (boolean: Disabling safety checks requires account authorization; unauthorized requests are always checked. Default: true)\n")
@@ -4328,6 +4369,38 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
+                    } else if (provider == "Kling" && (modelLower == "fal-ai/kling-video/o3/4k/reference-to-video" || modelLower.contains("o3/4k/reference-to-video") || modelLower == "kling o3 4k reference")) {
+                        val customLog = StringBuilder("> [Kling O3 4K Reference-to-Video Input Schema Details]\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Disabling safety checks requires account authorization; Default: true)\n")
+                        customLog.append("  - prompt: ${if (multiPromptJson.isNullOrBlank()) prompt else "None (multi_prompt used)"} (string: Either prompt or multi_prompt must be provided, not both)\n")
+                        customLog.append("  - multi_prompt: ${if (multiPromptJson.isNullOrBlank()) "None" else multiPromptJson} (list<KlingV3MultiPromptElement>: Multi-shot storyboard, max 15s)\n")
+                        customLog.append("  - start_image_url: ${startImageUrl ?: imageUrl ?: "None"} (string: First frame image)\n")
+                        customLog.append("  - end_image_url: ${endImageUrl ?: "None"} (string: Last frame image)\n")
+                        customLog.append("  - image_urls: ${referenceImageUrls.size} reference image(s) (list<string>: @Image1..@Image7)\n")
+                        customLog.append("  - elements: ${elementsJson ?: "None"} (list<KlingV3ComboElementInput>: @Element1..@Element7; max 7 total with image_urls)\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Default value: \"5\", options: 3..15)\n")
+                        customLog.append("  - shot_type: $shotType (ShotTypeEnum: customize, intelligent, Default: \"customize\")\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 16:9, 9:16, 1:1, Default: \"16:9\")\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Kling" && (modelLower == "fal-ai/kling-video/o3/standard/reference-to-video" || modelLower.contains("o3/standard/reference-to-video") || modelLower == "kling o3 standard reference")) {
+                        val customLog = StringBuilder("> [Kling O3 Standard Reference-to-Video Input Schema Details]\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Disabling safety checks requires account authorization; Default: true)\n")
+                        customLog.append("  - prompt: ${if (multiPromptJson.isNullOrBlank()) prompt else "None (multi_prompt used)"} (string: Either prompt or multi_prompt must be provided, not both)\n")
+                        customLog.append("  - multi_prompt: ${if (multiPromptJson.isNullOrBlank()) "None" else multiPromptJson} (list<KlingV3MultiPromptElement>: Multi-shot storyboard, max 15s)\n")
+                        customLog.append("  - start_image_url: ${startImageUrl ?: imageUrl ?: "None"} (string: First frame image)\n")
+                        customLog.append("  - end_image_url: ${endImageUrl ?: "None"} (string: Last frame image)\n")
+                        customLog.append("  - image_urls: ${referenceImageUrls.size} reference image(s) (list<string>: @Image1..@Image4)\n")
+                        customLog.append("  - elements: ${elementsJson ?: "None"} (list<KlingV3ComboElementInput>: @Element1..@Element4; max 4 total with image_urls)\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Default value: \"5\", options: 3..15)\n")
+                        customLog.append("  - shot_type: $shotType (ShotTypeEnum: customize, intelligent, Default: \"customize\")\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 16:9, 9:16, 1:1, Default: \"16:9\")\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
                     } else if (provider == "Kling" && (modelLower == "fal-ai/kling-video/o3/standard/image-to-video" || modelLower.contains("o3/standard/image-to-video"))) {
                         val customLog = StringBuilder("> [Kling O3 Standard Image-to-Video Input Schema Details]\n")
                         customLog.append("  - prompt: ${if (multiPromptJson.isNullOrBlank()) prompt else "None (multi_prompt used)"} (string: Optional text prompt, keep under 2500 chars)\n")
@@ -4349,6 +4422,22 @@ class ChatViewModel(
                         customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean)\n")
                         customLog.append("  - multi_prompt: ${if (multiPromptJson.isNullOrBlank()) "None" else multiPromptJson} (list<KlingV3MultiPromptElement>: Multi-shot storyboard, max 15s)\n")
                         customLog.append("  - shot_type: $shotType (ShotTypeEnum: customize, intelligent, Default: \"customize\")\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Kling" && (modelLower == "fal-ai/kling-video/o3/pro/reference-to-video" || modelLower.contains("o3/pro/reference-to-video") || modelLower == "kling o3 pro reference")) {
+                        val customLog = StringBuilder("> [Kling O3 Pro Reference-to-Video Input Schema Details]\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Disabling safety checks requires account authorization; Default: true)\n")
+                        customLog.append("  - prompt: ${if (multiPromptJson.isNullOrBlank()) prompt else "None (multi_prompt used)"} (string: Either prompt or multi_prompt must be provided, not both)\n")
+                        customLog.append("  - multi_prompt: ${if (multiPromptJson.isNullOrBlank()) "None" else multiPromptJson} (list<KlingV3MultiPromptElement>: Multi-shot storyboard, max 15s)\n")
+                        customLog.append("  - start_image_url: ${startImageUrl ?: imageUrl ?: "None"} (string: First frame image)\n")
+                        customLog.append("  - end_image_url: ${endImageUrl ?: "None"} (string: Last frame image)\n")
+                        customLog.append("  - image_urls: ${referenceImageUrls.size} reference image(s) (list<string>: @Image1..@Image4)\n")
+                        customLog.append("  - elements: ${elementsJson ?: "None"} (list<KlingV3ComboElementInput>: @Element1..@Element4; max 4 total with image_urls)\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Default value: \"5\", options: 3..15)\n")
+                        customLog.append("  - shot_type: $shotType (ShotTypeEnum: customize, intelligent, Default: \"customize\")\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 16:9, 9:16, 1:1, Default: \"16:9\")\n")
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }

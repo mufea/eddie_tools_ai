@@ -258,7 +258,7 @@ fun ElevenLabsChunkCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "text • Section, Lyrics & Inline Cues",
+                                text = "Text • Section, Lyrics & Inline Cues",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -338,7 +338,7 @@ fun ElevenLabsChunkCard(
                         if (notice?.hasParenthesisDirectionWarning == true) {
                             InlineGuidanceBanner(
                                 isError = false,
-                                message = "Use {curly braces} for inline cues (e.g. {instrumental break}) and move vocal or genre descriptions to positive_styles instead of parentheses."
+                                message = "Use {curly braces} for inline cues (e.g. {instrumental break}) and move vocal or genre descriptions to Positive Styles instead of parentheses."
                             )
                         } else if (notice?.missingSectionTag == true) {
                             InlineGuidanceBanner(
@@ -361,7 +361,7 @@ fun ElevenLabsChunkCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "duration_ms • Chunk Length",
+                                text = "Duration (ms) • Chunk Length",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -467,7 +467,7 @@ fun ElevenLabsChunkCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "positive_styles • Include (${chunk.positiveStyles.size}/${ElevenLabsMusicSpec.MAX_STYLES_PER_LIST})",
+                                text = "Positive Styles • Include (${chunk.positiveStyles.size}/${ElevenLabsMusicSpec.MAX_STYLES_PER_LIST})",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -562,7 +562,7 @@ fun ElevenLabsChunkCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "negative_styles • Avoid (${chunk.negativeStyles.size}/${ElevenLabsMusicSpec.MAX_STYLES_PER_LIST})",
+                                text = "Negative Styles • Avoid (${chunk.negativeStyles.size}/${ElevenLabsMusicSpec.MAX_STYLES_PER_LIST})",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -636,7 +636,7 @@ fun ElevenLabsChunkCard(
                     // 5. context_adherence (low, medium, high [default])
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "context_adherence",
+                            text = "Context Adherence",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
