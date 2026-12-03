@@ -94,6 +94,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.ChatMessage
+import com.example.data.ElevenLabsMusicSpec
+import com.example.data.MusicCompositionChunk
 import com.example.data.Role
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.theme.*
@@ -910,6 +912,20 @@ fun ChatScreen(
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
                                 Toast.makeText(context, "PRO-labeled models, genres, or durations require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
+                            },
+                            onTopUpRequired = {
+                                viewModel.fetchTopUpPackagesFromProxy()
+                                showTopUpDialog = true
+                                Toast.makeText(context, "Your token balance is insufficient. Please top up your tokens!", Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    },
+                    onGenerateCompositionPlan = { chunks ->
+                        viewModel.generateMusicWithCompositionPlan(
+                            chunks = chunks,
+                            onSubscriptionRequired = {
+                                showSubscriptionDialog = true
+                                Toast.makeText(context, "Eleven Music v2.5 or compositions longer than 30s require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
                             },
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
@@ -11227,6 +11243,7 @@ fun EddieMusicGeneratorView(
     uiState: ChatUiState,
     paddingValues: PaddingValues,
     onGenerateMusic: (String, String, String, String) -> Unit,
+    onGenerateCompositionPlan: (List<MusicCompositionChunk>) -> Unit = {},
     onDeleteMusic: (String) -> Unit,
     onSaveEditedMusic: (String, String, String, String, String, String) -> Unit,
     onProviderChange: (String) -> Unit,
@@ -11240,6 +11257,10 @@ fun EddieMusicGeneratorView(
     var selectedGenre by remember { mutableStateOf("Pop") }
     var selectedDuration by remember { mutableStateOf("15s") }
     var selectedTempo by remember { mutableStateOf("Medium") }
+    var compositionChunks by remember { mutableStateOf(ElevenLabsMusicSpec.defaultChunks()) }
+    val planValidation = remember(compositionChunks) {
+        ElevenLabsMusicSpec.validatePlan(compositionChunks)
+    }
     var showMusicDebugWindow by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.isSubscribed) {
@@ -11562,66 +11583,6 @@ fun EddieMusicGeneratorView(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
             }
 
-        // Prompt Input
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "Describe Music or Song Mood",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                OutlinedTextField(
-                    value = prompt,
-                    onValueChange = { prompt = it },
-                    placeholder = { Text("Example: Warm acoustic keyboard beats with mellow saxophone tunes on a rainy night...") },
-                    modifier = Modifier.fillMaxWidth().height(100.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = "Quick Inspiration:",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val quickPrompts = quickInspirations
-                    quickPrompts.forEach { text ->
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.clickable { prompt = text }
-                        ) {
-                            Text(
-                                text = text,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
         // Provider & Model Selection Card for Music Generator
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -11834,205 +11795,276 @@ fun EddieMusicGeneratorView(
             }
         }
 
-        // 1. Genre selection
-        Column {
-            Text(
-                text = "Select Popular Genre",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp)
+        if (uiState.selectedMusicProvider.equals("ElevenLabs", ignoreCase = true)) {
+            ElevenLabsCompositionPlanEditor(
+                chunks = compositionChunks,
+                validation = planValidation,
+                isSubscribed = uiState.isSubscribed,
+                onChunksChange = { updatedChunks ->
+                    compositionChunks = updatedChunks
+                }
             )
-
-            FlowRow(
+        } else {
+            // Prompt Input
+            Card(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
             ) {
-                genres.forEach { item ->
-                    val pair = item.first
-                    val genreName = pair.first
-                    val isPro = pair.second
-                    val subtitle = item.second
-                    val isSelected = selectedGenre == genreName
-                    val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                    val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Describe Music or Song Mood",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
 
-                    Surface(
-                        modifier = Modifier
-                            .width(155.dp)
-                            .clickable { selectedGenre = genreName },
+                    OutlinedTextField(
+                        value = prompt,
+                        onValueChange = { prompt = it },
+                        placeholder = { Text("Example: Warm acoustic keyboard beats with mellow saxophone tunes on a rainy night...") },
+                        modifier = Modifier.fillMaxWidth().height(100.dp),
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
                         )
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = "Quick Inspiration:",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            horizontalAlignment = Alignment.Start,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        val quickPrompts = quickInspirations
+                        quickPrompts.forEach { text ->
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.clickable { prompt = text }
                             ) {
                                 Text(
-                                    text = genreName,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                    text = text,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    color = MaterialTheme.colorScheme.primary
                                 )
-                                if (isPro) {
-                                    Surface(
-                                        color = badgeColor,
-                                        shape = RoundedCornerShape(4.dp)
-                                    ) {
-                                        Text(
-                                            text = "PRO",
-                                            color = badgeTextColor,
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
-                                        )
-                                    }
-                                }
                             }
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
             }
-        }
 
-        // 2. Duration selection
-        Column {
-            Text(
-                text = "Select Track Duration",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            // 1. Genre selection
+            Column {
+                Text(
+                    text = "Select Popular Genre",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                durations.forEach { item ->
-                    val pair = item.first
-                    val durLabel = pair.first
-                    val isPro = pair.second
-                    val desc = item.second
-                    val isSelected = selectedDuration == durLabel
-                    val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                    val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    genres.forEach { item ->
+                        val pair = item.first
+                        val genreName = pair.first
+                        val isPro = pair.second
+                        val subtitle = item.second
+                        val isSelected = selectedGenre == genreName
+                        val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                        val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
-                    Surface(
-                        modifier = Modifier
-                            .width(135.dp)
-                            .clickable { selectedDuration = durLabel },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                        Surface(
+                            modifier = Modifier
+                                .width(155.dp)
+                                .clickable { selectedGenre = genreName },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            )
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalAlignment = Alignment.Start,
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                Text(
-                                    text = durLabel,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                )
-                                if (isPro) {
-                                    Surface(
-                                        color = badgeColor,
-                                        shape = RoundedCornerShape(4.dp)
-                                    ) {
-                                        Text(
-                                            text = "PRO",
-                                            color = badgeTextColor,
-                                            fontSize = 7.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
-                                        )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = genreName,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (isPro) {
+                                        Surface(
+                                            color = badgeColor,
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "PRO",
+                                                color = badgeTextColor,
+                                                fontSize = 8.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                            )
+                                        }
                                     }
                                 }
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            val durSeconds = durLabel.lowercase().replace("s", "").trim().toIntOrNull() ?: 15
-                            Text(
-                                text = desc,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "$durSeconds tokens",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.primary
-                            )
                         }
                     }
                 }
             }
-        }
 
-        // 3. Tempo selection
-        Column {
-            Text(
-                text = "Select Music Tempo",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            // 2. Duration selection
+            Column {
+                Text(
+                    text = "Select Track Duration",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                tempos.forEach { (tempoName, desc) ->
-                    val isSelected = selectedTempo == tempoName
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    durations.forEach { item ->
+                        val pair = item.first
+                        val durLabel = pair.first
+                        val isPro = pair.second
+                        val desc = item.second
+                        val isSelected = selectedDuration == durLabel
+                        val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
+                        val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
-                    Surface(
-                        modifier = Modifier
-                            .width(135.dp)
-                            .clickable { selectedTempo = tempoName },
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(
-                            width = if (isSelected) 2.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                        Surface(
+                            modifier = Modifier
+                                .width(135.dp)
+                                .clickable { selectedDuration = durLabel },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            )
                         ) {
-                            Text(
-                                text = tempoName,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = durLabel,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (isPro) {
+                                        Surface(
+                                            color = badgeColor,
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "PRO",
+                                                color = badgeTextColor,
+                                                fontSize = 7.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                val durSeconds = durLabel.lowercase().replace("s", "").trim().toIntOrNull() ?: 15
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "$durSeconds tokens",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Tempo selection
+            Column {
+                Text(
+                    text = "Select Music Tempo",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    tempos.forEach { (tempoName, desc) ->
+                        val isSelected = selectedTempo == tempoName
+
+                        Surface(
+                            modifier = Modifier
+                                .width(135.dp)
+                                .clickable { selectedTempo = tempoName },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                             )
-                            Text(
-                                text = desc,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = tempoName,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -12067,9 +12099,18 @@ fun EddieMusicGeneratorView(
                 }
             }
         } else {
-            val estimatedTokens = remember(selectedDuration) {
+            val isElevenLabs = uiState.selectedMusicProvider.equals("ElevenLabs", ignoreCase = true)
+            val estimatedTokens = if (isElevenLabs) {
+                ElevenLabsMusicSpec.totalSecondsRounded(planValidation.totalDurationMs).coerceAtLeast(3)
+            } else {
                 (selectedDuration.lowercase().replace("s", "").trim().toIntOrNull() ?: 15).coerceAtLeast(1)
             }
+            val summaryText = if (isElevenLabs) {
+                "Model: ${uiState.selectedMusicModel} • ${compositionChunks.size} chunk(s) • ${ElevenLabsMusicSpec.formatDurationReadable(planValidation.totalDurationMs)} (1 token/s)"
+            } else {
+                "Model: ${uiState.selectedMusicModel} (1 token/sec)"
+            }
+
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
                 shape = RoundedCornerShape(10.dp),
@@ -12084,9 +12125,10 @@ fun EddieMusicGeneratorView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Model: ${uiState.selectedMusicModel} (1 token/sec)",
+                        text = summaryText,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     Text(
                         text = "$estimatedTokens Tokens",
@@ -12096,8 +12138,14 @@ fun EddieMusicGeneratorView(
                 }
             }
             Button(
-                onClick = { onGenerateMusic(prompt, selectedGenre, selectedDuration, selectedTempo) },
-                enabled = prompt.isNotBlank(),
+                onClick = {
+                    if (isElevenLabs) {
+                        onGenerateCompositionPlan(compositionChunks)
+                    } else {
+                        onGenerateMusic(prompt, selectedGenre, selectedDuration, selectedTempo)
+                    }
+                },
+                enabled = if (isElevenLabs) planValidation.isValid else prompt.isNotBlank(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
