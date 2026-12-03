@@ -131,14 +131,18 @@ fun ChatGptSidebar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.prof_eddie_icon),
-                        contentDescription = "Prof Eddie",
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.prof_eddie_icon),
+                            contentDescription = "Prof Eddie",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
                     Text(
                         text = "Prof Eddie",
                         style = MaterialTheme.typography.titleMedium.copy(

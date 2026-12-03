@@ -254,14 +254,19 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.prof_eddie_icon),
-                    contentDescription = strings.profEddie,
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(20.dp)),
-                    contentScale = ContentScale.Crop
-                )
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.size(84.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.prof_eddie_icon),
+                        contentDescription = strings.profEddie,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
