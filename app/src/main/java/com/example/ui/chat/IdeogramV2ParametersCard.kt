@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.IdeogramV2Input
+import com.example.ui.theme.ThemedDropdownDefaults
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,8 +134,8 @@ fun IdeogramV2ParametersCard(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = aspectDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -142,12 +143,19 @@ fun IdeogramV2ParametersCard(
                     )
                     ExposedDropdownMenu(
                         expanded = aspectDropdownExpanded,
-                        onDismissRequest = { aspectDropdownExpanded = false }
+                        onDismissRequest = { aspectDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         aspectRatioOptions.forEach { (enumVal, label) ->
                             val isSelected = input.aspectRatio == enumVal
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("ideogram_v2_aspect_$enumVal"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("ideogram_v2_aspect_$enumVal"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Text(
                                         text = label,

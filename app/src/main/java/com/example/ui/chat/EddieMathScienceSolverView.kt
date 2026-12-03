@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.PlayfairDisplayFontFamily
+import com.example.ui.theme.ThemedDropdownDefaults
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -350,8 +351,8 @@ fun EddieMathScienceSolverView(
                             trailingIcon = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = presetsDropdownExpanded)
                             },
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            shape = RoundedCornerShape(10.dp),
+                            colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                            shape = ThemedDropdownDefaults.AnchorShape,
                             textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -360,11 +361,18 @@ fun EddieMathScienceSolverView(
                         )
                         ExposedDropdownMenu(
                             expanded = presetsDropdownExpanded,
-                            onDismissRequest = { presetsDropdownExpanded = false }
+                            onDismissRequest = { presetsDropdownExpanded = false },
+                            shape = ThemedDropdownDefaults.MenuShape,
+                            containerColor = ThemedDropdownDefaults.containerColor(),
+                            tonalElevation = 0.dp,
+                            shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                            border = ThemedDropdownDefaults.border()
                         ) {
                             challengePresets.forEach { (title, problem, subj) ->
                                 val isSelected = manualInputProblem == problem
                                 DropdownMenuItem(
+                                    modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                    colors = ThemedDropdownDefaults.itemColors(isSelected),
                                     text = {
                                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(
@@ -550,8 +558,8 @@ fun EddieMathScienceSolverView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = stepDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(10.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -560,11 +568,18 @@ fun EddieMathScienceSolverView(
                     )
                     ExposedDropdownMenu(
                         expanded = stepDropdownExpanded,
-                        onDismissRequest = { stepDropdownExpanded = false }
+                        onDismissRequest = { stepDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         uiState.mathSteps.forEach { step ->
                             val isCurrent = step.stepIndex - 1 == uiState.mathCurrentStepIndex
                             DropdownMenuItem(
+                                modifier = ThemedDropdownDefaults.itemModifier(isCurrent),
+                                colors = ThemedDropdownDefaults.itemColors(isCurrent),
                                 text = {
                                     Text(
                                         text = "Step ${step.stepIndex}: ${step.stepTitle}",

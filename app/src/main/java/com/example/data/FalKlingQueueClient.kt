@@ -359,16 +359,30 @@ class FalKlingQueueClient {
                     put("aspect_ratio", v4Aspect)
                 }
             } else {
+                val isO3Model = modelId.contains("o3/standard") || modelId.contains("o3/pro") || modelId.contains("o3/4k")
+                val isO3TextToVideo = modelId.lowercase().contains("o3/standard/text-to-video") || modelId.lowercase().contains("o3/pro/text-to-video")
+                if (isO3TextToVideo) {
+                    put("enable_safety_checker", enableSafetyChecker)
+                }
                 if (!multiPromptJson.isNullOrBlank()) {
                     onLog("> [Kling Engine] Serialization of 'multi_prompt' storyboard list...\n")
                     put("multi_prompt", org.json.JSONArray(multiPromptJson))
                 } else {
                     put("prompt", prompt)
                 }
-                put("duration", durationVal)
-                val isO3Model = modelId.contains("o3/standard") || modelId.contains("o3/pro") || modelId.contains("o3/4k")
+                if (isO3TextToVideo) {
+                    put("duration", durationVal.coerceIn(3, 15).toString())
+                } else {
+                    put("duration", durationVal)
+                }
+                if (!isO3Model || isO3TextToVideo) {
+                    val o3Aspect = when (aspectRatio) {
+                        "16:9", "9:16", "1:1" -> aspectRatio
+                        else -> "16:9"
+                    }
+                    put("aspect_ratio", if (isO3TextToVideo) o3Aspect else aspectToUse)
+                }
                 if (!isO3Model) {
-                    put("aspect_ratio", aspectToUse)
                     if (negativePrompt.isNotBlank()) {
                         put("negative_prompt", negativePrompt)
                     }

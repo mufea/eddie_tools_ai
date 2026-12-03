@@ -23,12 +23,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.i18n.LocalAppStrings
 
 @Composable
 fun AgenticGuideDialog(
     onTryPrompt: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -71,12 +73,12 @@ fun AgenticGuideDialog(
                         }
                         Column {
                             Text(
-                                text = "Agentic Guide",
+                                text = strings.agenticGuide,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Autonomous capabilities & smart shortcuts in Prof Eddie",
+                                text = strings.agenticGuideSubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -91,7 +93,7 @@ fun AgenticGuideDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = strings.close,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -110,8 +112,8 @@ fun AgenticGuideDialog(
                 ) {
                     AgenticFeatureCard(
                         icon = Icons.Default.Search,
-                        title = "Auto Web Search (Autonomous Browsing)",
-                        description = "Automatically searches for real-time web information when your prompt asks about breaking news, weather, stocks, markets, or keywords such as search, news, weather, or stock.",
+                        title = strings.autoWebSearchTitle,
+                        description = strings.autoWebSearchDesc,
                         triggerHint = "Keywords: search, news, weather, stock, market",
                         samplePrompt = "Search latest AI technology news today",
                         accentColor = Color(0xFF0F766E),
@@ -124,8 +126,8 @@ fun AgenticGuideDialog(
 
                     AgenticFeatureCard(
                         icon = Icons.Default.Info,
-                        title = "Smart Long-Term Memory",
-                        description = "Automatically extracts and remembers your key preferences and context in the background for future conversations. Manage saved memories via the Memory button in the sidebar.",
+                        title = strings.smartLongTermMemoryTitle,
+                        description = strings.smartLongTermMemoryDesc,
                         triggerHint = "Automatically active in the background",
                         samplePrompt = "Remember that I prefer concise explanations with Kotlin code examples",
                         accentColor = Color(0xFF4F46E5),
@@ -138,8 +140,8 @@ fun AgenticGuideDialog(
 
                     AgenticFeatureCard(
                         icon = Icons.Default.Email,
-                        title = "Action-to-API Automation (Email & WhatsApp)",
-                        description = "Detects intent to draft an email or WhatsApp message, then surfaces quick-action buttons (Open Email Draft / Send to WhatsApp) right below the AI response.",
+                        title = strings.actionAutomationGuideTitle,
+                        description = strings.actionAutomationGuideDesc,
                         triggerHint = "Keywords: email, mail, letter, whatsapp, wa",
                         samplePrompt = "Draft a project progress update email for my manager",
                         accentColor = Color(0xFFD97706),
@@ -152,8 +154,8 @@ fun AgenticGuideDialog(
 
                     AgenticFeatureCard(
                         icon = Icons.Default.Create,
-                        title = "Inline Commands & Multimodal (+)",
-                        description = "Use /draw <description> (or /image) to create images directly inside chat, or tap + to attach photos from Camera, Gallery, and documents from Files.",
+                        title = strings.inlineCommandsTitle,
+                        description = strings.inlineCommandsDesc,
                         triggerHint = "Commands: /draw, /image, or + button",
                         samplePrompt = "/draw Minimalist futuristic desk workspace with warm morning sunlight",
                         accentColor = Color(0xFF0284C7),
@@ -174,7 +176,7 @@ fun AgenticGuideDialog(
                         .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Close")
+                    Text(strings.close)
                 }
             }
         }
@@ -248,8 +250,9 @@ private fun AgenticFeatureCard(
                     .heightIn(min = 48.dp)
                     .testTag(testTag)
             ) {
+                val strings = LocalAppStrings.current
                 Text(
-                    text = "Try Prompt: \"${if (samplePrompt.length > 42) samplePrompt.take(39) + "..." else samplePrompt}\"",
+                    text = "${strings.tryPromptPrefix} \"${if (samplePrompt.length > 42) samplePrompt.take(39) + "..." else samplePrompt}\"",
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1
                 )

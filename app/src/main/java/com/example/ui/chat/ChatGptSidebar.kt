@@ -2,6 +2,7 @@ package com.example.ui.chat
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -40,13 +41,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import com.example.ui.theme.ThemedDropdownDefaults
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.PlayfairDisplayFontFamily
 import kotlinx.coroutines.delay
@@ -69,12 +76,15 @@ fun ChatGptSidebar(
     onOpenTopUp: () -> Unit,
     onCancelSubscription: () -> Unit,
     onOpenThemeDialog: () -> Unit,
+    onOpenLanguageDialog: () -> Unit = {},
     onOpenAgenticGuide: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAuth: () -> Unit,
     onSignOut: () -> Unit,
     onCloseDrawer: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val activeLanguage = LocalAppLanguage.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var searchQuery by remember { mutableStateOf("") }
     var showMoreTools by remember { mutableStateOf(false) }
@@ -121,23 +131,14 @@ fun ChatGptSidebar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF0F766E),
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "PE",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = PlayfairDisplayFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.5.sp
-                                ),
-                                color = Color.White
-                            )
-                        }
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.prof_eddie_icon),
+                        contentDescription = "Prof Eddie",
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                        contentScale = ContentScale.Crop
+                    )
                     Text(
                         text = "Prof Eddie",
                         style = MaterialTheme.typography.titleMedium.copy(
@@ -150,26 +151,53 @@ fun ChatGptSidebar(
                     )
                 }
 
-                Surface(
-                    onClick = {
-                        onOpenTopUp()
-                        onCloseDrawer()
-                    },
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
-                    modifier = Modifier.testTag("sidebar_token_badge")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "${uiState.getFormattedTokens()} Tokens",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.sp
-                        ),
-                        color = Color(0xFFD48200),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                    Surface(
+                        onClick = {
+                            onOpenLanguageDialog()
+                            onCloseDrawer()
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        modifier = Modifier.testTag("sidebar_language_chip")
+                    ) {
+                        Text(
+                            text = activeLanguage.shortBadge,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Surface(
+                        onClick = {
+                            onOpenTopUp()
+                            onCloseDrawer()
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                        modifier = Modifier.testTag("sidebar_token_badge")
+                    ) {
+                        Text(
+                            text = "${uiState.getFormattedTokens()} ${strings.tokensUnit}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.sp
+                            ),
+                            color = Color(0xFFD48200),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
 
@@ -202,7 +230,7 @@ fun ChatGptSidebar(
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                             if (searchQuery.isEmpty()) {
                                 Text(
-                                    text = "Search",
+                                    text = strings.search,
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -267,7 +295,7 @@ fun ChatGptSidebar(
             ) {
                 SidebarNavRow(
                     icon = { tint -> Icon(Icons.Default.Star, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
-                    title = "Prof Eddie",
+                    title = strings.profEddie,
                     selected = activeTab == "chat",
                     onClick = {
                         onSelectTab("chat")
@@ -277,7 +305,7 @@ fun ChatGptSidebar(
 
                 SidebarNavRow(
                     icon = { tint -> ChatGptImageGalleryIcon(tint = tint, size = 17.dp) },
-                    title = "Image Studio",
+                    title = strings.imageStudio,
                     selected = activeTab == "image_gen",
                     onClick = {
                         onSelectTab("image_gen")
@@ -287,7 +315,7 @@ fun ChatGptSidebar(
 
                 SidebarNavRow(
                     icon = { tint -> Icon(Icons.Default.PlayArrow, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
-                    title = "Video Studio",
+                    title = strings.videoStudio,
                     selected = activeTab == "video_gen",
                     onClick = {
                         onSelectTab("video_gen")
@@ -297,7 +325,7 @@ fun ChatGptSidebar(
 
                 SidebarNavRow(
                     icon = { tint -> Icon(Icons.Default.Notifications, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
-                    title = "Music Studio",
+                    title = strings.musicStudio,
                     selected = activeTab == "music_gen",
                     onClick = {
                         onSelectTab("music_gen")
@@ -307,7 +335,7 @@ fun ChatGptSidebar(
 
                 SidebarNavRow(
                     icon = { tint -> ChatGptVoiceWaveIcon(tint = tint, size = 17.dp) },
-                    title = "Voice Assistant",
+                    title = strings.voiceAssistant,
                     selected = activeTab == "voice_ai",
                     onClick = {
                         onSelectTab("voice_ai")
@@ -317,7 +345,7 @@ fun ChatGptSidebar(
 
                 SidebarNavRow(
                     icon = { tint -> Icon(Icons.Default.Build, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
-                    title = "Code Studio",
+                    title = strings.codeStudio,
                     selected = activeTab == "ai_code",
                     onClick = {
                         onSelectTab("ai_code")
@@ -347,14 +375,14 @@ fun ChatGptSidebar(
                             modifier = Modifier.size(17.dp)
                         )
                         Text(
-                            text = "Explore AI Labs",
+                            text = strings.exploreAiLabs,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Icon(
                         imageVector = if (showMoreTools) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = "Toggle Explore AI Labs",
+                        contentDescription = strings.exploreAiLabs,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
@@ -367,42 +395,42 @@ fun ChatGptSidebar(
                     ) {
                         SidebarNavRow(
                             icon = { tint -> ChatGptCameraIcon(tint = tint, size = 17.dp) },
-                            title = "Vision Analyzer",
+                            title = strings.visionAnalyzer,
                             selected = activeTab == "ai_vision"
                         ) {
                             onSelectTab("ai_vision"); onCloseDrawer()
                         }
                         SidebarNavRow(
                             icon = { tint -> ChatGptFileIcon(tint = tint, size = 17.dp) },
-                            title = "Document & PDF Summary",
+                            title = strings.docPdfSummary,
                             selected = activeTab == "doc_intelligence"
                         ) {
                             onSelectTab("doc_intelligence"); onCloseDrawer()
                         }
                         SidebarNavRow(
                             icon = { tint -> Icon(Icons.Default.Edit, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
-                            title = "Math & Science Solver",
+                            title = strings.mathScienceSolver,
                             selected = activeTab == "math_tutor"
                         ) {
                             onSelectTab("math_tutor"); onCloseDrawer()
                         }
                         SidebarNavRow(
                             icon = { tint -> ChatGptSearchIcon(tint = tint, size = 17.dp) },
-                            title = "Deep Web Researcher",
+                            title = strings.deepWebResearcher,
                             selected = activeTab == "web_researcher"
                         ) {
                             onSelectTab("web_researcher"); onCloseDrawer()
                         }
                         SidebarNavRow(
                             icon = { tint -> ChatGptPencilEditIcon(tint = tint, size = 17.dp) },
-                            title = "Copywriter & Text Gen",
+                            title = strings.copywriterTextGen,
                             selected = activeTab == "ai_writer"
                         ) {
                             onSelectTab("ai_writer"); onCloseDrawer()
                         }
                         SidebarNavRow(
                             icon = { tint -> Icon(Icons.Default.Share, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
-                            title = "Social Studio",
+                            title = strings.socialStudio,
                             selected = activeTab == "social_gen"
                         ) {
                             onSelectTab("social_gen"); onCloseDrawer()
@@ -439,7 +467,7 @@ fun ChatGptSidebar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (searchQuery.isBlank()) "Chats" else "Search Results",
+                        text = if (searchQuery.isBlank()) strings.chats else strings.searchResults,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.2.sp
@@ -459,7 +487,7 @@ fun ChatGptSidebar(
 
                 if (filteredSessions.isEmpty()) {
                     Text(
-                        text = if (searchQuery.isBlank()) "No conversations yet" else "No matching chats",
+                        text = if (searchQuery.isBlank()) strings.noConversationsYet else strings.noMatchingChats,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
@@ -567,12 +595,12 @@ fun ChatGptSidebar(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text(
-                                        text = "Page ${currentHistoryPage + 1} / $totalHistoryPages",
+                                        text = "${strings.pageLabel} ${currentHistoryPage + 1} / $totalHistoryPages",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "10 items / page",
+                                        text = strings.itemsPerPageLabel,
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -618,25 +646,25 @@ fun ChatGptSidebar(
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                QuickDrawerChip(Icons.Default.AddCircle, "Top Up", weight = 1f) {
+                QuickDrawerChip(Icons.Default.AddCircle, strings.topUp, weight = 1f) {
                     onOpenTopUp(); onCloseDrawer()
                 }
                 QuickDrawerChip(
                     icon = Icons.AutoMirrored.Filled.List,
-                    label = "Token History",
+                    label = strings.tokenHistory,
                     weight = 1.45f,
                     selected = activeTab == "token_history",
                     modifier = Modifier.testTag("sidebar_token_history_chip")
                 ) {
                     onSelectTab("token_history"); onCloseDrawer()
                 }
-                QuickDrawerChip(Icons.Default.Star, "Skin", weight = 0.85f) {
+                QuickDrawerChip(Icons.Default.Star, strings.skin, weight = 0.85f) {
                     onOpenThemeDialog(); onCloseDrawer()
                 }
-                QuickDrawerChip(Icons.Default.Info, "Memory", weight = 1f) {
+                QuickDrawerChip(Icons.Default.Info, strings.memory, weight = 1f) {
                     onOpenMemories(); onCloseDrawer()
                 }
-                QuickDrawerChip(Icons.Default.FavoriteBorder, "Saved", weight = 0.9f) {
+                QuickDrawerChip(Icons.Default.FavoriteBorder, strings.savedTab, weight = 0.9f) {
                     onOpenBookmarks(); onCloseDrawer()
                 }
             }
@@ -698,7 +726,7 @@ fun ChatGptSidebar(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = user?.username ?: "Sign In / Sign Up",
+                                    text = user?.username ?: strings.signInSignUp,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -728,7 +756,7 @@ fun ChatGptSidebar(
                                 }
                             }
                             Text(
-                                text = user?.email ?: "Tap to sign in • ${uiState.getFormattedConsumedTokens()} Spent",
+                                text = user?.email ?: "${strings.tapToSignIn} • ${uiState.getFormattedConsumedTokens()} ${strings.spentLabel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -755,42 +783,53 @@ fun ChatGptSidebar(
                 DropdownMenu(
                     expanded = showAccountMenu,
                     onDismissRequest = { showAccountMenu = false },
-                    modifier = Modifier.background(MaterialTheme.colorScheme.surface)
+                    shape = ThemedDropdownDefaults.MenuShape,
+                    containerColor = ThemedDropdownDefaults.containerColor(),
+                    tonalElevation = 0.dp,
+                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                    border = ThemedDropdownDefaults.border()
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Custom Instructions") },
+                        text = { Text("${strings.languageMenuLabel}: ${activeLanguage.nativeName}") },
+                        onClick = {
+                            dismissAccountMenuThen { onOpenLanguageDialog() }
+                        },
+                        modifier = Modifier.testTag("drawer_language_menu_item")
+                    )
+                    DropdownMenuItem(
+                        text = { Text(strings.customInstructions) },
                         onClick = {
                             dismissAccountMenuThen { onOpenInstructions() }
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Top Up Token") },
+                        text = { Text(strings.topUpToken) },
                         onClick = {
                             dismissAccountMenuThen { onOpenTopUp() }
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (uiState.isSubscribed) "Manage Premium" else "Subscribe Premium") },
+                        text = { Text(if (uiState.isSubscribed) strings.managePremium else strings.subscribePremium) },
                         onClick = {
                             dismissAccountMenuThen { onOpenSubscription() }
                         }
                     )
                     if (uiState.isSubscribed) {
                         DropdownMenuItem(
-                            text = { Text("Cancel Subscription", color = MaterialTheme.colorScheme.error) },
+                            text = { Text(strings.cancelSubscription, color = MaterialTheme.colorScheme.error) },
                             onClick = {
                                 dismissAccountMenuThen { onCancelSubscription() }
                             }
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Agentic Guide") },
+                        text = { Text(strings.agenticGuide) },
                         onClick = {
                             dismissAccountMenuThen { onOpenAgenticGuide() }
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Help & Info") },
+                        text = { Text(strings.helpAndInfo) },
                         onClick = {
                             dismissAccountMenuThen { onOpenHelp() }
                         }
@@ -809,7 +848,7 @@ fun ChatGptSidebar(
                                         tint = MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    Text("Sign Out", color = MaterialTheme.colorScheme.error)
+                                    Text(strings.signOut, color = MaterialTheme.colorScheme.error)
                                 }
                             },
                             onClick = {
@@ -831,7 +870,7 @@ fun ChatGptSidebar(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "Sign In / Sign Up",
+                                        text = strings.signInSignUp,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.SemiBold
                                     )

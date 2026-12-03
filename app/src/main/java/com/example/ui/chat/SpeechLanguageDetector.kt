@@ -424,6 +424,7 @@ object SpeechLanguageDetector {
         rawText: String,
         utteranceId: String,
         userPromptText: String? = null,
+        fallbackLocale: Locale = Locale.getDefault(),
         onMissingLanguageData: ((Locale) -> Unit)? = null
     ): Locale? {
         val cleanText = cleanTextForSpeech(rawText)
@@ -431,13 +432,15 @@ object SpeechLanguageDetector {
 
         val detectedLocale = detectSpeechLocale(
             responseText = rawText,
-            userPromptText = userPromptText
+            userPromptText = userPromptText,
+            fallbackLocale = fallbackLocale
         )
         val supportedLocale = resolveSupportedTtsLocale(tts, detectedLocale)
         if (supportedLocale != null) {
             tts.language = supportedLocale
         } else {
-            val defaultSupported = resolveSupportedTtsLocale(tts, Locale.getDefault())
+            val defaultSupported = resolveSupportedTtsLocale(tts, fallbackLocale)
+                ?: resolveSupportedTtsLocale(tts, Locale.getDefault())
             if (defaultSupported != null) {
                 tts.language = defaultSupported
             }

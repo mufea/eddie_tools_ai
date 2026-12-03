@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.AppSkinTheme
 
 @Composable
@@ -31,6 +32,7 @@ fun ThemeSelectorDialog(
     onSelectTheme: (AppSkinTheme) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -76,12 +78,12 @@ fun ThemeSelectorDialog(
                         }
                         Column {
                             Text(
-                                text = "Theme & Skin Selection",
+                                text = strings.themeSelectionTitle,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Customize app appearance & color palette",
+                                text = strings.themeSelectionSubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -90,7 +92,7 @@ fun ThemeSelectorDialog(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = strings.close,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -169,7 +171,7 @@ fun ThemeSelectorDialog(
                                             modifier = Modifier.padding(start = 2.dp)
                                         ) {
                                             Text(
-                                                text = if (skin.isDark) "Dark" else "Light",
+                                                text = if (skin.isDark) strings.darkLabel else strings.lightLabel,
                                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                                 color = if (skin.isDark) Color(0xFFF1F5F9) else Color(0xFF334155),
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -194,7 +196,7 @@ fun ThemeSelectorDialog(
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.Check,
-                                                contentDescription = "Selected",
+                                                contentDescription = strings.selected,
                                                 tint = MaterialTheme.colorScheme.onPrimary,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -214,7 +216,7 @@ fun ThemeSelectorDialog(
                         .padding(top = 4.dp),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Done")
+                    Text(strings.done)
                 }
             }
         }

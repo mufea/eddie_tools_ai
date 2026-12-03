@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.i18n.LocalAppStrings
 
 @Composable
 fun ChatGptEmptyState(
@@ -33,6 +34,7 @@ fun ChatGptEmptyState(
     onSelectPreset: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -66,7 +68,7 @@ fun ChatGptEmptyState(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Agentic Quick Actions",
+                            text = strings.agenticQuickActions,
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -76,7 +78,7 @@ fun ChatGptEmptyState(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Close Tips",
+                                contentDescription = strings.close,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -88,12 +90,12 @@ fun ChatGptEmptyState(
                     ) {
                         SuggestionChip(
                             onClick = { onSelectPreset("Please write an email to the manager explaining my team updates") },
-                            label = { Text("Draft Email", fontSize = 12.sp) },
+                            label = { Text(strings.draftEmail, fontSize = 12.sp) },
                             modifier = Modifier.weight(1f)
                         )
                         SuggestionChip(
                             onClick = { onSelectPreset("Send a whatsapp message with birthday greetings to grandpa") },
-                            label = { Text("WhatsApp", fontSize = 12.sp) },
+                            label = { Text(strings.whatsApp, fontSize = 12.sp) },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -123,7 +125,7 @@ fun ChatGptEmptyState(
                             size = 18.dp
                         )
                     },
-                    label = "Create image"
+                    label = strings.createImage
                 )
 
                 StarterPillCard(
@@ -137,7 +139,7 @@ fun ChatGptEmptyState(
                             size = 18.dp
                         )
                     },
-                    label = "Write or edit"
+                    label = strings.writeOrEdit
                 )
             }
 
@@ -155,7 +157,7 @@ fun ChatGptEmptyState(
                         )
                     )
                 },
-                label = "Debug code, analyze data, or solve a problem"
+                label = strings.codeAndSolve
             )
         }
     }

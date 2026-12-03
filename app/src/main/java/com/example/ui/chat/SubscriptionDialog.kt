@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.i18n.LocalAppStrings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -36,6 +37,7 @@ fun SubscriptionFlowDialog(
     onOpenTopUp: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val coroutineScope = rememberCoroutineScope()
     
     // UI selection states for flow steps
@@ -95,12 +97,12 @@ fun SubscriptionFlowDialog(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Eddie Premium",
+                                text = strings.eddiePremiumTitle,
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "Pro Access & Payment Flow Simulation",
+                                text = strings.proAccessSubtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFFFB100),
                                 fontWeight = FontWeight.Bold
@@ -111,7 +113,7 @@ fun SubscriptionFlowDialog(
                         onClick = onDismiss,
                         enabled = !isSimulating
                     ) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = strings.close)
                     }
                 }
 
@@ -130,7 +132,7 @@ fun SubscriptionFlowDialog(
                             modifier = Modifier.padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("ACTIVE SUBSCRIPTION STATUS", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text(strings.activeSubscriptionStatus, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Congratulations! You have active Premium (${uiState.activeSubscriptionPlan}) package.",
@@ -160,7 +162,7 @@ fun SubscriptionFlowDialog(
                                 onClick = onOpenTopUp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Additional Token Top Up")
+                                Text(strings.additionalTokenTopUp)
                             }
                             Spacer(modifier = Modifier.height(10.dp))
                             Button(
@@ -168,13 +170,13 @@ fun SubscriptionFlowDialog(
                                     onCancel()
                                     Toast.makeText(
                                         context,
-                                        "Subscription canceled. Your account returned to Free Tier.",
+                                        strings.subscriptionCanceledToast,
                                         Toast.LENGTH_LONG
                                     ).show()
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                             ) {
-                                Text("Cancel Subscription (Downgrade to Free)")
+                                Text(strings.cancelSubscriptionDowngrade)
                             }
                         }
                     }
@@ -202,7 +204,7 @@ fun SubscriptionFlowDialog(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // Step 1: Select Plan
-                    FlowStepHeader(stepNumber = 1, title = "Select Subscription Plan")
+                    FlowStepHeader(stepNumber = 1, title = strings.selectSubscriptionPlan)
                     Spacer(modifier = Modifier.height(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         PlanCard(
@@ -236,7 +238,7 @@ fun SubscriptionFlowDialog(
                     Spacer(modifier = Modifier.height(20.dp))
 
                     // Step 2: Payment Method Selection
-                    FlowStepHeader(stepNumber = 2, title = "Payment Method (Cards & Express Checkout)")
+                    FlowStepHeader(stepNumber = 2, title = strings.paymentMethodTitle)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -344,7 +346,7 @@ fun SubscriptionFlowDialog(
                                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
                                 ) {
                                     Text(
-                                        text = "SIGN IN / SIGN UP TO PROCEED",
+                                        text = strings.signInToProceed,
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.titleSmall
                                     )

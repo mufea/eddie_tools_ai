@@ -10,6 +10,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.example.ui.i18n.AppLanguage
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.i18n.applyAndroidLocale
+import com.example.ui.i18n.stringsForLanguage
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -129,23 +136,40 @@ fun AppContent() {
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentSkin = AppSkinTheme.fromId(uiState.appSkinThemeId)
+    val currentLanguage = remember(uiState.appLanguageCode) {
+      AppLanguage.fromCode(uiState.appLanguageCode)
+    }
+    val currentStrings = remember(currentLanguage) {
+      stringsForLanguage(currentLanguage)
+    }
+    val layoutDirection = if (currentLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
-    MyApplicationTheme(skinTheme = currentSkin) {
-      Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-      ) {
-        ChatScreen(
-          viewModel = viewModel,
-          onSignOut = {
-            signOutFromFirebase(
-              credentialManager = credentialManager,
-              scope = scope,
-              onBeforeSignOut = { viewModel.prepareSignOut() },
-              onSignOutComplete = { currentUser = null }
-            )
-          }
-        )
+    LaunchedEffect(currentLanguage) {
+      applyAndroidLocale(context, currentLanguage)
+    }
+
+    CompositionLocalProvider(
+      LocalAppLanguage provides currentLanguage,
+      LocalAppStrings provides currentStrings,
+      LocalLayoutDirection provides layoutDirection
+    ) {
+      MyApplicationTheme(skinTheme = currentSkin) {
+        Surface(
+          modifier = Modifier.fillMaxSize(),
+          color = MaterialTheme.colorScheme.background
+        ) {
+          ChatScreen(
+            viewModel = viewModel,
+            onSignOut = {
+              signOutFromFirebase(
+                credentialManager = credentialManager,
+                scope = scope,
+                onBeforeSignOut = { viewModel.prepareSignOut() },
+                onSignOutComplete = { currentUser = null }
+              )
+            }
+          )
+        }
       }
     }
   }

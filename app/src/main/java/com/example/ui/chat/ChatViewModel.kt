@@ -223,6 +223,7 @@ data class ChatUiState(
     val xaiBaseUrl: String = "https://geminiaitools.com/",
     val isDarkTheme: Boolean = false,
     val appSkinThemeId: String = "slate",
+    val appLanguageCode: String = com.example.ui.i18n.AppLanguage.ENGLISH.code,
     val currentUserProfile: UserProfile? = null,
     val isSubscribed: Boolean = false,
     val activeSubscriptionPlan: String? = "Free Tier",
@@ -781,6 +782,10 @@ class ChatViewModel(
                 claudeBaseUrl = defaultProxy,
                 xaiBaseUrl = defaultProxy,
                 appSkinThemeId = prefs?.getString("app_skin_theme", "slate") ?: "slate",
+                appLanguageCode = com.example.ui.i18n.AppLanguage.fromCode(
+                    prefs?.getString("app_language", null)
+                        ?: com.example.ui.i18n.AppLanguage.defaultFromDevice().code
+                ).code,
                 showAgenticTooltip = showTooltip,
                 userTokens = tokens
             )
@@ -2197,7 +2202,14 @@ class ChatViewModel(
                         ""
                     }
 
-                    val finalSystemInstruction = _uiState.value.customSystemInstruction + memoryInstruct
+                    val appLang = com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode)
+                    val languageInstruct = if (appLang != com.example.ui.i18n.AppLanguage.ENGLISH) {
+                        "\n\n[APP LANGUAGE PREFERENCE]: The user's selected app language is ${appLang.aiInstructionName}. Reply in ${appLang.aiInstructionName} by default unless the user writes in or requests another language."
+                    } else {
+                        ""
+                    }
+
+                    val finalSystemInstruction = _uiState.value.customSystemInstruction + languageInstruct + memoryInstruct
 
                     // 5. Build prompt history
                     val history = _uiState.value.messages
@@ -2811,14 +2823,15 @@ class ChatViewModel(
                             else -> (if (isV4T2V) 65.0 else 70.0) + (if (effectiveHdr) 20.0 else 0.0)
                         }
                         seconds * rate
-                    } else if (modelLower.contains("o3/standard") || modelLower == "fal-ai/kling-video/o3/standard/image-to-video") {
+                    } else if (modelLower.contains("o3/standard") || modelLower == "fal-ai/kling-video/o3/standard/image-to-video" || modelLower == "fal-ai/kling-video/o3/standard/text-to-video") {
                         val secClean = duration.replace("s", "").replace(" seconds", "").trim()
-                        val seconds = secClean.toIntOrNull() ?: 5
-                        val rate = if (isAudioOn) 40.0 else 30.0
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 15)
+                        val isO3StdT2V = modelLower.contains("o3/standard/text-to-video") || _uiState.value.selectedVideoMode == "Text to Video"
+                        val rate = if (isAudioOn) (if (isO3StdT2V) 35.0 else 40.0) else 30.0
                         seconds * rate
-                    } else if (modelLower.contains("o3/pro") || modelLower == "fal-ai/kling-video/o3/pro/image-to-video") {
+                    } else if (modelLower.contains("o3/pro") || modelLower == "fal-ai/kling-video/o3/pro/image-to-video" || modelLower == "fal-ai/kling-video/o3/pro/text-to-video") {
                         val secClean = duration.replace("s", "").replace(" seconds", "").trim()
-                        val seconds = secClean.toIntOrNull() ?: 5
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 15)
                         val rate = if (isAudioOn) 45.0 else 35.0
                         seconds * rate
                     } else if (modelLower.contains("o3/4k") || modelLower == "fal-ai/kling-video/o3/4k/image-to-video") {
@@ -2980,6 +2993,13 @@ class ChatViewModel(
                         }
                         modelLower == "kling-2.5-turbo/pro/text-to-video" -> 150.0
                         modelLower == "kling-2.5-turbo/standard/image-to-video" -> 150.0
+                        modelLower == "fal-ai/kling-video/o3/standard/text-to-video" || modelLower.contains("o3/standard/text-to-video") -> {
+                            val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 15)
+                            val isAudioOn = generateAudio.trim().lowercase() == "on" || generateAudio.trim().lowercase() == "true"
+                            val rate = if (isAudioOn) 35.0 else 30.0
+                            seconds * rate
+                        }
                         modelLower == "fal-ai/kling-video/o3/standard/image-to-video" || modelLower.contains("o3/standard") -> {
                             val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                             val seconds = secClean.toIntOrNull() ?: 5
@@ -2987,9 +3007,9 @@ class ChatViewModel(
                             val rate = if (isAudioOn) 40.0 else 30.0
                             seconds * rate
                         }
-                        modelLower == "fal-ai/kling-video/o3/pro/image-to-video" || modelLower.contains("o3/pro") -> {
+                        modelLower == "fal-ai/kling-video/o3/pro/text-to-video" || modelLower.contains("o3/pro/text-to-video") || modelLower == "fal-ai/kling-video/o3/pro/image-to-video" || modelLower.contains("o3/pro") -> {
                             val secClean = duration.replace("s", "").replace(" seconds", "").trim()
-                            val seconds = secClean.toIntOrNull() ?: 5
+                            val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 15)
                             val isAudioOn = generateAudio.trim().lowercase() == "on" || generateAudio.trim().lowercase() == "true"
                             val rate = if (isAudioOn) 45.0 else 35.0
                             seconds * rate
@@ -4289,6 +4309,18 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
+                    } else if (provider == "Kling" && (modelLower == "fal-ai/kling-video/o3/standard/text-to-video" || modelLower.contains("o3/standard/text-to-video"))) {
+                        val customLog = StringBuilder("> [Kling O3 Standard Text-to-Video Input Schema Details]\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Disabling safety checks requires account authorization; Default: true)\n")
+                        customLog.append("  - prompt: ${if (multiPromptJson.isNullOrBlank()) prompt else "None (multi_prompt used)"} (string: Required unless multi_prompt is provided)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Default value: \"5\", options: 3..15)\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 16:9, 9:16, 1:1, Default: \"16:9\")\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean)\n")
+                        customLog.append("  - multi_prompt: ${if (multiPromptJson.isNullOrBlank()) "None" else multiPromptJson} (list<KlingV3MultiPromptElement>: Multi-shot storyboard, max 15s)\n")
+                        customLog.append("  - shot_type: $shotType (ShotTypeEnum: customize, intelligent, Default: \"customize\")\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
                     } else if (provider == "Kling" && (modelLower == "fal-ai/kling-video/o3/standard/image-to-video" || modelLower.contains("o3/standard/image-to-video"))) {
                         val customLog = StringBuilder("> [Kling O3 Standard Image-to-Video Input Schema Details]\n")
                         customLog.append("  - prompt: ${if (multiPromptJson.isNullOrBlank()) prompt else "None (multi_prompt used)"} (string: Optional text prompt, keep under 2500 chars)\n")
@@ -4298,6 +4330,18 @@ class ChatViewModel(
                         customLog.append("  - duration: $duration (DurationEnum: Default value: \"5\", options: 3..15)\n")
                         customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean)\n")
                         customLog.append("  - shot_type: $shotType (ShotTypeEnum: customize, intelligent)\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Kling" && (modelLower == "fal-ai/kling-video/o3/pro/text-to-video" || modelLower.contains("o3/pro/text-to-video"))) {
+                        val customLog = StringBuilder("> [Kling O3 Pro Text-to-Video Input Schema Details]\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Disabling safety checks requires account authorization; Default: true)\n")
+                        customLog.append("  - prompt: ${if (multiPromptJson.isNullOrBlank()) prompt else "None (multi_prompt used)"} (string: Required unless multi_prompt is provided)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Default value: \"5\", options: 3..15)\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 16:9, 9:16, 1:1, Default: \"16:9\")\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean)\n")
+                        customLog.append("  - multi_prompt: ${if (multiPromptJson.isNullOrBlank()) "None" else multiPromptJson} (list<KlingV3MultiPromptElement>: Multi-shot storyboard, max 15s)\n")
+                        customLog.append("  - shot_type: $shotType (ShotTypeEnum: customize, intelligent, Default: \"customize\")\n")
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
@@ -5162,10 +5206,13 @@ class ChatViewModel(
             val keysMap = getActiveKeysMap()
             val urlsMap = getActiveUrlsMap()
             
+            val appLang = com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode)
+            val voiceSystemPrompt = "You are Eddie, an intelligent AI voice assistant. Provide concise, interactive, warm, and natural answers (avoid markdown if possible as it will be read aloud). Max 2-3 sentences in ${appLang.aiInstructionName} by default, or match the user's spoken language."
+
             try {
                 val response = repository.sendSimpleRequest(
                     prompt = text,
-                    systemText = "You are Eddie, an intelligent AI voice assistant. Provide concise, interactive, warm, and natural answers (avoid markdown if possible as it will be read aloud). Max 2-3 sentences in English (US) or match the user's language.",
+                    systemText = voiceSystemPrompt,
                     provider = activeProvider,
                     model = activeModel,
                     providerKeys = keysMap,
@@ -5189,7 +5236,8 @@ class ChatViewModel(
                         tts = tts,
                         rawText = response,
                         utteranceId = "EddieVoiceUtteranceId",
-                        userPromptText = text
+                        userPromptText = text,
+                        fallbackLocale = appLang.locale
                     )
                 }
             } catch (e: Exception) {
@@ -5211,7 +5259,8 @@ class ChatViewModel(
                         tts = tts,
                         rawText = errorResponse,
                         utteranceId = "EddieVoiceUtteranceId",
-                        userPromptText = text
+                        userPromptText = text,
+                        fallbackLocale = appLang.locale
                     )
                 }
             }
@@ -5342,7 +5391,10 @@ class ChatViewModel(
                     "Japanese" -> java.util.Locale("ja", "JP")
                     "German" -> java.util.Locale("de", "DE")
                     "Korean" -> java.util.Locale("ko", "KR")
-                    "Chinese Mandarin" -> java.util.Locale("zh", "CN")
+                    "Chinese Mandarin", "Mandarin" -> java.util.Locale("zh", "CN")
+                    "Hindi" -> java.util.Locale("hi", "IN")
+                    "Arabic" -> java.util.Locale("ar", "SA")
+                    "Indonesian" -> java.util.Locale.forLanguageTag("id-ID")
                     else -> java.util.Locale.US
                 }
                 tts?.language = localeToUse
@@ -5467,11 +5519,29 @@ class ChatViewModel(
                         "화장실이 어디예요?" to "Where is the restroom?",
                         "감사합니다" to "Thank you very much"
                     )
-                    "Chinese Mandarin" -> listOf(
+                    "Chinese Mandarin", "Mandarin" -> listOf(
                         "你好，请问你好吗？" to "Hello, how are you?",
                         "我想点这个..." to "I would like to order...",
                         "洗手间在哪里？" to "Where is the restroom?",
                         "非常感谢" to "Thank you very much"
+                    )
+                    "Hindi" -> listOf(
+                        "नमस्ते, आप कैसे हैं?" to "Hello, how are you?",
+                        "मैं ऑर्डर करना चाहूँगा..." to "I would like to order...",
+                        "शौचालय कहाँ है?" to "Where is the restroom?",
+                        "बहुत-बहुत धन्यवाद" to "Thank you very much"
+                    )
+                    "Arabic" -> listOf(
+                        "مرحبًا، كيف حالك؟" to "Hello, how are you?",
+                        "أود أن أطلب..." to "I would like to order...",
+                        "أين دورة المياه؟" to "Where is the restroom?",
+                        "شكرًا جزيلًا" to "Thank you very much"
+                    )
+                    "Indonesian" -> listOf(
+                        "Halo, apa kabar?" to "Hello, how are you?",
+                        "Saya ingin memesan..." to "I would like to order...",
+                        "Di mana kamar mandi?" to "Where is the restroom?",
+                        "Terima kasih banyak" to "Thank you very much"
                     )
                     else -> listOf(
                         "Hello, how are you?" to "Formal greeting",
@@ -6766,6 +6836,17 @@ class ChatViewModel(
                 firestoreSync.updateUserPreferences(appSkinThemeId = skinId)
             }
         }
+    }
+
+    fun setAppLanguage(language: com.example.ui.i18n.AppLanguage) {
+        _uiState.update { it.copy(appLanguageCode = language.code) }
+        try {
+            val prefs = AppContextProvider.context.getSharedPreferences("eddie_prefs", Context.MODE_PRIVATE)
+            prefs.edit().putString("app_language", language.code).apply()
+        } catch (e: Exception) {
+            android.util.Log.e("ChatViewModel", "Failed to save app language", e)
+        }
+        com.example.ui.i18n.applyAndroidLocale(AppContextProvider.context, language)
     }
 }
 

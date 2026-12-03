@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.db.TokenUsageEntity
+import com.example.ui.i18n.LocalAppStrings
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -43,11 +44,21 @@ fun TokenUsageHistoryView(
     onClearHistory: () -> Unit,
     onOpenTopUp: () -> Unit = {}
 ) {
+    val strings = LocalAppStrings.current
     var selectedFilter by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
     var showClearConfirmation by remember { mutableStateOf(false) }
 
     val filters = listOf("All", "Text Generation", "Image Generation", "Video Generation", "Music Generation")
+    val filterLabels = remember(strings) {
+        mapOf(
+            "All" to strings.filterAll,
+            "Text Generation" to strings.filterTextGen,
+            "Image Generation" to strings.filterImageGen,
+            "Video Generation" to strings.filterVideoGen,
+            "Music Generation" to strings.filterMusicGen
+        )
+    }
 
     // Sort by timestamp desc (most recent first)
     val filteredList = remember(uiState.tokenUsages, selectedFilter, searchQuery) {
@@ -101,7 +112,7 @@ fun TokenUsageHistoryView(
                     modifier = Modifier.padding(16.dp)
                 ) {
                     Text(
-                        text = "TOKEN USAGE SUMMARY",
+                        text = strings.tokenUsageSummary,
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.2.sp
@@ -126,7 +137,7 @@ fun TokenUsageHistoryView(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Total Tokens Consumed",
+                                text = strings.totalTokensConsumed,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -139,7 +150,7 @@ fun TokenUsageHistoryView(
                                 color = Color(0xFFFFB100)
                             )
                             Text(
-                                text = "Available Balance",
+                                text = strings.availableBalance,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -150,7 +161,7 @@ fun TokenUsageHistoryView(
                                 modifier = Modifier.testTag("token_history_topup_button")
                             ) {
                                 Text(
-                                    text = "Top Up Token",
+                                    text = strings.topUpToken,
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
@@ -172,7 +183,7 @@ fun TokenUsageHistoryView(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Text Models",
+                                text = strings.textModelsLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -184,7 +195,7 @@ fun TokenUsageHistoryView(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Multimedia AI",
+                                text = strings.multimediaAiLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -196,7 +207,7 @@ fun TokenUsageHistoryView(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Total Transactions",
+                                text = strings.totalTransactionsLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -217,7 +228,7 @@ fun TokenUsageHistoryView(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.weight(1f).testTag("token_usage_search"),
-                    placeholder = { Text("Search logs...", fontSize = 14.sp) },
+                    placeholder = { Text(strings.searchLogsPlaceholder, fontSize = 14.sp) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -238,9 +249,9 @@ fun TokenUsageHistoryView(
                         modifier = Modifier.height(54.dp).testTag("clear_history_btn"),
                         contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Clear History")
+                        Icon(Icons.Default.Delete, contentDescription = strings.clear)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Clear", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(strings.clear, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             }
@@ -267,7 +278,7 @@ fun TokenUsageHistoryView(
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = filter,
+                            text = filterLabels[filter] ?: filter,
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             color = contentColor
@@ -297,16 +308,16 @@ fun TokenUsageHistoryView(
                                 .size(52.dp)
                         )
                         Text(
-                            text = "No Usage Records Found",
+                            text = strings.noUsageRecordsTitle,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = if (uiState.tokenUsages.isEmpty()) {
-                                "Your token price history will appear here once you interact with AI Text, Image, Video, or Music Studio pipelines."
+                                strings.noUsageRecordsEmpty
                             } else {
-                                "No transactions match your current search queries or filter categories."
+                                strings.noUsageRecordsFiltered
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -333,8 +344,8 @@ fun TokenUsageHistoryView(
         if (showClearConfirmation) {
             AlertDialog(
                 onDismissRequest = { showClearConfirmation = false },
-                title = { Text("Clear Token History?") },
-                text = { Text("Are you sure you want to permanently erase all token price usage records from your database? This action is irreversible.") },
+                title = { Text(strings.clearTokenHistoryTitle) },
+                text = { Text(strings.clearTokenHistoryDesc) },
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -342,12 +353,12 @@ fun TokenUsageHistoryView(
                             showClearConfirmation = false
                         }
                     ) {
-                        Text("Clear All", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                        Text(strings.clearAll, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showClearConfirmation = false }) {
-                        Text("Cancel")
+                        Text(strings.cancel)
                     }
                 }
             )
@@ -428,7 +439,7 @@ fun TokenUsageItem(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "- ${usage.tokenCost.formatTokens()} Tokens",
+                        text = "- ${usage.tokenCost.formatTokens()} ${LocalAppStrings.current.tokensUnit}",
                         fontWeight = FontWeight.ExtraBold,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,

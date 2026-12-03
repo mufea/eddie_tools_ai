@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.NanoBanana21Input
+import com.example.ui.theme.ThemedDropdownDefaults
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -116,8 +117,8 @@ fun NanoBanana21ParametersCard(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = aspectDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -125,12 +126,19 @@ fun NanoBanana21ParametersCard(
                     )
                     ExposedDropdownMenu(
                         expanded = aspectDropdownExpanded,
-                        onDismissRequest = { aspectDropdownExpanded = false }
+                        onDismissRequest = { aspectDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         aspectRatioOptions.forEach { (enumVal, label) ->
                             val isSelected = input.aspectRatio == enumVal
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("nano_banana_21_aspect_$enumVal"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("nano_banana_21_aspect_$enumVal"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Text(
                                         text = label,
