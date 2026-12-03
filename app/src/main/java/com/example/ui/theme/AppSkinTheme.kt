@@ -102,8 +102,13 @@ fun getSkinColorScheme(skin: AppSkinTheme): ColorScheme {
             onSurface = Color(0xFF0D0D0D),
             surfaceVariant = Color(0xFFF4F4F4),
             onSurfaceVariant = Color(0xFF5D5D5D),
-            outline = Color(0xFFE5E5E5),
-            outlineVariant = Color(0xFFECECEC)
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFFAFAFA),
+            surfaceContainer = Color(0xFFF7F7F8),
+            surfaceContainerHigh = Color(0xFFF1F1F3),
+            surfaceContainerHighest = Color(0xFFEAEAEF),
+            outline = Color(0xFFE2E2E5),
+            outlineVariant = Color(0xFFECECEF)
         )
         AppSkinTheme.MIDNIGHT_CYBER -> darkColorScheme(
             primary = Color(0xFF06B6D4),
@@ -118,7 +123,13 @@ fun getSkinColorScheme(skin: AppSkinTheme): ColorScheme {
             onSurface = Color(0xFFF9FAFB),
             surfaceVariant = Color(0xFF1F2937),
             onSurfaceVariant = Color(0xFF9CA3AF),
-            outline = Color(0xFF374151)
+            surfaceContainerLowest = Color(0xFF090D16),
+            surfaceContainerLow = Color(0xFF0F172A),
+            surfaceContainer = Color(0xFF151F33),
+            surfaceContainerHigh = Color(0xFF1B2740),
+            surfaceContainerHighest = Color(0xFF233252),
+            outline = Color(0xFF334155),
+            outlineVariant = Color(0xFF1E293B)
         )
         AppSkinTheme.EMERALD_MINT -> lightColorScheme(
             primary = Color(0xFF059669),
@@ -131,7 +142,13 @@ fun getSkinColorScheme(skin: AppSkinTheme): ColorScheme {
             onSurface = Color(0xFF134E4A),
             surfaceVariant = Color(0xFFE6F4EA),
             onSurfaceVariant = Color(0xFF047857),
-            outline = Color(0xFFA7F3D0)
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFF3FBF6),
+            surfaceContainer = Color(0xFFECF8F0),
+            surfaceContainerHigh = Color(0xFFE3F3E8),
+            surfaceContainerHighest = Color(0xFFD7EDE0),
+            outline = Color(0xFFA7F3D0),
+            outlineVariant = Color(0xFFD1FAE5)
         )
         AppSkinTheme.ROYAL_AMETHYST -> lightColorScheme(
             primary = Color(0xFF7C3AED),
@@ -144,7 +161,13 @@ fun getSkinColorScheme(skin: AppSkinTheme): ColorScheme {
             onSurface = Color(0xFF2E1065),
             surfaceVariant = Color(0xFFF3E8FF),
             onSurfaceVariant = Color(0xFF6D28D9),
-            outline = Color(0xFFDDD6FE)
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFFAF5FF),
+            surfaceContainer = Color(0xFFF5EEFF),
+            surfaceContainerHigh = Color(0xFFEDE4FF),
+            surfaceContainerHighest = Color(0xFFE5D9FF),
+            outline = Color(0xFFDDD6FE),
+            outlineVariant = Color(0xFFEDE9FE)
         )
         AppSkinTheme.SUNSET_EMBER -> lightColorScheme(
             primary = Color(0xFFEA580C),
@@ -157,7 +180,13 @@ fun getSkinColorScheme(skin: AppSkinTheme): ColorScheme {
             onSurface = Color(0xFF431407),
             surfaceVariant = Color(0xFFFFEAD5),
             onSurfaceVariant = Color(0xFFC2410C),
-            outline = Color(0xFFFED7AA)
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFFFF8F1),
+            surfaceContainer = Color(0xFFFFF1E4),
+            surfaceContainerHigh = Color(0xFFFFE9D6),
+            surfaceContainerHighest = Color(0xFFFFE0C4),
+            outline = Color(0xFFFED7AA),
+            outlineVariant = Color(0xFFFFEDD5)
         )
         AppSkinTheme.AMOLED_NOIR -> darkColorScheme(
             primary = Color(0xFFECECEC),
@@ -172,7 +201,13 @@ fun getSkinColorScheme(skin: AppSkinTheme): ColorScheme {
             onSurface = Color(0xFFF5F5F5),
             surfaceVariant = Color(0xFF212121),
             onSurfaceVariant = Color(0xFFA3A3A3),
-            outline = Color(0xFF2E2E2E)
+            surfaceContainerLowest = Color(0xFF050505),
+            surfaceContainerLow = Color(0xFF141414),
+            surfaceContainer = Color(0xFF1B1B1B),
+            surfaceContainerHigh = Color(0xFF232323),
+            surfaceContainerHighest = Color(0xFF2B2B2B),
+            outline = Color(0xFF2E2E2E),
+            outlineVariant = Color(0xFF222222)
         )
     }
 }

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Prof Eddie</string>
+    <string name="auth_welcome_title">登录 Prof Eddie</string>
+    <string name="auth_welcome_subtitle">使用您的 Google 账号登录或自动创建永久账号。</string>
+    <string name="auth_continue_with_google">使用 Google 继续</string>
+    <string name="auth_signing_in">正在连接账号...</string>
+    <string name="auth_benefit_permanent">账号与登录状态永久保存</string>
+    <string name="auth_benefit_sync">聊天记录、记忆与创作通过 Cloud Firestore 同步</string>
+    <string name="auth_benefit_private">数据安全隔离，仅限您的账号访问</string>
+    <string name="auth_footer_note">新用户在首次使用 Google 登录时将自动注册。</string>
+</resources>

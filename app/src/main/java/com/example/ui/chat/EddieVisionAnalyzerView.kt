@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import java.io.InputStream
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.PlusJakartaSansFontFamily
+import com.example.ui.theme.ThemedDropdownDefaults
 
 private data class VisionProviderOption(
     val id: String,
@@ -227,8 +228,8 @@ fun EddieVisionAnalyzerView(
                                 trailingIcon = {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerDropdownExpanded)
                                 },
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                shape = RoundedCornerShape(12.dp),
+                                colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                shape = ThemedDropdownDefaults.AnchorShape,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -236,12 +237,19 @@ fun EddieVisionAnalyzerView(
                             )
                             ExposedDropdownMenu(
                                 expanded = providerDropdownExpanded,
-                                onDismissRequest = { providerDropdownExpanded = false }
+                                onDismissRequest = { providerDropdownExpanded = false },
+                                shape = ThemedDropdownDefaults.MenuShape,
+                                containerColor = ThemedDropdownDefaults.containerColor(),
+                                tonalElevation = 0.dp,
+                                shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                border = ThemedDropdownDefaults.border()
                             ) {
                                 visionProviderOptions.forEach { option ->
                                     val isSelected = option.id == activeProviderOption.id
                                     DropdownMenuItem(
-                                        modifier = Modifier.testTag("vision_studio_provider_option_${option.id}"),
+                                        modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                            .testTag("vision_studio_provider_option_${option.id}"),
+                                        colors = ThemedDropdownDefaults.itemColors(isSelected),
                                         leadingIcon = {
                                             ChatProviderLogo(
                                                 provider = option.id,
@@ -291,8 +299,8 @@ fun EddieVisionAnalyzerView(
                                 trailingIcon = {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
                                 },
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                shape = RoundedCornerShape(12.dp),
+                                colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                shape = ThemedDropdownDefaults.AnchorShape,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -300,12 +308,19 @@ fun EddieVisionAnalyzerView(
                             )
                             ExposedDropdownMenu(
                                 expanded = modelDropdownExpanded,
-                                onDismissRequest = { modelDropdownExpanded = false }
+                                onDismissRequest = { modelDropdownExpanded = false },
+                                shape = ThemedDropdownDefaults.MenuShape,
+                                containerColor = ThemedDropdownDefaults.containerColor(),
+                                tonalElevation = 0.dp,
+                                shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                border = ThemedDropdownDefaults.border()
                             ) {
                                 availableModels.forEach { modelOption ->
                                     val isSelected = modelOption.modelId == activeModelOption.modelId
                                     DropdownMenuItem(
-                                        modifier = Modifier.testTag("vision_studio_model_option_${modelOption.modelId}"),
+                                        modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                            .testTag("vision_studio_model_option_${modelOption.modelId}"),
+                                        colors = ThemedDropdownDefaults.itemColors(isSelected),
                                         text = {
                                             Column {
                                                 Text(

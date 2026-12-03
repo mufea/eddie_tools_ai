@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.theme.ThemedDropdownDefaults
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,6 +53,7 @@ fun ChatGptComposer(
     onGalleryClick: () -> Unit = {},
     onFilesClick: () -> Unit = {}
 ) {
+    val strings = LocalAppStrings.current
     val isDrawMode = inputText.startsWith("/draw", ignoreCase = true) ||
             inputText.startsWith("/image", ignoreCase = true) ||
             inputText.startsWith("/generate", ignoreCase = true)
@@ -122,7 +125,7 @@ fun ChatGptComposer(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Image ready for Prof Eddie",
+                                text = strings.imageReadyForEddie,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -149,7 +152,7 @@ fun ChatGptComposer(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "File attached",
+                                text = strings.fileAttached,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -198,13 +201,13 @@ fun ChatGptComposer(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Search the web",
+                                    text = strings.searchTheWeb.removeSuffix("..."),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Icon(
                                     imageVector = Icons.Default.Close,
-                                    contentDescription = "Disable Web Search",
+                                    contentDescription = strings.close,
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier
                                         .size(14.dp)
@@ -226,7 +229,7 @@ fun ChatGptComposer(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = "Create image",
+                                    text = strings.createImage,
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -269,12 +272,12 @@ fun ChatGptComposer(
                             onValueChange = {},
                             readOnly = true,
                             singleLine = true,
-                            label = { Text("Image Engine") },
+                            label = { Text(strings.imageEngine) },
                             trailingIcon = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = drawEngineDropdownExpanded)
                             },
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                            shape = RoundedCornerShape(14.dp),
+                            colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                            shape = ThemedDropdownDefaults.AnchorShape,
                             textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -283,11 +286,18 @@ fun ChatGptComposer(
                         )
                         ExposedDropdownMenu(
                             expanded = drawEngineDropdownExpanded,
-                            onDismissRequest = { drawEngineDropdownExpanded = false }
+                            onDismissRequest = { drawEngineDropdownExpanded = false },
+                            shape = ThemedDropdownDefaults.MenuShape,
+                            containerColor = ThemedDropdownDefaults.containerColor(),
+                            tonalElevation = 0.dp,
+                            shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                            border = ThemedDropdownDefaults.border()
                         ) {
                             engines.forEach { (displayName, modelId, provider) ->
                                 val isSelected = selectedImageProvider == provider && selectedImageModel == modelId
                                 DropdownMenuItem(
+                                    modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                    colors = ThemedDropdownDefaults.itemColors(isSelected),
                                     text = {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -382,11 +392,11 @@ fun ChatGptComposer(
                             if (inputText.isEmpty()) {
                                 Text(
                                     text = when {
-                                        attachedImageBitmap != null -> "Ask about this image..."
-                                        attachedFileName != null -> "Ask about this file..."
-                                        isDrawMode -> "Describe an image..."
-                                        isWebSearchEnabled -> "Search the web..."
-                                        else -> "Ask Prof Eddie anything..."
+                                        attachedImageBitmap != null -> strings.askAboutImage
+                                        attachedFileName != null -> strings.askAboutFile
+                                        isDrawMode -> strings.describeImage
+                                        isWebSearchEnabled -> strings.searchTheWeb
+                                        else -> strings.askProfEddie
                                     },
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                     style = MaterialTheme.typography.bodyLarge.copy(
@@ -480,7 +490,7 @@ fun ChatGptComposer(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Add attachment",
+                    text = strings.addAttachment,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -490,7 +500,7 @@ fun ChatGptComposer(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     AttachmentOptionTile(
-                        label = "Camera",
+                        label = strings.camera,
                         accentColor = Color(0xFF0F766E),
                         icon = { tint ->
                             ChatGptCameraIcon(tint = tint, size = 24.dp)
@@ -504,7 +514,7 @@ fun ChatGptComposer(
                     )
 
                     AttachmentOptionTile(
-                        label = "Gallery",
+                        label = strings.gallery,
                         accentColor = Color(0xFF4F46E5),
                         icon = { tint ->
                             ChatGptImageGalleryIcon(tint = tint, size = 24.dp)
@@ -518,7 +528,7 @@ fun ChatGptComposer(
                     )
 
                     AttachmentOptionTile(
-                        label = "Files",
+                        label = strings.files,
                         accentColor = Color(0xFFD97706),
                         icon = { tint ->
                             ChatGptFileIcon(tint = tint, size = 24.dp)

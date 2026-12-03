@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Prof Eddie</string>
+    <string name="auth_welcome_title">Se connecter à Prof Eddie</string>
+    <string name="auth_welcome_subtitle">Connectez-vous ou créez automatiquement un compte permanent avec votre compte Google.</string>
+    <string name="auth_continue_with_google">Continuer avec Google</string>
+    <string name="auth_signing_in">Connexion au compte...</string>
+    <string name="auth_benefit_permanent">Compte et session enregistrés de façon permanente</string>
+    <string name="auth_benefit_sync">Historique, souvenirs et créations synchronisés via Cloud Firestore</string>
+    <string name="auth_benefit_private">Données isolées en toute sécurité pour votre compte uniquement</string>
+    <string name="auth_footer_note">Les nouveaux utilisateurs sont automatiquement inscrits lors de leur première connexion Google.</string>
+</resources>

@@ -14,6 +14,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -112,6 +113,8 @@ import coil.compose.AsyncImage
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.PointerInputChange
+import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.JetBrainsMonoFontFamily
 
 data class KlingV3ComboElementInput(
@@ -156,6 +159,8 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val currentLanguage = LocalAppLanguage.current
     var activeTab by remember { mutableStateOf("chat") } // Main active tab indicator
 
     // Dialog state controllers
@@ -168,6 +173,7 @@ fun ChatScreen(
     var showTopUpDialog by remember { mutableStateOf(false) }
     var showMemoriesDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
     var showAddModelDialog by remember { mutableStateOf(false) }
     var historyPage by remember { mutableStateOf(0) }
 
@@ -238,6 +244,7 @@ fun ChatScreen(
                     rawText = text,
                     utteranceId = messageId,
                     userPromptText = userPromptText,
+                    fallbackLocale = currentLanguage.locale,
                     onMissingLanguageData = { missingLocale ->
                         if (!missingLocaleShown) {
                             missingLocaleShown = true
@@ -252,7 +259,7 @@ fun ChatScreen(
                 )
             }
         } else {
-            Toast.makeText(context, "Text-to-Speech is not ready.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, strings.ttsNotReadyToast, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -260,7 +267,7 @@ fun ChatScreen(
     val clipboardManager = LocalClipboardManager.current
     val copyToClipboard: (String) -> Unit = { text ->
         clipboardManager.setText(AnnotatedString(text))
-        Toast.makeText(context, "Text copied to clipboard.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, strings.copiedToast, Toast.LENGTH_SHORT).show()
     }
 
     val shareMessage: (String) -> Unit = { text ->
@@ -292,13 +299,13 @@ fun ChatScreen(
     val startSpeechToText = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Please speak now...")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentLanguage.speechTag)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, strings.speakNowPrompt)
         }
         try {
             speechRecognizerLauncher.launch(intent)
         } catch (e: Exception) {
-            Toast.makeText(context, "Speech recognition is not supported on this device.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, strings.sttNotSupportedToast, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -416,11 +423,12 @@ fun ChatScreen(
                     viewModel.cancelSubscription()
                     Toast.makeText(
                         context,
-                        "Successfully canceled subscription. Your status has returned to Free Tier.",
+                        strings.subscriptionCanceledToast,
                         Toast.LENGTH_LONG
                     ).show()
                 },
                 onOpenThemeDialog = { showThemeDialog = true },
+                onOpenLanguageDialog = { showLanguageDialog = true },
                 onOpenAgenticGuide = { showAgenticGuideDialog = true },
                 onOpenHelp = { showHelpDialog = true },
                 onOpenAuth = { showAuthDialog = true },
@@ -443,7 +451,7 @@ fun ChatScreen(
                         activeTab = "chat"
                         historyPage = 0
                         viewModel.startNewChat()
-                        Toast.makeText(context, "New conversation started", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, strings.newConversationStarted, Toast.LENGTH_SHORT).show()
                     },
                     onSelectModel = { model -> viewModel.selectModel(model) },
                     onDeleteCustomModel = { apiVal -> viewModel.deleteCustomModel(apiVal) },
@@ -515,7 +523,7 @@ fun ChatScreen(
                                     onBookmarkClick = {
                                         val newBookmarkState = !message.isBookmarked
                                         viewModel.toggleBookmark(message.id, newBookmarkState)
-                                        val feedbackMsg = if (newBookmarkState) "Message saved to bookmarks." else "Message removed from bookmarks."
+                                        val feedbackMsg = if (newBookmarkState) strings.messageSavedBookmark else strings.messageRemovedBookmark
                                         Toast.makeText(context, feedbackMsg, Toast.LENGTH_SHORT).show()
                                     }
                                 )
@@ -555,7 +563,7 @@ fun ChatScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
-                                    text = "Eddie is searching Google in real time...",
+                                    text = strings.searchingGoogleRealtime,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -590,7 +598,7 @@ fun ChatScreen(
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Eddie Action Automation (Action-to-API)",
+                                            text = strings.actionAutomationTitle,
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                             color = MaterialTheme.colorScheme.onTertiaryContainer
                                         )
@@ -668,7 +676,7 @@ fun ChatScreen(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = if (actType == "EMAIL") "Open Email Draft" else "Send to WhatsApp",
+                                            text = if (actType == "EMAIL") strings.openEmailDraft else strings.sendToWhatsApp,
                                             style = MaterialTheme.typography.labelMedium
                                         )
                                     }
@@ -679,7 +687,7 @@ fun ChatScreen(
                                         shape = RoundedCornerShape(8.dp),
                                         contentPadding = PaddingValues(vertical = 4.dp)
                                     ) {
-                                        Text("Cancel", style = MaterialTheme.typography.labelMedium)
+                                        Text(strings.cancel, style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
                             }
@@ -1043,14 +1051,14 @@ fun ChatScreen(
             onDismissRequest = { showInstructionDialog = false },
             title = {
                 Text(
-                    text = "Customize System Instructions",
+                    text = strings.customizeInstructionsTitle,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Modify the personality or base instructions of this chatbot system:",
+                        text = strings.customizeInstructionsDesc,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 12.dp)
@@ -1059,7 +1067,7 @@ fun ChatScreen(
                         value = tempInstruction,
                         onValueChange = { tempInstruction = it },
                         modifier = Modifier.fillMaxWidth().height(160.dp),
-                        placeholder = { Text("Enter system instructions...") },
+                        placeholder = { Text(strings.enterInstructionsPlaceholder) },
                         maxLines = 8,
                         textStyle = MaterialTheme.typography.bodyMedium
                     )
@@ -1072,12 +1080,12 @@ fun ChatScreen(
                         showInstructionDialog = false
                     }
                 ) {
-                    Text("Save")
+                    Text(strings.save)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showInstructionDialog = false }) {
-                    Text("Cancel")
+                    Text(strings.cancel)
                 }
             }
         )
@@ -1101,7 +1109,7 @@ fun ChatScreen(
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
-                        text = "Eddie Smart Memory",
+                        text = strings.smartMemoryTitle,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -1113,7 +1121,7 @@ fun ChatScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Eddie automatically remembers your personal details from conversations to provide the best responses. You can also add or delete them here.",
+                        text = strings.smartMemoryDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1131,7 +1139,7 @@ fun ChatScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "Add New Memory",
+                                text = strings.addNewMemory,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -1142,7 +1150,7 @@ fun ChatScreen(
                                 OutlinedTextField(
                                     value = newKey,
                                     onValueChange = { newKey = it },
-                                    label = { Text("Category", style = MaterialTheme.typography.bodySmall) },
+                                    label = { Text(strings.categoryLabel, style = MaterialTheme.typography.bodySmall) },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
                                     textStyle = MaterialTheme.typography.bodySmall
@@ -1150,7 +1158,7 @@ fun ChatScreen(
                                 OutlinedTextField(
                                     value = newVal,
                                     onValueChange = { newVal = it },
-                                    label = { Text("Memory Content", style = MaterialTheme.typography.bodySmall) },
+                                    label = { Text(strings.memoryContentLabel, style = MaterialTheme.typography.bodySmall) },
                                     modifier = Modifier.weight(1.5f),
                                     singleLine = true,
                                     textStyle = MaterialTheme.typography.bodySmall
@@ -1168,7 +1176,7 @@ fun ChatScreen(
                                 shape = RoundedCornerShape(8.dp),
                                 contentPadding = PaddingValues(vertical = 4.dp)
                             ) {
-                                Text("Save Memory", style = MaterialTheme.typography.labelSmall)
+                                Text(strings.saveMemoryBtn, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -1183,7 +1191,7 @@ fun ChatScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                "No saved memories for your profile yet.",
+                                strings.noSavedMemories,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                 textAlign = TextAlign.Center
@@ -1242,7 +1250,7 @@ fun ChatScreen(
             },
             confirmButton = {
                 Button(onClick = { showMemoriesDialog = false }) {
-                    Text("Close")
+                    Text(strings.close)
                 }
             }
         )
@@ -1259,12 +1267,12 @@ fun ChatScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Info,
-                        contentDescription = "Help & Info",
+                        contentDescription = strings.helpAndInfoTitle,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(24.dp)
                     )
                     Text(
-                        text = "Help & Info",
+                        text = strings.helpAndInfoTitle,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -1293,7 +1301,7 @@ fun ChatScreen(
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
-                                text = "Your multi-modal AI companion powered by OpenAI, Claude, DeepSeek, and xAI.",
+                                text = strings.helpSubtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -1385,7 +1393,7 @@ fun ChatScreen(
                         showAgenticGuideDialog = true
                     }
                 ) {
-                    Text("Agentic Guide")
+                    Text(strings.agenticGuide)
                 }
             },
             confirmButton = {
@@ -1393,7 +1401,7 @@ fun ChatScreen(
                     onClick = { showHelpDialog = false },
                     shape = RoundedCornerShape(8.dp)
                 ) {
-                    Text("Close")
+                    Text(strings.close)
                 }
             }
         )
@@ -1419,6 +1427,16 @@ fun ChatScreen(
         )
     }
 
+    if (showLanguageDialog) {
+        LanguageSelectorDialog(
+            currentLanguageCode = uiState.appLanguageCode,
+            onSelectLanguage = { lang ->
+                viewModel.setAppLanguage(lang)
+            },
+            onDismiss = { showLanguageDialog = false }
+        )
+    }
+
     // 4. Dialog Google Sign In (AuthDialog)
     if (showAuthDialog) {
         var authErrorMessage by remember { mutableStateOf<String?>(null) }
@@ -1441,7 +1459,7 @@ fun ChatScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Google Account & Cloud Sync",
+                        text = strings.authDialogTitle,
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -1452,7 +1470,7 @@ fun ChatScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "Sign in with Google to save your profile and permanently sync all history in Cloud Firestore.",
+                        text = strings.authDialogSubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1490,7 +1508,7 @@ fun ChatScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Close")
+                    Text(strings.close)
                 }
             }
         )
@@ -1503,7 +1521,7 @@ fun ChatScreen(
             onDismissRequest = { showBookmarksDialog = false },
             title = {
                 Text(
-                    text = "Saved Bookmarks",
+                    text = strings.savedBookmarksTitle,
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             },
@@ -1529,12 +1547,12 @@ fun ChatScreen(
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "No Bookmarks Yet",
+                                text = strings.noBookmarksYet,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Mark the best assistant messages by pressing 'Save' inside the chat.",
+                                text = strings.noBookmarksHint,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -1565,7 +1583,7 @@ fun ChatScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "Bookmark",
+                                                text = strings.bookmarkLabel,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 fontWeight = FontWeight.Bold
@@ -1575,13 +1593,13 @@ fun ChatScreen(
                                                     onClick = { copyToClipboard(bookmark.text) },
                                                     contentPadding = PaddingValues(horizontal = 8.dp)
                                                 ) {
-                                                    Text("COPY", style = MaterialTheme.typography.labelSmall)
+                                                    Text(strings.copy.uppercase(), style = MaterialTheme.typography.labelSmall)
                                                 }
                                                 TextButton(
                                                     onClick = { viewModel.toggleBookmark(bookmark.id, false) },
                                                     contentPadding = PaddingValues(horizontal = 8.dp)
                                                 ) {
-                                                    Text("DELETE", style = MaterialTheme.typography.labelSmall, color = Color.Red)
+                                                    Text(strings.delete.uppercase(), style = MaterialTheme.typography.labelSmall, color = Color.Red)
                                                 }
                                             }
                                         }
@@ -1594,7 +1612,7 @@ fun ChatScreen(
             },
             confirmButton = {
                 Button(onClick = { showBookmarksDialog = false }) {
-                    Text("Close")
+                    Text(strings.close)
                 }
             }
         )
@@ -1642,13 +1660,13 @@ fun ChatScreen(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Add New AI Model", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(strings.addNewAiModel, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "Enter the details of the AI model you want to use.",
+                        strings.addModelDesc,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1656,7 +1674,7 @@ fun ChatScreen(
                     OutlinedTextField(
                         value = inputModelName,
                         onValueChange = { inputModelName = it },
-                        label = { Text("Display Name (Optional)") },
+                        label = { Text(strings.displayNameOptional) },
                         placeholder = { Text("Example: GPT-4o, Claude 3.5") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1665,7 +1683,7 @@ fun ChatScreen(
                     OutlinedTextField(
                         value = inputApiValue,
                         onValueChange = { inputApiValue = it },
-                        label = { Text("Model ID / API Value *") },
+                        label = { Text(strings.modelIdRequired) },
                         placeholder = { Text("Example: gpt-4o, deepseek-chat") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1673,7 +1691,7 @@ fun ChatScreen(
 
                     Column {
                         Text(
-                            "Provider:",
+                            strings.providerLabel,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -1714,16 +1732,16 @@ fun ChatScreen(
                             showAddModelDialog = false
                             Toast.makeText(context, "Model ${inputModelName.ifBlank { inputApiValue }} added successfully", Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(context, "Model ID cannot be empty", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, strings.modelIdEmptyError, Toast.LENGTH_SHORT).show()
                         }
                     }
                 ) {
-                    Text("Add")
+                    Text(strings.add)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddModelDialog = false }) {
-                    Text("Cancel")
+                    Text(strings.cancel)
                 }
             }
         )
@@ -1739,6 +1757,7 @@ fun ChatMessageBubble(
     onShareClick: () -> Unit,
     onBookmarkClick: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val isUser = message.role == Role.USER
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -1807,23 +1826,16 @@ fun ChatMessageBubble(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.size(22.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "E",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.prof_eddie_icon),
+                    contentDescription = strings.profEddie,
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
                 Text(
-                    text = "Prof Eddie",
+                    text = strings.profEddie,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1924,7 +1936,7 @@ fun ChatMessageBubble(
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
-                                        text = "Download",
+                                        text = strings.download,
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                                     )
                                 }
@@ -1961,7 +1973,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(28.dp)
                 ) {
                     Text(
-                        text = "Copy",
+                        text = strings.copy,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1972,7 +1984,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(28.dp)
                 ) {
                     Text(
-                        text = "Share",
+                        text = strings.share,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1992,7 +2004,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(30.dp)
                 ) {
                     Text(
-                        text = "Copy",
+                        text = strings.copy,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2004,7 +2016,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(30.dp)
                 ) {
                     Text(
-                        text = if (isSpeaking) "Stop" else "Read",
+                        text = if (isSpeaking) strings.stop else strings.read,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isSpeaking) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2016,7 +2028,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(30.dp)
                 ) {
                     Text(
-                        text = if (message.isBookmarked) "Saved" else "Save",
+                        text = if (message.isBookmarked) strings.savedAction else strings.saveAction,
                         style = MaterialTheme.typography.labelSmall,
                         color = if (message.isBookmarked) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2028,7 +2040,7 @@ fun ChatMessageBubble(
                     modifier = Modifier.height(30.dp)
                 ) {
                     Text(
-                        text = "Share",
+                        text = strings.share,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2040,6 +2052,7 @@ fun ChatMessageBubble(
 
 @Composable
 fun TypingIndicator(uiState: ChatUiState) {
+    val strings = LocalAppStrings.current
     val lastMessage = uiState.messages.lastOrNull()
     val isImageLoading = lastMessage != null && lastMessage.role == Role.MODEL && (
         lastMessage.text.contains("Generating masterpiece", ignoreCase = true) ||
@@ -2123,13 +2136,13 @@ fun TypingIndicator(uiState: ChatUiState) {
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Synthesizing Canvas",
+                            text = strings.synthesizingCanvas,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "AI is drawing your lines...",
+                            text = strings.aiDrawingLines,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                         )
@@ -2180,7 +2193,7 @@ fun TypingIndicator(uiState: ChatUiState) {
                             .background(MaterialTheme.colorScheme.primary)
                     )
                     Text(
-                        text = "Rendering masterpiece in progress...",
+                        text = strings.renderingMasterpiece,
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -2226,7 +2239,7 @@ fun TypingIndicator(uiState: ChatUiState) {
                         )
                     }
                     Text(
-                        text = "Eddie is typing a response...",
+                        text = strings.thinkingLabel,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -2534,8 +2547,8 @@ fun ChatInputBar(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = drawEngineDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2543,7 +2556,12 @@ fun ChatInputBar(
                     )
                     ExposedDropdownMenu(
                         expanded = drawEngineDropdownExpanded,
-                        onDismissRequest = { drawEngineDropdownExpanded = false }
+                        onDismissRequest = { drawEngineDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         engines.forEach { (displayName, modelId, provider) ->
                             val isSelected = selectedImageProvider == provider && selectedImageModel == modelId
@@ -2552,6 +2570,8 @@ fun ChatInputBar(
                             val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
 
                             DropdownMenuItem(
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -3323,8 +3343,8 @@ fun EddieImageGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = imageQuickPromptExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -3333,11 +3353,18 @@ fun EddieImageGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = imageQuickPromptExpanded,
-                        onDismissRequest = { imageQuickPromptExpanded = false }
+                        onDismissRequest = { imageQuickPromptExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         shuffledImageQuickPrompts.forEach { text ->
                             val isSelected = prompt == text
                             DropdownMenuItem(
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Text(
                                         text = text,
@@ -3485,8 +3512,8 @@ fun EddieImageGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -3494,13 +3521,20 @@ fun EddieImageGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = providerDropdownExpanded,
-                        onDismissRequest = { providerDropdownExpanded = false }
+                        onDismissRequest = { providerDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         groupedPresets.forEach { (providerInfo, models) ->
                             val (providerName, providerIcon) = providerInfo
                             val isSelectedProvider = activeProvider == providerName
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("image_studio_provider_option_$providerName"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelectedProvider)
+                                    .testTag("image_studio_provider_option_$providerName"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelectedProvider),
                                 text = {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -3595,8 +3629,8 @@ fun EddieImageGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -3604,7 +3638,12 @@ fun EddieImageGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = modelDropdownExpanded,
-                        onDismissRequest = { modelDropdownExpanded = false }
+                        onDismissRequest = { modelDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         activeModelsList.forEach { (displayName, modelId, provider) ->
                             val isSelected = activeProvider == provider && activeModelID == modelId
@@ -3615,7 +3654,9 @@ fun EddieImageGeneratorView(
                             val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
 
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("image_studio_model_option_$modelId"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("image_studio_model_option_$modelId"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Column(
                                         modifier = Modifier.padding(vertical = 4.dp),
@@ -4088,8 +4129,8 @@ fun EddieImageGeneratorView(
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = styleDropdownExpanded)
                     },
-                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                    shape = ThemedDropdownDefaults.AnchorShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .menuAnchor()
@@ -4097,12 +4138,19 @@ fun EddieImageGeneratorView(
                 )
                 ExposedDropdownMenu(
                     expanded = styleDropdownExpanded,
-                    onDismissRequest = { styleDropdownExpanded = false }
+                    onDismissRequest = { styleDropdownExpanded = false },
+                    shape = ThemedDropdownDefaults.MenuShape,
+                    containerColor = ThemedDropdownDefaults.containerColor(),
+                    tonalElevation = 0.dp,
+                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                    border = ThemedDropdownDefaults.border()
                 ) {
                     styles.forEach { styleName ->
                         val isSelected = selectedStyle == styleName
                         DropdownMenuItem(
-                            modifier = Modifier.testTag("image_studio_style_option_$styleName"),
+                            modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                .testTag("image_studio_style_option_$styleName"),
+                            colors = ThemedDropdownDefaults.itemColors(isSelected),
                             text = {
                                 Text(
                                     text = styleName,
@@ -4181,8 +4229,8 @@ fun EddieImageGeneratorView(
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = resolutionDropdownExpanded)
                     },
-                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                    shape = RoundedCornerShape(12.dp),
+                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                    shape = ThemedDropdownDefaults.AnchorShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .menuAnchor()
@@ -4190,7 +4238,12 @@ fun EddieImageGeneratorView(
                 )
                 ExposedDropdownMenu(
                     expanded = resolutionDropdownExpanded,
-                    onDismissRequest = { resolutionDropdownExpanded = false }
+                    onDismissRequest = { resolutionDropdownExpanded = false },
+                    shape = ThemedDropdownDefaults.MenuShape,
+                    containerColor = ThemedDropdownDefaults.containerColor(),
+                    tonalElevation = 0.dp,
+                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                    border = ThemedDropdownDefaults.border()
                 ) {
                     aspectRatios.forEach { ratioData ->
                         val ratio = ratioData.first
@@ -4201,7 +4254,9 @@ fun EddieImageGeneratorView(
                         val ratioLabelName = ratioLabelFor(ratio)
 
                         DropdownMenuItem(
-                            modifier = Modifier.testTag("image_studio_resolution_option_$ratio"),
+                            modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                .testTag("image_studio_resolution_option_$ratio"),
+                            colors = ThemedDropdownDefaults.itemColors(isSelected),
                             text = {
                                 Column(
                                     modifier = Modifier.padding(vertical = 2.dp),
@@ -4770,12 +4825,19 @@ fun EddieImageGeneratorView(
                                 }
                                 DropdownMenu(
                                     expanded = imagePageDropdownExpanded,
-                                    onDismissRequest = { imagePageDropdownExpanded = false }
+                                    onDismissRequest = { imagePageDropdownExpanded = false },
+                                    shape = ThemedDropdownDefaults.MenuShape,
+                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                    border = ThemedDropdownDefaults.border()
                                 ) {
                                     (1..totalImagePages).forEach { p ->
                                         val isCurrent = p == imageCurrentPage
                                         DropdownMenuItem(
-                                            modifier = Modifier.testTag("image_page_chip_$p"),
+                                            modifier = ThemedDropdownDefaults.itemModifier(isCurrent)
+                                                .testTag("image_page_chip_$p"),
+                                            colors = ThemedDropdownDefaults.itemColors(isCurrent),
                                             text = {
                                                 Text(
                                                     text = "Page $p of $totalImagePages",
@@ -6266,11 +6328,12 @@ fun VideoPlayerDialog(
                             m.contains("pixverse") -> "Pixverse"
                             m.contains("kling-video/o1/standard") -> "Kling O1 Standard"
                             m.contains("kling-video/o1") -> "Kling O1"
-                            m.contains("kling/v4/flash/text-to-video") -> "Kling V4 Flash"
-                            m.contains("kling/v4/flash") -> "V4 Flash"
+                            m.contains("kling/v4/flash") -> "Kling V4 Flash"
                             m.contains("kling/v4") -> "Kling V4"
                             m.contains("kling/v3/pro") -> "Kling v3 Pro"
                             m.contains("kling/v3/standard") -> "Kling v3 Std"
+                            m.contains("o3/pro") -> "Kling O3 Pro"
+                            m.contains("o3/standard") -> "Kling O3 Std"
                             m.contains("kling") -> "Kling"
                             m.contains("wan-3.0-prime") -> "Wan 3.0 Prime"
                             m.contains("wan-3.0/image-to-video") -> "Wan 3.0"
@@ -6678,6 +6741,12 @@ fun EddieVideoGeneratorView(
                 selectedDuration = "5"
                 klingHdr = false
                 useStoryboard = false
+            } else if (uiState.selectedVideoModel.lowercase().trim().contains("o3/standard/text-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("o3/pro/text-to-video")) {
+                selectedDuration = "5"
+                selectedAspectRatio = "16:9"
+                selectedShotType = "customize"
+                autoFix = true
+                useStoryboard = false
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("kling/v4")) {
                 selectedResolution = "1080p"
                 selectedDuration = "5"
@@ -6859,9 +6928,17 @@ fun EddieVideoGeneratorView(
         uiState.selectedVideoProvider == "Kling" && (modelLower == "kling o3 standard" || modelLower.contains("o3/standard"))
     }
 
+    val isKlingO3StandardT2V = remember(isKlingO3Standard, uiState.selectedVideoModel, uiState.selectedVideoMode) {
+        isKlingO3Standard && (uiState.selectedVideoModel.lowercase().trim().contains("text-to-video") || uiState.selectedVideoMode == "Text to Video")
+    }
+
     val isKlingO3Pro = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         val modelLower = uiState.selectedVideoModel.lowercase().trim()
         uiState.selectedVideoProvider == "Kling" && (modelLower == "kling o3 pro" || modelLower.contains("o3/pro"))
+    }
+
+    val isKlingO3ProT2V = remember(isKlingO3Pro, uiState.selectedVideoModel, uiState.selectedVideoMode) {
+        isKlingO3Pro && (uiState.selectedVideoModel.lowercase().trim().contains("text-to-video") || uiState.selectedVideoMode == "Text to Video")
     }
 
     val isKlingV3_4k = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
@@ -7458,7 +7535,7 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3Pro, isKlingV3_4k, isKlingV4, isKlingV4T2V, isKlingV4Flash, isKlingO1, klingHdr, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames) {
+    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3StandardT2V, isKlingO3Pro, isKlingV3_4k, isKlingV4, isKlingV4T2V, isKlingV4Flash, isKlingO1, klingHdr, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames) {
         if (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video") {
             emptyList()
         } else if (isHunyuan15Video) {
@@ -7673,7 +7750,11 @@ fun EddieVideoGeneratorView(
                 } else if (isKlingO3_4k) {
                     115
                 } else if (isKlingO3Standard) {
-                    if (selectedAudioOption == "On") 40 else 30
+                    if (isKlingO3StandardT2V) {
+                        if (selectedAudioOption == "On") 35 else 30
+                    } else {
+                        if (selectedAudioOption == "On") 40 else 30
+                    }
                 } else if (isKlingO3Pro) {
                     if (selectedAudioOption == "On") 45 else 35
                 } else if (isKlingV3TurboPro) {
@@ -7905,7 +7986,7 @@ fun EddieVideoGeneratorView(
                 "6s"
             } else if (isGrokImagineVideo && "6s" in availableDurs) {
                 "6s"
-            } else if ((isKlingV4 || isKlingV4Flash || isKlingO1) && "5" in availableDurs) {
+            } else if ((isKlingV4 || isKlingV4Flash || isKlingO1 || isKlingO3StandardT2V || isKlingO3ProT2V) && "5" in availableDurs) {
                 "5"
             } else if ("5s" in availableDurs) {
                 "5s"
@@ -8065,10 +8146,18 @@ fun EddieVideoGeneratorView(
                                             }
                                             DropdownMenu(
                                                 expanded = expandedDurationDropdown,
-                                                onDismissRequest = { expandedDurationDropdown = false }
+                                                onDismissRequest = { expandedDurationDropdown = false },
+                                                shape = ThemedDropdownDefaults.MenuShape,
+                                                containerColor = ThemedDropdownDefaults.containerColor(),
+                                                tonalElevation = 0.dp,
+                                                shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                                border = ThemedDropdownDefaults.border()
                                             ) {
                                                 durationOptions.forEach { sOpt ->
+                                                    val isSel = shot.second.value == sOpt
                                                     DropdownMenuItem(
+                                                        modifier = ThemedDropdownDefaults.itemModifier(isSel),
+                                                        colors = ThemedDropdownDefaults.itemColors(isSel),
                                                         text = { Text("$sOpt seconds") },
                                                         onClick = {
                                                             expandedDurationDropdown = false
@@ -8149,8 +8238,8 @@ fun EddieVideoGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoQuickPromptExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -8159,11 +8248,18 @@ fun EddieVideoGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = videoQuickPromptExpanded,
-                        onDismissRequest = { videoQuickPromptExpanded = false }
+                        onDismissRequest = { videoQuickPromptExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         shuffledQuickPrompts.forEach { text ->
                             val isSelected = prompt == text
                             DropdownMenuItem(
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Text(
                                         text = text,
@@ -8326,8 +8422,8 @@ fun EddieVideoGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoModeDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -8335,12 +8431,19 @@ fun EddieVideoGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = videoModeDropdownExpanded,
-                        onDismissRequest = { videoModeDropdownExpanded = false }
+                        onDismissRequest = { videoModeDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         modes.forEach { mode ->
                             val isSelected = uiState.selectedVideoMode == mode
                             val icon = if (mode == "Text to Video") Icons.Default.Edit else Icons.Default.Face
                             DropdownMenuItem(
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 leadingIcon = {
                                     Icon(
                                         imageVector = icon,
@@ -8456,8 +8559,8 @@ fun EddieVideoGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoProviderDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -8465,12 +8568,19 @@ fun EddieVideoGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = videoProviderDropdownExpanded,
-                        onDismissRequest = { videoProviderDropdownExpanded = false }
+                        onDismissRequest = { videoProviderDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         providers.forEach { provider ->
                             val isSelected = uiState.selectedVideoProvider == provider
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("video_studio_provider_option_$provider"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("video_studio_provider_option_$provider"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Text(
                                         text = provider,
@@ -8521,6 +8631,8 @@ fun EddieVideoGeneratorView(
                             "Kling" -> listOf(
                                 Triple("Kling v3 4k", "fal-ai/kling-video/v3/4k/text-to-video", 625.0),
                                 Triple("Kling o3 4k", "fal-ai/kling-video/o3/4k/text-to-video", 575.0),
+                                Triple("Kling O3 Standard", "fal-ai/kling-video/o3/standard/text-to-video", 150.0),
+                                Triple("Kling O3 Pro", "fal-ai/kling-video/o3/pro/text-to-video", 175.0),
                                 Triple("Kling v3 Turbo standard", "kling-video/v3/turbo/standard/text-to-video", 175.0),
                                 Triple("Kling v3 Turbo pro", "kling-video/v3/turbo/pro/text-to-video", 225.0),
                                 Triple("Kling v2.5 Turbo Pro", "kling-2.5-turbo/pro/text-to-video", 150.0),
@@ -8578,7 +8690,7 @@ fun EddieVideoGeneratorView(
                                 Triple("Kling O3 Pro", "fal-ai/kling-video/o3/pro/image-to-video", 175.0),
                                 Triple("Kling O3 4k", "fal-ai/kling-video/o3/4k/image-to-video", 575.0),
                                 Triple("Kling V4", "kling/v4/image-to-video", 350.0),
-                                Triple("V4 Flash", "kling/v4/flash/image-to-video", 150.0)
+                                Triple("Kling V4 Flash", "kling/v4/flash/image-to-video", 150.0)
                             )
                             "Bytedance" -> listOf(
                                 Triple("Seedance 2.0 Standard", "fal-ai/bytedance/seedance-2.0/image-to-video", 500.0),
@@ -8640,8 +8752,8 @@ fun EddieVideoGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoModelDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -8649,7 +8761,12 @@ fun EddieVideoGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = videoModelDropdownExpanded,
-                        onDismissRequest = { videoModelDropdownExpanded = false }
+                        onDismissRequest = { videoModelDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         sortedModels.forEach { (displayName, modelId, tokenCost) ->
                             val isSelected = uiState.selectedVideoModel == modelId
@@ -8662,7 +8779,9 @@ fun EddieVideoGeneratorView(
                             val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
 
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("video_studio_model_option_$modelId"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("video_studio_model_option_$modelId"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Column(
                                         modifier = Modifier.padding(vertical = 4.dp),
@@ -8791,8 +8910,12 @@ fun EddieVideoGeneratorView(
                             "kling o3 4k",
                             "kling v3 4k" -> "Kling's Native 4K is a video generation model that directly outputs professional-grade 4K video in one step, eliminating the need for post-production upscaling"
 
+                            "fal-ai/kling-video/o3/standard/text-to-video" -> "Kling O3 Standard text-to-video: Generate single or multi-shot videos with native audio, customizable or intelligent shot structure, 3–15s duration, 16:9/9:16/1:1 aspect ratio, and safety checker."
+
                             "fal-ai/kling-video/o3/standard/image-to-video",
                             "kling o3 standard" -> "Generate a video by taking a start frame and an end frame, animating the transition between them while following text-driven style and scene guidance"
+
+                            "fal-ai/kling-video/o3/pro/text-to-video" -> "Kling O3 Pro text-to-video: Generate single or multi-shot videos with native audio, customizable or intelligent shot structure, 3–15s duration, 16:9/9:16/1:1 aspect ratio, and safety checker."
 
                             "fal-ai/kling-video/o3/pro/image-to-video",
                             "kling o3 pro" -> "Generate a video by taking a start frame and an end frame, animating the transition between them while following text-driven style and scene guidance."
@@ -8927,7 +9050,9 @@ fun EddieVideoGeneratorView(
                                 val actualKlingId = when (selectedModelLower) {
                                     "fal-ai/kling-video/o3/4k/text-to-video" -> "fal-ai/kling-video/o3/4k/text-to-video"
                                     "fal-ai/kling-video/o3/4k/image-to-video" -> "fal-ai/kling-video/o3/4k/image-to-video"
+                                    "fal-ai/kling-video/o3/standard/text-to-video" -> "fal-ai/kling-video/o3/standard/text-to-video"
                                     "fal-ai/kling-video/o3/standard/image-to-video" -> "fal-ai/kling-video/o3/standard/image-to-video"
+                                    "fal-ai/kling-video/o3/pro/text-to-video" -> "fal-ai/kling-video/o3/pro/text-to-video"
                                     "fal-ai/kling-video/o3/pro/image-to-video" -> "fal-ai/kling-video/o3/pro/image-to-video"
                                     "fal-ai/kling-video/v3/4k/text-to-video" -> "fal-ai/kling-video/v3/4k/text-to-video"
                                     "fal-ai/kling-video/v3/4k/image-to-video" -> "fal-ai/kling-video/v3/4k/image-to-video"
@@ -9197,8 +9322,8 @@ fun EddieVideoGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = styleDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -9206,7 +9331,12 @@ fun EddieVideoGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = styleDropdownExpanded,
-                        onDismissRequest = { styleDropdownExpanded = false }
+                        onDismissRequest = { styleDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         styles.forEach { (styleName, isPro) ->
                             val isSelected = selectedStyle == styleName
@@ -9214,7 +9344,9 @@ fun EddieVideoGeneratorView(
                             val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("video_studio_style_option_$styleName"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("video_studio_style_option_$styleName"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -9314,8 +9446,8 @@ fun EddieVideoGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = openAiSizeDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -9323,7 +9455,12 @@ fun EddieVideoGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = openAiSizeDropdownExpanded,
-                        onDismissRequest = { openAiSizeDropdownExpanded = false }
+                        onDismissRequest = { openAiSizeDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         openAiSizes.forEach { item ->
                             val sizeOpt = item.first.first
@@ -9334,7 +9471,9 @@ fun EddieVideoGeneratorView(
                             val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("video_studio_openai_size_option_$sizeOpt"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("video_studio_openai_size_option_$sizeOpt"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Column(
                                         modifier = Modifier.padding(vertical = 2.dp),
@@ -9392,7 +9531,7 @@ fun EddieVideoGeneratorView(
                     }
                 }
             }
-        } else if (aspectRatios.isNotEmpty() && !isKlingV3Standard && !isKlingV3Pro && !isKlingV26Pro && !isKlingV25TurboStandard && !isKlingV25TurboPro && !isKlingV3TurboStandard && !isKlingV3TurboPro && !isKlingV3_4k && !isKlingO3Standard && !isKlingO3Pro && !isKlingO3_4k && (!isKlingV4 || isKlingV4T2V) && (!isKlingV4Flash || isKlingV4FlashT2V) && !isKlingO1 && uiState.selectedVideoModel != "fal-ai/pixverse/v5.6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/v6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video") {
+        } else if (aspectRatios.isNotEmpty() && !isKlingV3Standard && !isKlingV3Pro && !isKlingV26Pro && !isKlingV25TurboStandard && !isKlingV25TurboPro && !isKlingV3TurboStandard && !isKlingV3TurboPro && !isKlingV3_4k && (!isKlingO3Standard || isKlingO3StandardT2V) && (!isKlingO3Pro || isKlingO3ProT2V) && !isKlingO3_4k && (!isKlingV4 || isKlingV4T2V) && (!isKlingV4Flash || isKlingV4FlashT2V) && !isKlingO1 && uiState.selectedVideoModel != "fal-ai/pixverse/v5.6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/v6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video") {
             var aspectRatioDropdownExpanded by remember { mutableStateOf(false) }
             val selectedAspectEntry = aspectRatios.firstOrNull { it.first.first == selectedAspectRatio } ?: aspectRatios.first()
             val selectedAspectSummary = buildString {
@@ -9422,8 +9561,8 @@ fun EddieVideoGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = aspectRatioDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -9431,7 +9570,12 @@ fun EddieVideoGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = aspectRatioDropdownExpanded,
-                        onDismissRequest = { aspectRatioDropdownExpanded = false }
+                        onDismissRequest = { aspectRatioDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         aspectRatios.forEach { item ->
                             val ratioPair = item.first
@@ -9443,6 +9587,8 @@ fun EddieVideoGeneratorView(
                             val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
                             DropdownMenuItem(
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -9541,8 +9687,8 @@ fun EddieVideoGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = resolutionDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -9550,7 +9696,12 @@ fun EddieVideoGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = resolutionDropdownExpanded,
-                        onDismissRequest = { resolutionDropdownExpanded = false }
+                        onDismissRequest = { resolutionDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         resolutions.forEach { item ->
                             val res = item.first.first
@@ -9561,7 +9712,9 @@ fun EddieVideoGeneratorView(
                             val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("video_studio_resolution_option_$res"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("video_studio_resolution_option_$res"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Column(
                                         modifier = Modifier.padding(vertical = 2.dp),
@@ -9651,8 +9804,8 @@ fun EddieVideoGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = durationDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -9660,7 +9813,12 @@ fun EddieVideoGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = durationDropdownExpanded,
-                        onDismissRequest = { durationDropdownExpanded = false }
+                        onDismissRequest = { durationDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         durations.forEach { item ->
                             val dur = item.first.first
@@ -9671,7 +9829,9 @@ fun EddieVideoGeneratorView(
                             val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("video_studio_duration_option_$dur"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("video_studio_duration_option_$dur"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Column(
                                         modifier = Modifier.padding(vertical = 2.dp),
@@ -9773,6 +9933,7 @@ fun EddieVideoGeneratorView(
                                 isKlingV3_4k = isKlingV3_4k,
                                 isKlingO3_4k = isKlingO3_4k,
                                 isKlingO3Standard = isKlingO3Standard,
+                                isKlingO3StandardT2V = isKlingO3StandardT2V,
                                 isKlingO3Pro = isKlingO3Pro,
                                 isKlingV3TurboPro = isKlingV3TurboPro,
                                 isKlingV3TurboStandard = isKlingV3TurboStandard,
@@ -10340,7 +10501,7 @@ fun EddieVideoGeneratorView(
             )
         }
 
-        if (uiState.selectedVideoProvider == "Kling" && !isKlingV3TurboPro && !isKlingV3TurboStandard && !isKlingO3_4k && !isKlingO3Pro && !isKlingV4 && !isKlingV4Flash && !isKlingO1) {
+        if (uiState.selectedVideoProvider == "Kling" && !isKlingV3TurboPro && !isKlingV3TurboStandard && !isKlingO3_4k && !isKlingO3Pro && !isKlingO3StandardT2V && !isKlingV4 && !isKlingV4Flash && !isKlingO1) {
             KlingEngineParametersCard(
                 isKlingO3Standard = isKlingO3Standard,
                 isKlingO3Pro = isKlingO3Pro,
@@ -10405,7 +10566,48 @@ fun EddieVideoGeneratorView(
             )
         }
 
-        if (isKlingO3Pro || isKlingO3_4k || isKlingO3Standard) {
+        if (isKlingO3StandardT2V || isKlingO3ProT2V) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                ),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Safety Checker",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Enable content moderation for input and output. Disabling safety checks requires account authorization; unauthorized requests are always checked.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = autoFix,
+                        onCheckedChange = { autoFix = it },
+                        modifier = Modifier.testTag("kling_o3_safety_checker_switch")
+                    )
+                }
+            }
+        }
+
+        if ((isKlingO3Pro && !isKlingO3ProT2V) || isKlingO3_4k || (isKlingO3Standard && !isKlingO3StandardT2V)) {
             Spacer(modifier = Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -10508,7 +10710,7 @@ fun EddieVideoGeneratorView(
 
                 val finalSeed = seedText.trim().toIntOrNull()
                 
-                val endImgParam = if ((isKlingV3Standard || isKlingV3Pro || isKlingV25TurboPro || isKlingO3Standard || isKlingO3Pro || isKlingO3_4k || (isKlingV4 && !isKlingV4T2V) || isKlingO1) && klingEndImageUrl.isNotBlank()) {
+                val endImgParam = if ((isKlingV3Standard || isKlingV3Pro || isKlingV25TurboPro || (isKlingO3Standard && !isKlingO3StandardT2V) || (isKlingO3Pro && !isKlingO3ProT2V) || isKlingO3_4k || (isKlingV4 && !isKlingV4T2V) || isKlingO1) && klingEndImageUrl.isNotBlank()) {
                     klingEndImageUrl
                 } else if (isKlingV26Pro && klingV26EndImageUrl.isNotBlank()) {
                     klingEndImageUrl
@@ -10940,11 +11142,18 @@ fun EddieVideoGeneratorView(
                                 }
                                 DropdownMenu(
                                     expanded = videoPageDropdownExpanded,
-                                    onDismissRequest = { videoPageDropdownExpanded = false }
+                                    onDismissRequest = { videoPageDropdownExpanded = false },
+                                    shape = ThemedDropdownDefaults.MenuShape,
+                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                    border = ThemedDropdownDefaults.border()
                                 ) {
                                     (1..totalVideoPages).forEach { p ->
                                         val isCurrent = p == videoCurrentPage
                                         DropdownMenuItem(
+                                            modifier = ThemedDropdownDefaults.itemModifier(isCurrent),
+                                            colors = ThemedDropdownDefaults.itemColors(isCurrent),
                                             text = {
                                                 Text(
                                                     text = "Page $p of $totalVideoPages",
@@ -11465,8 +11674,8 @@ fun EddieMusicGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = musicProviderDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -11474,12 +11683,19 @@ fun EddieMusicGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = musicProviderDropdownExpanded,
-                        onDismissRequest = { musicProviderDropdownExpanded = false }
+                        onDismissRequest = { musicProviderDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         providers.forEach { provider ->
                             val isSelected = uiState.selectedMusicProvider == provider
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("music_studio_provider_option_$provider"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("music_studio_provider_option_$provider"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Text(
                                         text = provider,
@@ -11534,8 +11750,8 @@ fun EddieMusicGeneratorView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = musicModelDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -11543,7 +11759,12 @@ fun EddieMusicGeneratorView(
                     )
                     ExposedDropdownMenu(
                         expanded = musicModelDropdownExpanded,
-                        onDismissRequest = { musicModelDropdownExpanded = false }
+                        onDismissRequest = { musicModelDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         models.forEach { (displayName, modelId, isPro) ->
                             val isSelected = uiState.selectedMusicModel == modelId
@@ -11551,7 +11772,9 @@ fun EddieMusicGeneratorView(
                             val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
 
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("music_studio_model_option_$modelId"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("music_studio_model_option_$modelId"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Column(
                                         modifier = Modifier.padding(vertical = 4.dp),
@@ -12638,8 +12861,8 @@ fun EddieImageEditorDialog(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = editorTabDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -12647,11 +12870,18 @@ fun EddieImageEditorDialog(
                     )
                     ExposedDropdownMenu(
                         expanded = editorTabDropdownExpanded,
-                        onDismissRequest = { editorTabDropdownExpanded = false }
+                        onDismissRequest = { editorTabDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         subTabs.forEach { tab ->
                             val isSelected = activeSubTab == tab
                             DropdownMenuItem(
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Text(
                                         text = tab,
@@ -12731,19 +12961,26 @@ fun EddieImageEditorDialog(
                                     trailingIcon = {
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = toneDropdownExpanded)
                                     },
-                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                    shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .menuAnchor()
                                 )
                                 ExposedDropdownMenu(
                                     expanded = toneDropdownExpanded,
-                                    onDismissRequest = { toneDropdownExpanded = false }
+                                    onDismissRequest = { toneDropdownExpanded = false },
+                                    shape = ThemedDropdownDefaults.MenuShape,
+                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                    border = ThemedDropdownDefaults.border()
                                 ) {
                                     tones.forEach { tone ->
                                         val isSelected = selectedTone == tone
                                         DropdownMenuItem(
+                                            modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                            colors = ThemedDropdownDefaults.itemColors(isSelected),
                                             text = {
                                                 Text(
                                                     text = tone,
@@ -12797,19 +13034,26 @@ fun EddieImageEditorDialog(
                                     trailingIcon = {
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = editorAspectDropdownExpanded)
                                     },
-                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                    shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .menuAnchor()
                                 )
                                 ExposedDropdownMenu(
                                     expanded = editorAspectDropdownExpanded,
-                                    onDismissRequest = { editorAspectDropdownExpanded = false }
+                                    onDismissRequest = { editorAspectDropdownExpanded = false },
+                                    shape = ThemedDropdownDefaults.MenuShape,
+                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                    border = ThemedDropdownDefaults.border()
                                 ) {
                                     aspects.forEach { aspect ->
                                         val isSelected = selectedAspect == aspect
                                         DropdownMenuItem(
+                                            modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                            colors = ThemedDropdownDefaults.itemColors(isSelected),
                                             text = {
                                                 Text(
                                                     text = aspect,
@@ -12887,19 +13131,26 @@ fun EddieImageEditorDialog(
                                     trailingIcon = {
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = frameDropdownExpanded)
                                     },
-                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                    shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .menuAnchor()
                                 )
                                 ExposedDropdownMenu(
                                     expanded = frameDropdownExpanded,
-                                    onDismissRequest = { frameDropdownExpanded = false }
+                                    onDismissRequest = { frameDropdownExpanded = false },
+                                    shape = ThemedDropdownDefaults.MenuShape,
+                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                    border = ThemedDropdownDefaults.border()
                                 ) {
                                     frames.forEach { frame ->
                                         val isSelected = selectedFrame == frame
                                         DropdownMenuItem(
+                                            modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                            colors = ThemedDropdownDefaults.itemColors(isSelected),
                                             text = {
                                                 Text(
                                                     text = frame,
@@ -12978,8 +13229,8 @@ fun EddieImageEditorDialog(
                                                     trailingIcon = {
                                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = textColorDropdownExpanded)
                                                     },
-                                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                                    shape = RoundedCornerShape(8.dp),
+                                                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                                    shape = ThemedDropdownDefaults.AnchorShape,
                                                     textStyle = MaterialTheme.typography.bodySmall,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
@@ -12987,11 +13238,18 @@ fun EddieImageEditorDialog(
                                                 )
                                                 ExposedDropdownMenu(
                                                     expanded = textColorDropdownExpanded,
-                                                    onDismissRequest = { textColorDropdownExpanded = false }
+                                                    onDismissRequest = { textColorDropdownExpanded = false },
+                                                    shape = ThemedDropdownDefaults.MenuShape,
+                                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                                    tonalElevation = 0.dp,
+                                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                                    border = ThemedDropdownDefaults.border()
                                                 ) {
                                                     textColors.forEach { colorStr ->
                                                         val isSel = selectedTextColor == colorStr
                                                         DropdownMenuItem(
+                                                            modifier = ThemedDropdownDefaults.itemModifier(isSel),
+                                                            colors = ThemedDropdownDefaults.itemColors(isSel),
                                                             text = {
                                                                 Text(
                                                                     text = colorStr,
@@ -13035,8 +13293,8 @@ fun EddieImageEditorDialog(
                                                     trailingIcon = {
                                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = fontStyleDropdownExpanded)
                                                     },
-                                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                                    shape = RoundedCornerShape(8.dp),
+                                                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                                    shape = ThemedDropdownDefaults.AnchorShape,
                                                     textStyle = MaterialTheme.typography.bodySmall,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
@@ -13044,11 +13302,18 @@ fun EddieImageEditorDialog(
                                                 )
                                                 ExposedDropdownMenu(
                                                     expanded = fontStyleDropdownExpanded,
-                                                    onDismissRequest = { fontStyleDropdownExpanded = false }
+                                                    onDismissRequest = { fontStyleDropdownExpanded = false },
+                                                    shape = ThemedDropdownDefaults.MenuShape,
+                                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                                    tonalElevation = 0.dp,
+                                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                                    border = ThemedDropdownDefaults.border()
                                                 ) {
                                                     fontFamilies.forEach { style ->
                                                         val isSel = textFontStyle == style
                                                         DropdownMenuItem(
+                                                            modifier = ThemedDropdownDefaults.itemModifier(isSel),
+                                                            colors = ThemedDropdownDefaults.itemColors(isSel),
                                                             text = {
                                                                 Text(
                                                                     text = style,
@@ -13103,19 +13368,26 @@ fun EddieImageEditorDialog(
                                     trailingIcon = {
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = stickerDropdownExpanded)
                                     },
-                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                    shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .menuAnchor()
                                 )
                                 ExposedDropdownMenu(
                                     expanded = stickerDropdownExpanded,
-                                    onDismissRequest = { stickerDropdownExpanded = false }
+                                    onDismissRequest = { stickerDropdownExpanded = false },
+                                    shape = ThemedDropdownDefaults.MenuShape,
+                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                    border = ThemedDropdownDefaults.border()
                                 ) {
                                     stickers.forEach { sticker ->
                                         val isSelected = selectedSticker == sticker
                                         DropdownMenuItem(
+                                            modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                            colors = ThemedDropdownDefaults.itemColors(isSelected),
                                             text = {
                                                 Text(
                                                     text = sticker,
@@ -13176,19 +13448,26 @@ fun EddieImageEditorDialog(
                                     trailingIcon = {
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = brushColorDropdownExpanded)
                                     },
-                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                    shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .menuAnchor()
                                 )
                                 ExposedDropdownMenu(
                                     expanded = brushColorDropdownExpanded,
-                                    onDismissRequest = { brushColorDropdownExpanded = false }
+                                    onDismissRequest = { brushColorDropdownExpanded = false },
+                                    shape = ThemedDropdownDefaults.MenuShape,
+                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                    border = ThemedDropdownDefaults.border()
                                 ) {
                                     brushColorsList.forEach { pair ->
                                         val isColorSelected = brushColor == pair.first
                                         DropdownMenuItem(
+                                            modifier = ThemedDropdownDefaults.itemModifier(isColorSelected),
+                                            colors = ThemedDropdownDefaults.itemColors(isColorSelected),
                                             leadingIcon = {
                                                 Box(
                                                     modifier = Modifier
@@ -13275,19 +13554,26 @@ fun EddieImageEditorDialog(
                                     trailingIcon = {
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = overlayTextureDropdownExpanded)
                                     },
-                                    colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                    shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .menuAnchor()
                                 )
                                 ExposedDropdownMenu(
                                     expanded = overlayTextureDropdownExpanded,
-                                    onDismissRequest = { overlayTextureDropdownExpanded = false }
+                                    onDismissRequest = { overlayTextureDropdownExpanded = false },
+                                    shape = ThemedDropdownDefaults.MenuShape,
+                                    containerColor = ThemedDropdownDefaults.containerColor(),
+                                    tonalElevation = 0.dp,
+                                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                    border = ThemedDropdownDefaults.border()
                                 ) {
                                     overlayTextures.forEach { textureName ->
                                         val isSelected = activeOverlayTexture == textureName
                                         DropdownMenuItem(
+                                            modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                            colors = ThemedDropdownDefaults.itemColors(isSelected),
                                             text = {
                                                 Text(
                                                     text = textureName,
@@ -14852,6 +15138,7 @@ fun getLumaVideoCostHint(
     isKlingV3_4k: Boolean,
     isKlingO3_4k: Boolean,
     isKlingO3Standard: Boolean,
+    isKlingO3StandardT2V: Boolean = false,
     isKlingO3Pro: Boolean,
     isKlingV3TurboPro: Boolean,
     isKlingV3TurboStandard: Boolean,
@@ -14902,6 +15189,7 @@ fun getLumaVideoCostHint(
         isFalVeo3Only -> "For every second of video you generated, you will be charged 60 token (audio off) or 120 token (audio on)."
         isKlingV3_4k -> if (uiState.selectedVideoMode == "Image to Video") "For every second of video you generated, you will be charged 120 token regardless of whether audio is on or off." else "For every second of video you generated, you will be charged 125 token regardless of whether audio is on or off."
         isKlingO3_4k -> if (uiState.selectedVideoMode == "Image to Video") "For every second of video you generated, you will be charged 120 token regardless of whether audio is on or off." else "For every second of video you generated, you will be charged 115 token regardless of whether audio is on or off."
+        isKlingO3StandardT2V -> "For every second of video you generated, you will be charged 30 token (audio off) or 35 token (audio on)."
         isKlingO3Standard -> "For every second of video you generated, you will be charged 30 token (audio off) or 40 token (audio on)."
         isKlingO3Pro -> "For every second of video you generated, you will be charged 35 token (audio off) or 45 token (audio on)."
         isKlingV3TurboPro -> "For every second of video you generate, you will be charged 45 Token"

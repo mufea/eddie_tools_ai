@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -18,8 +19,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -31,6 +34,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.R
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.PlayfairDisplayFontFamily
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -170,6 +174,7 @@ fun GoogleSignInButton(
     onAuthError: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalAppStrings.current
     val context = LocalContext.current
     val activityContext = remember(context) { context.findActivity() ?: context }
     val scope = rememberCoroutineScope()
@@ -193,7 +198,7 @@ fun GoogleSignInButton(
                 scope = scope,
                 onAuthCancelled = {
                     isLoading = false
-                    onAuthError("Sign-in cancelled. Please select a Google account to continue.")
+                    onAuthError(strings.authSignInCancelled)
                 }
             )
         },
@@ -212,12 +217,12 @@ fun GoogleSignInButton(
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = stringResource(R.string.auth_signing_in),
+                text = strings.authSigningIn,
                 style = MaterialTheme.typography.labelLarge
             )
         } else {
             Text(
-                text = stringResource(R.string.auth_continue_with_google),
+                text = strings.authContinueWithGoogle,
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
             )
         }
@@ -228,6 +233,7 @@ fun GoogleSignInButton(
 fun AuthScreen(
     onAuthSuccess: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
@@ -248,30 +254,21 @@ fun AuthScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                Box(
+                Image(
+                    painter = painterResource(id = R.drawable.prof_eddie_icon),
+                    contentDescription = strings.profEddie,
                     modifier = Modifier
                         .size(72.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "PE",
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontFamily = PlayfairDisplayFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 26.sp
-                        ),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
+                        .clip(RoundedCornerShape(20.dp)),
+                    contentScale = ContentScale.Crop
+                )
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.auth_welcome_title),
+                        text = strings.authWelcomeTitle,
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 26.sp,
@@ -281,7 +278,7 @@ fun AuthScreen(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = stringResource(R.string.auth_welcome_subtitle),
+                        text = strings.authWelcomeSubtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -300,15 +297,15 @@ fun AuthScreen(
                     ) {
                         AuthFeatureRow(
                             icon = Icons.Default.CheckCircle,
-                            text = stringResource(R.string.auth_benefit_permanent)
+                            text = strings.authBenefitPermanent
                         )
                         AuthFeatureRow(
                             icon = Icons.Default.Refresh,
-                            text = stringResource(R.string.auth_benefit_sync)
+                            text = strings.authBenefitSync
                         )
                         AuthFeatureRow(
                             icon = Icons.Default.Lock,
-                            text = stringResource(R.string.auth_benefit_private)
+                            text = strings.authBenefitPrivate
                         )
                     }
                 }
@@ -339,7 +336,7 @@ fun AuthScreen(
                 )
 
                 Text(
-                    text = stringResource(R.string.auth_footer_note),
+                    text = strings.authFooterNote,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

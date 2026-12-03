@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.ChatRepository.TopUpPackage
+import com.example.ui.i18n.LocalAppStrings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -42,6 +43,7 @@ fun TopUpTokenDialog(
     onRequireAuth: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val coroutineScope = rememberCoroutineScope()
 
     val packages = uiState.topUpPackages.ifEmpty { defaultTopUpPackages }
@@ -102,7 +104,7 @@ fun TopUpTokenDialog(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Top Up Token",
+                                text = strings.topUpTokenTitle,
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onBackground
                             )
@@ -138,7 +140,7 @@ fun TopUpTokenDialog(
                             enabled = !isSimulating,
                             modifier = Modifier.testTag("topup_close_button")
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Close")
+                            Icon(Icons.Default.Close, contentDescription = strings.close)
                         }
                     }
                 }
@@ -163,12 +165,12 @@ fun TopUpTokenDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Current Token Balance",
+                                text = strings.currentTokenBalance,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = uiState.currentUserProfile?.email ?: "Not Signed In (Guest)",
+                                text = uiState.currentUserProfile?.email ?: strings.notSignedInGuest,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (uiState.currentUserProfile != null) {
                                     MaterialTheme.colorScheme.primary
@@ -180,7 +182,7 @@ fun TopUpTokenDialog(
                             )
                         }
                         Text(
-                            text = "${uiState.getFormattedTokens()} Tokens",
+                            text = "${uiState.getFormattedTokens()} ${strings.tokensUnit}",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = Color(0xFFFFB100)
                         )
@@ -190,7 +192,7 @@ fun TopUpTokenDialog(
                 Spacer(modifier = Modifier.height(18.dp))
 
                 // Step 1: Select 5 Proxy Packages
-                FlowStepHeader(stepNumber = 1, title = "Select Token Top-Up Package")
+                FlowStepHeader(stepNumber = 1, title = strings.selectTopUpPackage)
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,7 +208,7 @@ fun TopUpTokenDialog(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Step 2: Payment Method Selection
-                FlowStepHeader(stepNumber = 2, title = "Payment Method (Sandbox)")
+                FlowStepHeader(stepNumber = 2, title = strings.paymentMethodTitle)
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
@@ -317,7 +319,7 @@ fun TopUpTokenDialog(
                                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
                             ) {
                                 Text(
-                                    text = "SIGN IN / SIGN UP TO TOP UP",
+                                    text = strings.signInToTopUp,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleSmall
                                 )

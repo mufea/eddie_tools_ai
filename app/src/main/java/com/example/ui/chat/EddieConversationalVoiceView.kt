@@ -29,6 +29,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.theme.ThemedDropdownDefaults
 
 private data class VoiceProviderOption(
     val id: String,
@@ -170,6 +172,7 @@ fun EddieConversationalVoiceView(
     onModelChange: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     val listState = rememberLazyListState()
     var providerDropdownExpanded by remember { mutableStateOf(false) }
     var modelDropdownExpanded by remember { mutableStateOf(false) }
@@ -231,12 +234,12 @@ fun EddieConversationalVoiceView(
                     )
                     Column {
                         Text(
-                            text = "Eddie Voice Assistant (Voice AI)",
+                            text = strings.voiceAssistantTitle,
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Natural low-latency Voice-to-Voice communication. Press the microphone button and start speaking.",
+                            text = strings.voiceAssistantSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -258,7 +261,7 @@ fun EddieConversationalVoiceView(
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("Voice AI Provider") },
+                        label = { Text(strings.voiceProviderLabel) },
                         leadingIcon = {
                             ChatProviderLogo(
                                 provider = activeProviderOption.id,
@@ -269,8 +272,8 @@ fun EddieConversationalVoiceView(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -278,12 +281,19 @@ fun EddieConversationalVoiceView(
                     )
                     ExposedDropdownMenu(
                         expanded = providerDropdownExpanded,
-                        onDismissRequest = { providerDropdownExpanded = false }
+                        onDismissRequest = { providerDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         voiceProviderOptions.forEach { option ->
                             val isSelected = option.id == activeProviderOption.id
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("voice_studio_provider_option_${option.id}"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("voice_studio_provider_option_${option.id}"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 leadingIcon = {
                                     ChatProviderLogo(
                                         provider = option.id,
@@ -329,12 +339,12 @@ fun EddieConversationalVoiceView(
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("Voice Model Engine") },
+                        label = { Text(strings.voiceModelLabel) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
@@ -342,12 +352,19 @@ fun EddieConversationalVoiceView(
                     )
                     ExposedDropdownMenu(
                         expanded = modelDropdownExpanded,
-                        onDismissRequest = { modelDropdownExpanded = false }
+                        onDismissRequest = { modelDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         availableModels.forEach { modelOption ->
                             val isSelected = modelOption.modelId == activeModelOption.modelId
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("voice_studio_model_option_${modelOption.modelId}"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("voice_studio_model_option_${modelOption.modelId}"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Column {
                                         Text(
@@ -411,7 +428,7 @@ fun EddieConversationalVoiceView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Voice Dialogue Transcript",
+                        text = strings.voiceTranscriptTitle,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -419,7 +436,7 @@ fun EddieConversationalVoiceView(
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (uiState.voiceIsSpeakActive) {
                             TextButton(onClick = onStopTts) {
-                                Text("Stop Voice", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                                Text(strings.stopVoice, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                             }
                         }
                         if (uiState.voiceChatLog.isNotEmpty()) {
@@ -446,7 +463,7 @@ fun EddieConversationalVoiceView(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No voice dialogue yet. Please press the mic button above and start speaking.",
+                            text = strings.voiceEmptyHint,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             textAlign = TextAlign.Center,
@@ -519,7 +536,7 @@ fun EddieConversationalVoiceView(
                                             .padding(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
                                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                        Text("Eddie is analyzing & speaking...", style = MaterialTheme.typography.bodySmall)
+                                        Text(strings.voiceAnalyzing, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -547,7 +564,7 @@ fun EddieConversationalVoiceView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("🎙️", fontSize = 20.sp)
-                    Text("Connect & Start Speaking", fontWeight = FontWeight.Bold)
+                    Text(strings.connectStartSpeaking, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.ThemedDropdownDefaults
 import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -130,8 +131,8 @@ fun FluxSchnellParametersCard(
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = imageSizeDropdownExpanded)
                         },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
+                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                        shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
@@ -139,12 +140,19 @@ fun FluxSchnellParametersCard(
                     )
                     ExposedDropdownMenu(
                         expanded = imageSizeDropdownExpanded,
-                        onDismissRequest = { imageSizeDropdownExpanded = false }
+                        onDismissRequest = { imageSizeDropdownExpanded = false },
+                        shape = ThemedDropdownDefaults.MenuShape,
+                        containerColor = ThemedDropdownDefaults.containerColor(),
+                        tonalElevation = 0.dp,
+                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                        border = ThemedDropdownDefaults.border()
                     ) {
                         sizePresets.forEach { (enumVal, label) ->
                             val isSelected = imageSize == enumVal
                             DropdownMenuItem(
-                                modifier = Modifier.testTag("flux_schnell_size_$enumVal"),
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                    .testTag("flux_schnell_size_$enumVal"),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 text = {
                                     Text(
                                         text = label,

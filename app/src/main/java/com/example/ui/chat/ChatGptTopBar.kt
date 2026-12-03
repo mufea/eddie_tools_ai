@@ -22,9 +22,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.PlayfairDisplayFontFamily
+import com.example.ui.theme.ThemedDropdownDefaults
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -44,6 +46,7 @@ fun ChatGptTopBar(
     isRefreshingModels: Boolean = false,
     onRefreshModels: () -> Unit = {}
 ) {
+    val strings = LocalAppStrings.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pillContainerColor = if (isDark) {
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
@@ -151,9 +154,12 @@ fun ChatGptTopBar(
                 DropdownMenu(
                     expanded = dropdownExpanded,
                     onDismissRequest = { dropdownExpanded = false },
-                    modifier = Modifier
-                        .width(344.dp)
-                        .background(MaterialTheme.colorScheme.surface)
+                    shape = ThemedDropdownDefaults.MenuShape,
+                    containerColor = ThemedDropdownDefaults.containerColor(),
+                    tonalElevation = 0.dp,
+                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                    border = ThemedDropdownDefaults.border(),
+                    modifier = Modifier.width(344.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -163,7 +169,7 @@ fun ChatGptTopBar(
                             .padding(horizontal = 16.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "AI Models · Cost",
+                            text = strings.aiModelsCost,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 10.5.sp
@@ -229,6 +235,8 @@ fun ChatGptTopBar(
                                 .trim()
                                 .ifBlank { formatTokenCostPer250Words(model.costPer250Words) }
                             DropdownMenuItem(
+                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                                colors = ThemedDropdownDefaults.itemColors(isSelected),
                                 leadingIcon = {
                                     ChatProviderLogo(
                                         provider = model.provider,
@@ -333,7 +341,7 @@ fun ChatGptTopBar(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
-                                    text = "Add New AI Model",
+                                    text = strings.addNewAiModel,
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -359,7 +367,7 @@ fun ChatGptTopBar(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Text(
-                                        text = "Delete All Models",
+                                        text = strings.deleteAllModels,
                                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                         color = MaterialTheme.colorScheme.error
                                     )
@@ -375,19 +383,19 @@ fun ChatGptTopBar(
             }
         } else {
             val tabTitle = when (activeTab) {
-                "image_gen" -> "Image Studio"
-                "video_gen" -> "Video Studio"
-                "ai_code" -> "Code Studio"
-                "music_gen" -> "Music Studio"
-                "voice_ai" -> "Voice Mode"
-                "ai_vision" -> "Vision Analyzer"
-                "doc_intelligence" -> "Doc & PDF"
-                "math_tutor" -> "Math & Science"
-                "web_researcher" -> "Web Researcher"
-                "ai_writer" -> "Copywriter"
-                "social_gen" -> "Social Studio"
-                "token_history" -> "Token History"
-                else -> "Prof Eddie"
+                "image_gen" -> strings.imageStudio
+                "video_gen" -> strings.videoStudio
+                "ai_code" -> strings.codeStudio
+                "music_gen" -> strings.musicStudio
+                "voice_ai" -> strings.voiceMode
+                "ai_vision" -> strings.visionAnalyzer
+                "doc_intelligence" -> strings.docPdfShort
+                "math_tutor" -> strings.mathScienceShort
+                "web_researcher" -> strings.webResearcherShort
+                "ai_writer" -> strings.copywriterShort
+                "social_gen" -> strings.socialStudio
+                "token_history" -> strings.tokenHistory
+                else -> strings.profEddie
             }
 
             Surface(
@@ -416,7 +424,7 @@ fun ChatGptTopBar(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "· Chat",
+                        text = "· ${strings.tabBackToChatSuffix}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
