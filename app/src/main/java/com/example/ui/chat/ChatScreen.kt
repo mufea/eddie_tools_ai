@@ -1830,8 +1830,9 @@ fun ChatMessageBubble(
                     painter = painterResource(id = R.drawable.prof_eddie_icon),
                     contentDescription = strings.profEddie,
                     modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape),
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), CircleShape),
                     contentScale = ContentScale.Crop
                 )
                 Text(
