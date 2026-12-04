@@ -248,7 +248,7 @@ fun NanoBananaProParametersCard(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("nano_banana_pro_aspect_dropdown")
                     )
                     ExposedDropdownMenu(

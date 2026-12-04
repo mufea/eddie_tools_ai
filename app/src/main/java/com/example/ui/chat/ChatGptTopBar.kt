@@ -89,8 +89,15 @@ fun ChatGptTopBar(
             fun dismissTopMenuThen(action: () -> Unit) {
                 dropdownExpanded = false
                 menuScope.launch {
-                    delay(80)
+                    delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
                     action()
+                }
+            }
+
+            LaunchedEffect(dropdownExpanded) {
+                if (dropdownExpanded) {
+                    delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                    onRefreshModels()
                 }
             }
 
@@ -102,7 +109,6 @@ fun ChatGptTopBar(
                 Surface(
                     onClick = {
                         dropdownExpanded = true
-                        onRefreshModels()
                     },
                     shape = RoundedCornerShape(16.dp),
                     color = pillContainerColor.copy(alpha = 0.92f),
@@ -306,7 +312,9 @@ fun ChatGptTopBar(
                                         }
                                         if (isCustom) {
                                             IconButton(
-                                                onClick = { onDeleteCustomModel(model.apiValue) },
+                                                onClick = {
+                                                    dismissTopMenuThen { onDeleteCustomModel(model.apiValue) }
+                                                },
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Icon(

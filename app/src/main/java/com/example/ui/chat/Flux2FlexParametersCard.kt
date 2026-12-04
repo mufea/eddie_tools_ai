@@ -129,7 +129,7 @@ fun Flux2FlexParametersCard(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("flux2_flex_size_dropdown")
                     )
                     ExposedDropdownMenu(

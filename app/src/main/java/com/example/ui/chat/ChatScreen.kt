@@ -448,7 +448,8 @@ fun ChatScreen(
                 onOpenHelp = { showHelpDialog = true },
                 onOpenAuth = { showAuthDialog = true },
                 onSignOut = onSignOut,
-                onCloseDrawer = { scope.launch { drawerState.close() } }
+                onCloseDrawer = { scope.launch { drawerState.close() } },
+                isDrawerOpen = drawerState.targetValue == DrawerValue.Open
             )
         }
     ) {
@@ -1060,7 +1061,38 @@ fun ChatScreen(
                 EddieSocialMediaGeneratorView(
                     uiState = uiState,
                     paddingValues = paddingValues,
-                    onGenerate = { idea, tone -> viewModel.generateSocialMediaContent(idea, tone) },
+                    onGenerate = { idea, tone, goal, audience, outputLanguage, includeHashtags, includeEmojis, platforms ->
+                        viewModel.generateSocialMediaContent(
+                            idea = idea,
+                            tone = tone,
+                            goal = goal,
+                            audience = audience,
+                            outputLanguage = outputLanguage,
+                            includeHashtags = includeHashtags,
+                            includeEmojis = includeEmojis,
+                            selectedPlatforms = platforms
+                        )
+                    },
+                    onUpdateDraft = { platformKey, newText ->
+                        viewModel.updateSocialDraft(platformKey, newText)
+                    },
+                    onRefineDraft = { platformKey, instruction ->
+                        viewModel.refineSocialDraft(platformKey, instruction)
+                    },
+                    onGenerateVisual = { platformKey ->
+                        viewModel.generateSocialPlatformImage(platformKey) {
+                            Toast.makeText(
+                                context,
+                                "Your credit balance is insufficient. Please top up your credits!",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            viewModel.fetchTopUpPackagesFromProxy()
+                            showTopUpDialog = true
+                        }
+                    },
+                    onRestoreCampaign = { snapshot ->
+                        viewModel.restoreSocialCampaign(snapshot)
+                    },
                     onClear = { viewModel.clearSocialMediaContent() }
                 )
             } else if (activeTab == "token_history") {
@@ -2534,6 +2566,7 @@ fun ChatInputBar(
     selectedImageModel: String = "gpt-image-1.5",
     onEngineSelected: (provider: String, model: String) -> Unit = { _, _ -> }
 ) {
+    val menuScope = rememberCoroutineScope()
     val isDrawMode = inputText.startsWith("/draw", ignoreCase = true) ||
             inputText.startsWith("/image", ignoreCase = true) ||
             inputText.startsWith("/generate", ignoreCase = true)
@@ -2586,7 +2619,7 @@ fun ChatInputBar(
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                     )
                     ExposedDropdownMenu(
                         expanded = drawEngineDropdownExpanded,
@@ -2629,8 +2662,11 @@ fun ChatInputBar(
                                     }
                                 },
                                 onClick = {
-                                    onEngineSelected(provider, modelId)
                                     drawEngineDropdownExpanded = false
+                                    menuScope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        onEngineSelected(provider, modelId)
+                                    }
                                 }
                             )
                         }
@@ -3120,6 +3156,7 @@ fun EddieImageGeneratorView(
     onOpenTopUp: () -> Unit = onOpenSubscription
 ) {
     val context = LocalContext.current
+    val menuScope = rememberCoroutineScope()
     var prompt by remember { mutableStateOf("") }
     var selectedStyle by remember { mutableStateOf("Photorealistic") }
     var selectedAspectRatio by remember { mutableStateOf("1024:1024") }
@@ -3382,7 +3419,7 @@ fun EddieImageGeneratorView(
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("image_quick_inspiration_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -3550,7 +3587,7 @@ fun EddieImageGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("image_studio_provider_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -3626,16 +3663,19 @@ fun EddieImageGeneratorView(
                                 },
                                 onClick = {
                                     providerDropdownExpanded = false
-                                    activeProvider = providerName
                                     val defaultModelId = when (providerName) {
                                         "OpenAI" -> "gpt-image-2"
                                         "Stability" -> "sd3"
                                         "Fal AI" -> if (uiState.isSubscribed) "flux-pro/v1.1" else "flux/schnell"
                                         else -> models.first().second
                                     }
-                                    activeModelID = defaultModelId
-                                    onProviderChange(providerName)
-                                    onModelChange(defaultModelId)
+                                    menuScope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        activeProvider = providerName
+                                        activeModelID = defaultModelId
+                                        onProviderChange(providerName)
+                                        onModelChange(defaultModelId)
+                                    }
                                 }
                             )
                         }
@@ -3667,7 +3707,7 @@ fun EddieImageGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("image_studio_model_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -3742,10 +3782,13 @@ fun EddieImageGeneratorView(
                                 },
                                 onClick = {
                                     modelDropdownExpanded = false
-                                    activeProvider = provider
-                                    activeModelID = modelId
-                                    onProviderChange(provider)
-                                    onModelChange(modelId)
+                                    menuScope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        activeProvider = provider
+                                        activeModelID = modelId
+                                        onProviderChange(provider)
+                                        onModelChange(modelId)
+                                    }
                                 }
                             )
                         }
@@ -4167,7 +4210,7 @@ fun EddieImageGeneratorView(
                     shape = ThemedDropdownDefaults.AnchorShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                         .testTag("image_studio_style_dropdown")
                 )
                 ExposedDropdownMenu(
@@ -4267,7 +4310,7 @@ fun EddieImageGeneratorView(
                     shape = ThemedDropdownDefaults.AnchorShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .menuAnchor()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                         .testTag("image_studio_resolution_dropdown")
                 )
                 ExposedDropdownMenu(
@@ -6697,6 +6740,7 @@ fun EddieVideoGeneratorView(
     onOpenTopUp: () -> Unit = onOpenSubscription
 ) {
     val context = LocalContext.current
+    val menuScope = rememberCoroutineScope()
     var prompt by remember { mutableStateOf("") }
     var selectedStyle by remember { mutableStateOf("Realistic Drone") }
     var selectedAspectRatio by remember { mutableStateOf("16:9") }
@@ -8475,7 +8519,7 @@ fun EddieVideoGeneratorView(
                         textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("video_quick_inspiration_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -8658,7 +8702,7 @@ fun EddieVideoGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("video_studio_mode_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -8694,8 +8738,11 @@ fun EddieVideoGeneratorView(
                                     )
                                 },
                                 onClick = {
-                                    onModeChange(mode)
                                     videoModeDropdownExpanded = false
+                                    menuScope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        onModeChange(mode)
+                                    }
                                 }
                             )
                         }
@@ -8801,7 +8848,7 @@ fun EddieVideoGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("video_studio_provider_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -8836,7 +8883,10 @@ fun EddieVideoGeneratorView(
                                 },
                                 onClick = {
                                     videoProviderDropdownExpanded = false
-                                    onProviderChange(provider)
+                                    menuScope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        onProviderChange(provider)
+                                    }
                                 }
                             )
                         }
@@ -9005,7 +9055,7 @@ fun EddieVideoGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("video_studio_model_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -9082,7 +9132,10 @@ fun EddieVideoGeneratorView(
                                 },
                                 onClick = {
                                     videoModelDropdownExpanded = false
-                                    onModelChange(modelId)
+                                    menuScope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        onModelChange(modelId)
+                                    }
                                 }
                             )
                         }
@@ -9446,7 +9499,7 @@ fun EddieVideoGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("video_studio_style_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -9570,7 +9623,7 @@ fun EddieVideoGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("video_studio_openai_size_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -9685,7 +9738,7 @@ fun EddieVideoGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("video_studio_aspect_ratio_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -9811,7 +9864,7 @@ fun EddieVideoGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("video_studio_resolution_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -9928,7 +9981,7 @@ fun EddieVideoGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("video_studio_duration_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -10814,6 +10867,7 @@ fun EddieMusicGeneratorView(
     onOpenTopUp: () -> Unit = onOpenSubscription
 ) {
     val context = LocalContext.current
+    val menuScope = rememberCoroutineScope()
     var prompt by remember { mutableStateOf("") }
     var selectedGenre by remember { mutableStateOf("Pop") }
     var selectedDuration by remember { mutableStateOf("15s") }
@@ -11201,7 +11255,7 @@ fun EddieMusicGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("music_studio_provider_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -11238,7 +11292,10 @@ fun EddieMusicGeneratorView(
                                 },
                                 onClick = {
                                     musicProviderDropdownExpanded = false
-                                    onProviderChange(provider)
+                                    menuScope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        onProviderChange(provider)
+                                    }
                                 }
                             )
                         }
@@ -11277,7 +11334,7 @@ fun EddieMusicGeneratorView(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("music_studio_model_dropdown")
                     )
                     ExposedDropdownMenu(
@@ -11347,7 +11404,10 @@ fun EddieMusicGeneratorView(
                                 },
                                 onClick = {
                                     musicModelDropdownExpanded = false
-                                    onModelChange(modelId)
+                                    menuScope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        onModelChange(modelId)
+                                    }
                                 }
                             )
                         }
@@ -12476,7 +12536,7 @@ fun EddieImageEditorDialog(
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                     )
                     ExposedDropdownMenu(
                         expanded = editorTabDropdownExpanded,
@@ -12502,8 +12562,11 @@ fun EddieImageEditorDialog(
                                     )
                                 },
                                 onClick = {
-                                    activeSubTab = tab
                                     editorTabDropdownExpanded = false
+                                    scope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        activeSubTab = tab
+                                    }
                                 }
                             )
                         }
@@ -12575,7 +12638,7 @@ fun EddieImageEditorDialog(
                                     shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .menuAnchor()
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                 )
                                 ExposedDropdownMenu(
                                     expanded = toneDropdownExpanded,
@@ -12648,7 +12711,7 @@ fun EddieImageEditorDialog(
                                     shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .menuAnchor()
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                 )
                                 ExposedDropdownMenu(
                                     expanded = editorAspectDropdownExpanded,
@@ -12745,7 +12808,7 @@ fun EddieImageEditorDialog(
                                     shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .menuAnchor()
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                 )
                                 ExposedDropdownMenu(
                                     expanded = frameDropdownExpanded,
@@ -12844,7 +12907,7 @@ fun EddieImageEditorDialog(
                                                     textStyle = MaterialTheme.typography.bodySmall,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .menuAnchor()
+                                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                                 )
                                                 ExposedDropdownMenu(
                                                     expanded = textColorDropdownExpanded,
@@ -12908,7 +12971,7 @@ fun EddieImageEditorDialog(
                                                     textStyle = MaterialTheme.typography.bodySmall,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .menuAnchor()
+                                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                                 )
                                                 ExposedDropdownMenu(
                                                     expanded = fontStyleDropdownExpanded,
@@ -12982,7 +13045,7 @@ fun EddieImageEditorDialog(
                                     shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .menuAnchor()
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                 )
                                 ExposedDropdownMenu(
                                     expanded = stickerDropdownExpanded,
@@ -13062,7 +13125,7 @@ fun EddieImageEditorDialog(
                                     shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .menuAnchor()
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                 )
                                 ExposedDropdownMenu(
                                     expanded = brushColorDropdownExpanded,
@@ -13168,7 +13231,7 @@ fun EddieImageEditorDialog(
                                     shape = ThemedDropdownDefaults.AnchorShape,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .menuAnchor()
+                                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                 )
                                 ExposedDropdownMenu(
                                     expanded = overlayTextureDropdownExpanded,

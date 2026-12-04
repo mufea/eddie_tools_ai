@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.ThemedDropdownDefaults
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -281,7 +282,7 @@ fun ChatGptComposer(
                             textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                 .testTag("composer_draw_engine_dropdown")
                         )
                         ExposedDropdownMenu(
@@ -319,8 +320,11 @@ fun ChatGptComposer(
                                         }
                                     },
                                     onClick = {
-                                        onEngineSelected(provider, modelId)
                                         drawEngineDropdownExpanded = false
+                                        sheetScope.launch {
+                                            delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                            onEngineSelected(provider, modelId)
+                                        }
                                     }
                                 )
                             }

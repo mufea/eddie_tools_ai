@@ -56,22 +56,58 @@ fun EddieMathScienceSolverView(
     val scrollState = rememberScrollState()
     val isKeyboardVisible = WindowInsets.isImeVisible
 
+    val isIndonesian = com.example.ui.i18n.LocalAppLanguage.current == com.example.ui.i18n.AppLanguage.INDONESIAN
+
     var manualInputProblem by remember { mutableStateOf("") }
     var customQuestionInput by remember { mutableStateOf("") }
-    var selectedSubject by remember { mutableStateOf("Math & Calculus") }
+    var selectedFaculty by remember { mutableStateOf("All") }
+    var selectedSubject by remember { mutableStateOf("Mathematics & Calculus") }
 
-    val subjects = listOf(
-        "Math & Calculus",
-        "Physics & Mechanics",
-        "Chemistry & Formulas",
-        "Algebra & Equations",
-        "Geometry & Trigonometry"
-    )
+    val facultyCategories = remember(isIndonesian) {
+        listOf(
+            "All" to (if (isIndonesian) "Semua (18)" else "All (18)"),
+            "STEM" to "STEM",
+            "Life" to (if (isIndonesian) "Hayati & Bumi" else "Life & Earth"),
+            "Econ" to (if (isIndonesian) "Ekonomi & Hukum" else "Business & Law"),
+            "Hum" to (if (isIndonesian) "Humaniora & Bahasa" else "Humanities")
+        )
+    }
+
+    val subjectsByFaculty = remember {
+        listOf(
+            "Mathematics & Calculus" to "STEM",
+            "Algebra & Geometry" to "STEM",
+            "Statistics & Probability" to "STEM",
+            "Physics & Mechanics" to "STEM",
+            "Chemistry" to "STEM",
+            "Computer Science & Algorithms" to "STEM",
+            "Biology & Genetics" to "Life",
+            "Earth Science & Geography" to "Life",
+            "Medicine & Anatomy" to "Life",
+            "Economics (Micro & Macro)" to "Econ",
+            "Accounting & Finance" to "Econ",
+            "Business & Management" to "Econ",
+            "Law & Civics" to "Econ",
+            "History & World Affairs" to "Hum",
+            "Literature & Essay Analysis" to "Hum",
+            "Psychology & Sociology" to "Hum",
+            "Philosophy & Logic" to "Hum",
+            "Foreign Languages & Grammar" to "Hum"
+        )
+    }
+
+    val displayedSubjects = remember(selectedFaculty) {
+        if (selectedFaculty == "All") {
+            subjectsByFaculty.map { it.first }
+        } else {
+            subjectsByFaculty.filter { it.second == selectedFaculty }.map { it.first }
+        }
+    }
 
     val studentLevels = listOf(
         "Elementary / Beginner",
         "Junior High School",
-        "High School (SMA/K)",
+        "High School",
         "University / Undergraduate",
         "Expert / Olympiad"
     )
@@ -107,12 +143,18 @@ fun EddieMathScienceSolverView(
         }
     }
 
-    // Study challenge presets for immediate test & learning
+    // Study challenge presets spanning all academic faculties
     val challengePresets = listOf(
-        Triple("Calculus Derivative", "Find the derivative of f(x) = x · sin(x²)", "Math & Calculus"),
+        Triple("Calculus Derivative", "Find the derivative of f(x) = x · sin(x²)", "Mathematics & Calculus"),
         Triple("Physics Projectile", "A projectile is launched at 30° with v0 = 20 m/s. Calculate max height and flight time (g = 9.8 m/s²).", "Physics & Mechanics"),
-        Triple("Chemistry Equilibrium", "Calculate the pH of 0.15 M acetic acid solution (CH₃COOH) with Ka = 1.8 × 10⁻⁵.", "Chemistry & Formulas"),
-        Triple("Quadratic Roots", "Solve for x: 3x² - 11x + 6 = 0 using factoring and quadratic formula.", "Algebra & Equations")
+        Triple("Chemistry Equilibrium", "Calculate the pH of 0.15 M acetic acid solution (CH₃COOH) with Ka = 1.8 × 10⁻⁵.", "Chemistry"),
+        Triple("Genetics Cross (Punnett)", "In pea plants, tall (T) is dominant over short (t). Predict phenotype & genotype ratios of Tt × Tt.", "Biology & Genetics"),
+        Triple("Algorithm Complexity", "Analyze time & space complexity (Big-O) of Merge Sort vs Quick Sort in average and worst cases.", "Computer Science & Algorithms"),
+        Triple("Price Elasticity", "When price rises from $10 to $12, quantity demanded drops from 500 to 420 units. Calculate price elasticity of demand.", "Economics (Micro & Macro)"),
+        Triple("Break-Even Point", "A company has fixed costs of $24,000, selling price $40/unit, and variable cost $25/unit. Find break-even units & revenue.", "Accounting & Finance"),
+        Triple("Conditional Probability", "A factory has two machines A (60% output, 2% defect) and B (40% output, 5% defect). Given a defective item, find P(from B).", "Statistics & Probability"),
+        Triple("Industrial Revolution", "Compare the economic and social causes of the First vs Second Industrial Revolution.", "History & World Affairs"),
+        Triple("Formal Logic Validity", "Evaluate the validity of: All A are B; Some C are A; therefore Some C are B.", "Philosophy & Logic")
     )
 
     Column(
@@ -147,14 +189,14 @@ fun EddieMathScienceSolverView(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(MaterialTheme.colorScheme.primary),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "fx",
-                            fontSize = 21.sp,
+                            text = "AS",
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = PlayfairDisplayFontFamily,
                             color = MaterialTheme.colorScheme.onPrimary
@@ -164,7 +206,7 @@ fun EddieMathScienceSolverView(
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "AI Math & Science Solver",
+                                text = "Academic Solver",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -182,7 +224,11 @@ fun EddieMathScienceSolverView(
                             }
                         }
                         Text(
-                            text = "Step-by-step problem solver & interactive Socratic tutor for Math, Physics, and Chemistry.",
+                            text = if (isIndonesian) {
+                                "Pemecah soal langkah demi langkah & tutor Socratic untuk Matematika, Sains, Komputer, Ekonomi, Hukum, dan Humaniora."
+                            } else {
+                                "Step-by-step problem solver & Socratic tutor across STEM, Life Sciences, Business, Economics, Law, and Humanities."
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -190,18 +236,61 @@ fun EddieMathScienceSolverView(
                 }
             }
 
-            // Subject Selector Chips
-            Text(
-                text = "1. Choose Academic Subject",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary
-            )
+            // Subject Faculty Filter & Academic Subject Selector
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isIndonesian) "1. Pilih Mata Pelajaran" else "1. Choose Academic Subject",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = selectedSubject,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                facultyCategories.forEach { (facKey, facLabel) ->
+                    val isFacSelected = selectedFaculty == facKey
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { selectedFaculty = facKey }
+                            .testTag("academic_faculty_tab_$facKey"),
+                        color = if (isFacSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isFacSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                        )
+                    ) {
+                        Text(
+                            text = facLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isFacSelected) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (isFacSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                subjects.forEach { subj ->
+                displayedSubjects.forEach { subj ->
                     val isSelected = selectedSubject == subj
                     FilterChip(
                         selected = isSelected,
@@ -302,9 +391,9 @@ fun EddieMathScienceSolverView(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("📷", fontSize = 14.sp)
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Take Photo", fontSize = 12.sp)
+                            Text(if (isIndonesian) "Ambil Foto" else "Take Photo", fontSize = 12.sp)
                         }
 
                         OutlinedButton(
@@ -312,9 +401,9 @@ fun EddieMathScienceSolverView(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
-                            Text("🖼️", fontSize = 14.sp)
+                            Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Upload Image", fontSize = 12.sp)
+                            Text(if (isIndonesian) "Unggah Gambar" else "Upload Image", fontSize = 12.sp)
                         }
                     }
 
@@ -325,7 +414,11 @@ fun EddieMathScienceSolverView(
                         modifier = Modifier.fillMaxWidth(),
                         placeholder = {
                             Text(
-                                "Or enter question here, e.g.: \"Find the integral of 2x / (x^2 + 1) dx\" or \"A 5kg block accelerates...\"",
+                                if (isIndonesian) {
+                                    "Tulis soal atau pertanyaan akademik di sini, misal: integral kalkulus, reaksi kimia, analisis ekonomi, atau esai sejarah..."
+                                } else {
+                                    "Enter any academic question here, e.g.: calculus integral, genetics cross, elasticity, algorithm complexity, or essay analysis..."
+                                },
                                 style = MaterialTheme.typography.bodySmall
                             )
                         },
@@ -356,7 +449,7 @@ fun EddieMathScienceSolverView(
                             textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .menuAnchor()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                                 .testTag("math_presets_dropdown")
                         )
                         ExposedDropdownMenu(
@@ -478,13 +571,13 @@ fun EddieMathScienceSolverView(
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = {
+                        TextButton(onClick = {
                             val fullSolution = buildString {
                                 appendLine("Problem: ${uiState.mathProblemOverview}")
                                 appendLine()
                                 uiState.mathSteps.forEach { step ->
                                     appendLine("Step ${step.stepIndex}: ${step.stepTitle}")
-                                    appendLine("Formula: ${step.mathematicalExpression}")
+                                    appendLine("Expression / Framework: ${step.mathematicalExpression}")
                                     appendLine("Explanation: ${step.intuitiveExplanation}")
                                     appendLine("Concept: ${step.conceptKey}")
                                     appendLine()
@@ -492,17 +585,17 @@ fun EddieMathScienceSolverView(
                             }
                             onCopyText(fullSolution)
                         }) {
-                            Text("📋", fontSize = 14.sp)
+                            Text(if (isIndonesian) "Salin" else "Copy", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         IconButton(onClick = {
                             val fullSolution = buildString {
-                                appendLine("AI Math & Science Solver Solution")
+                                appendLine("Academic Solver Solution")
                                 appendLine("Problem: ${uiState.mathProblemOverview}")
                                 appendLine()
                                 uiState.mathSteps.forEach { step ->
                                     appendLine("Step ${step.stepIndex}: ${step.stepTitle}")
-                                    appendLine("Formula: ${step.mathematicalExpression}")
+                                    appendLine("Expression / Framework: ${step.mathematicalExpression}")
                                     appendLine("Explanation: ${step.intuitiveExplanation}")
                                     appendLine()
                                 }
@@ -563,7 +656,7 @@ fun EddieMathScienceSolverView(
                         textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("math_step_dropdown")
                     )
                     ExposedDropdownMenu(

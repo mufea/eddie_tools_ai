@@ -135,7 +135,7 @@ fun FluxSchnellParametersCard(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("flux_schnell_size_dropdown")
                     )
                     ExposedDropdownMenu(

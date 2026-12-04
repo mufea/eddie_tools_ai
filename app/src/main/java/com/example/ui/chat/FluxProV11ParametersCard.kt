@@ -130,7 +130,7 @@ fun FluxProV11ParametersCard(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("flux_pro_v11_size_dropdown")
                     )
                     ExposedDropdownMenu(
