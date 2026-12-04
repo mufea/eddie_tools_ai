@@ -36,7 +36,7 @@ fun Double.formatTokens(): String {
 fun formatTokenCostPer250Words(cost: Double?, fallbackLabel: String = "Free"): String {
     if (cost == null) return fallbackLabel
     if (cost <= 0.0) return "Free"
-    val unit = if (cost == 1.0) "Token" else "Tokens"
+    val unit = if (cost == 1.0) "Credit" else "Credits"
     return "${cost.formatTokens()} $unit"
 }
 
@@ -525,6 +525,8 @@ class ChatViewModel(
                 val normalizedRaw = rawCost
                     .replace(Regex("""\s*/\s*250\s*(words|kata)\b""", RegexOption.IGNORE_CASE), "")
                     .replace(Regex("""\bkata\b""", RegexOption.IGNORE_CASE), "words")
+                    .replace(Regex("""\btokens\b""", RegexOption.IGNORE_CASE), "Credits")
+                    .replace(Regex("""\btoken\b""", RegexOption.IGNORE_CASE), "Credit")
                     .trim()
                 defaultCostPer250Words to normalizedRaw
             }
@@ -1591,6 +1593,8 @@ class ChatViewModel(
                         isPro = obj.optBoolean("isPro", false),
                         tokenPrice = obj.optString("tokenPrice", formatTokenCostPer250Words(savedCost))
                             .replace(Regex("""\s*/\s*250\s*words\b""", RegexOption.IGNORE_CASE), "")
+                            .replace(Regex("""\btokens\b""", RegexOption.IGNORE_CASE), "Credits")
+                            .replace(Regex("""\btoken\b""", RegexOption.IGNORE_CASE), "Credit")
                             .trim(),
                         costPer250Words = savedCost
                     )
@@ -1649,6 +1653,8 @@ class ChatViewModel(
                 }
                 val rawPrice = obj.optString("tokenPrice", "")
                     .replace(Regex("""\s*/\s*250\s*words\b""", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("""\btokens\b""", RegexOption.IGNORE_CASE), "Credits")
+                    .replace(Regex("""\btoken\b""", RegexOption.IGNORE_CASE), "Credit")
                     .trim()
                 val resolvedPrice = if (!hasSavedCost && (rawPrice.isBlank() || rawPrice.equals("Free", ignoreCase = true)) && savedCost != null) {
                     formatTokenCostPer250Words(savedCost)
@@ -1739,6 +1745,7 @@ class ChatViewModel(
                 "Veo" -> "fal-ai/veo3.1/lite"
                 "FalAI" -> "luma/agent/ray/v3.2/text-to-video"
                 "Kling" -> "kling"
+                "Bytedance" -> "fal-ai/bytedance/seedance-2.0/text-to-video/fast"
                 "PixVerse" -> "fal-ai/pixverse/v6/text-to-video"
                 "Xai" -> "xai/grok-imagine-video/text-to-video"
                 "Alibaba" -> "alibaba/happy-horse/text-to-video"
@@ -1752,6 +1759,7 @@ class ChatViewModel(
                 "Veo" -> "fal-ai/veo3.1/lite"
                 "FalAI" -> "luma/agent/ray/v3.2/image-to-video"
                 "Kling" -> "klingImage"
+                "Bytedance" -> "fal-ai/bytedance/seedance-2.0/image-to-video/fast"
                 "PixVerse" -> "fal-ai/pixverse/v6/image-to-video"
                 "Xai" -> "xai/grok-imagine-video/image-to-video"
                 "Alibaba" -> "alibaba/happy-horse/image-to-video"
@@ -2064,7 +2072,7 @@ class ChatViewModel(
                         id = UUID.randomUUID().toString(),
                         sessionId = sessionId,
                         role = "MODEL",
-                        text = "**Insufficient Tokens**: Using the super reasoning model `${selectedModel.displayName}` requires a minimum of **${minTokensNeeded.formatTokens()} Tokens** in your balance. Your current token balance is: **${_uiState.value.getFormattedTokens()}**. Please top up in the Subscription tab.",
+                        text = "**Insufficient Credits**: Using the super reasoning model `${selectedModel.displayName}` requires a minimum of **${minTokensNeeded.formatTokens()} Credits** in your balance. Your current credit balance is: **${_uiState.value.getFormattedTokens()}**. Please top up in the Subscription tab.",
                         timestamp = System.currentTimeMillis()
                     ))
                 } catch (e: Exception) {
@@ -2357,9 +2365,9 @@ class ChatViewModel(
             
             val tokenCost = getImageTokenCost(provider, model)
             val statusMessageText = when (provider) {
-                "OpenAI" -> "**OpenAI ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... Please hold on, creating artwork now.\n\n*Estimated Token Cost:* **$tokenCost tokens**"
-                "Stable Diffusion", "Stability" -> "**Stability AI ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... Please hold on, creating artwork now.\n\n*Estimated Token Cost:* **$tokenCost tokens**"
-                else -> "**Fal.ai Flux ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... Please hold on, creating artwork now.\n\n*Estimated Token Cost:* **$tokenCost tokens**"
+                "OpenAI" -> "**OpenAI ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... Please hold on, creating artwork now.\n\n*Estimated Credit Cost:* **$tokenCost credits**"
+                "Stable Diffusion", "Stability" -> "**Stability AI ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... Please hold on, creating artwork now.\n\n*Estimated Credit Cost:* **$tokenCost credits**"
+                else -> "**Fal.ai Flux ($model)**\nGenerating masterpiece for prompt: *\"$promptText\"*... Please hold on, creating artwork now.\n\n*Estimated Credit Cost:* **$tokenCost credits**"
             }
 
             chatDao.insertMessage(ChatMessageEntity(
@@ -2428,7 +2436,7 @@ class ChatViewModel(
                     )
                 }
 
-                val successMessageText = "[IMAGE_URL]$cachedImageUrl[IMAGE_URL_END]$promptText\n\n**Deducted Price:** `${tokenCost} Tokens`"
+                val successMessageText = "[IMAGE_URL]$cachedImageUrl[IMAGE_URL_END]$promptText\n\n**Deducted Price:** `${tokenCost} Credits`"
                 val successTs = System.currentTimeMillis()
                 chatDao.insertMessage(ChatMessageEntity(
                     id = modelMessageId,
@@ -2587,7 +2595,8 @@ class ChatViewModel(
         pixverseMultiClip: Boolean = false,
         lumaLoop: Boolean = false,
         lumaHdr: Boolean = false,
-        lumaExrExport: Boolean = false
+        lumaExrExport: Boolean = false,
+        seedanceDraft: Boolean = false
     ): Double {
         val modelLower = model.lowercase()
         val isVeo3_1Fast = modelLower.contains("veo3.1/fast") || modelLower.contains("veo 3.1 fast") || modelLower.contains("veo-3.1-fast")
@@ -3075,6 +3084,24 @@ class ChatViewModel(
                         modelLower.contains("kling v3 standard") || modelLower.contains("v3/standard") -> 175.0
                         modelLower.contains("kling v2.6 pro") || modelLower.contains("v2.6/pro") || modelLower.contains("kling v3 pro") || modelLower.contains("v3/pro") -> 350.0
                         modelLower.contains("pro") -> 300.0
+                        modelLower.contains("bytedance/seedance-2.5/us") -> {
+                            val secClean = duration.lowercase().replace("seconds", "").replace("s", "").trim()
+                            val seconds = if (secClean == "auto") 5 else (secClean.toIntOrNull() ?: 5)
+                            val effRes = if (seedanceDraft) "480p" else resolution.lowercase().trim()
+                            val rate = when {
+                                effRes.contains("4k") -> 480.0
+                                effRes.contains("1080p") -> 300.0
+                                effRes.contains("480p") -> 65.0
+                                else -> 125.0
+                            }
+                            seconds * rate
+                        }
+                        modelLower.contains("bytedance/seedance-2.5/flash") -> {
+                            val secClean = duration.lowercase().replace("seconds", "").replace("s", "").trim()
+                            val seconds = if (secClean == "auto") 5 else (secClean.toIntOrNull() ?: 5)
+                            val rate = if (resolution.lowercase().contains("480p")) 40.0 else 85.0
+                            seconds * rate
+                        }
                         modelLower.contains("bytedance/seedance-2.0") && modelLower.contains("/fast") -> 250.0
                         modelLower.contains("bytedance/seedance-2.0") -> 500.0
                         modelLower.contains("pixverse") && (modelLower.contains("v5.5") || modelLower.contains("v5.6")) -> 120.0
@@ -3095,7 +3122,7 @@ class ChatViewModel(
                 .replace("s", "")
                 .trim()
                 .toIntOrNull() ?: 15
-            return seconds.coerceAtLeast(1) // 1 token per second
+            return seconds.coerceAtLeast(1) // 1 credit per second
         }
         return when (provider) {
             "Stable Audio" -> 12
@@ -3493,7 +3520,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
-                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 credits charged).\n")
                     }
                 }
             } else if (isFluxProV11) {
@@ -3550,7 +3577,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
-                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 credits charged).\n")
                     }
                 }
             } else if (isFlux2Flex) {
@@ -3605,7 +3632,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
-                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 credits charged).\n")
                     }
                 }
             } else if (isNanoBananaPro) {
@@ -3674,7 +3701,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
-                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 credits charged).\n")
                     }
                 }
             } else if (isNanoBanana21) {
@@ -3728,7 +3755,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
-                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 credits charged).\n")
                     }
                 }
             } else if (isIdeogramV2) {
@@ -3778,7 +3805,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
-                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 tokens charged).\n")
+                        state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 credits charged).\n")
                     }
                 }
             } else {
@@ -3811,7 +3838,7 @@ class ChatViewModel(
                         } catch (e: Exception) {
                             lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Stability AI generation error.", _uiState.value.proxyBaseUrl)
                             _uiState.update { state ->
-                                state.copy(imageGenLog = state.imageGenLog + "[Stability AI] Generation failed$variationLabel: $lastErrorMsg (0 tokens charged).\n")
+                                state.copy(imageGenLog = state.imageGenLog + "[Stability AI] Generation failed$variationLabel: $lastErrorMsg (0 credits charged).\n")
                             }
                         }
                     } else if (provider == "OpenAI") {
@@ -3838,7 +3865,7 @@ class ChatViewModel(
                         } catch (e: Exception) {
                             lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "OpenAI generation error.", _uiState.value.proxyBaseUrl)
                             _uiState.update { state ->
-                                state.copy(imageGenLog = state.imageGenLog + "[OpenAI API] Generation failed$variationLabel: $lastErrorMsg (0 tokens charged).\n")
+                                state.copy(imageGenLog = state.imageGenLog + "[OpenAI API] Generation failed$variationLabel: $lastErrorMsg (0 credits charged).\n")
                             }
                         }
                     } else if (provider == "Fal AI") {
@@ -3875,7 +3902,7 @@ class ChatViewModel(
                         } catch (e: Exception) {
                             lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                             _uiState.update { state ->
-                                state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed$variationLabel: $lastErrorMsg (0 tokens charged).\n")
+                                state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed$variationLabel: $lastErrorMsg (0 credits charged).\n")
                             }
                         }
                     } else {
@@ -3924,7 +3951,7 @@ class ChatViewModel(
                     )
                 }
                 _uiState.update { state ->
-                    val tokenLog = if (deductedAmount > 0.0) "\n> Deducted ${deductedAmount.formatTokens()} Tokens after successful generation." else ""
+                    val tokenLog = if (deductedAmount > 0.0) "\n> Deducted ${deductedAmount.formatTokens()} Credits after successful generation." else ""
                     state.copy(
                         imageGenIsLoading = false,
                         imageGenLog = state.imageGenLog + "\n> $successfulVariants ARTWORK(S) GENERATED SUCCESSFULLY!\n> Saved to your gallery.$tokenLog"
@@ -3934,7 +3961,7 @@ class ChatViewModel(
                 _uiState.update { state ->
                     state.copy(
                         imageGenIsLoading = false,
-                        imageGenLog = state.imageGenLog + "\n> Image generation failed${lastErrorMsg?.let { ": $it" } ?: ""}.\n> 0 Tokens deducted."
+                        imageGenLog = state.imageGenLog + "\n> Image generation failed${lastErrorMsg?.let { ": $it" } ?: ""}.\n> 0 Credits deducted."
                     )
                 }
             }
@@ -4051,6 +4078,10 @@ class ChatViewModel(
         hunyuanInferenceSteps: Int = 28,
         hunyuanFrames: Int = 121,
         referenceImageUrls: List<String> = emptyList(),
+        seedanceCodec: String = "auto",
+        seedanceOutputFormat: String = "mp4",
+        seedanceReturnLastFrame: Boolean = false,
+        seedanceDraft: Boolean = false,
         onSubscriptionRequired: () -> Unit,
         onTopUpRequired: () -> Unit = onSubscriptionRequired
     ) {
@@ -4105,6 +4136,7 @@ class ChatViewModel(
             provider == "OpenAI" -> false
             modelLower.contains("hunyuan") -> resolution.equals("720p", ignoreCase = true)
             isHailuoPro -> false
+            modelLower.contains("seedance-2.5/us") -> !seedanceDraft && (resolution.equals("1080p", ignoreCase = true) || resolution.equals("4k", ignoreCase = true))
             provider == "Bytedance" -> resolution.equals("1080p", ignoreCase = true)
             modelLower.contains("veo3") -> resolution.equals("1080p", ignoreCase = true)
             modelLower.contains("kling/v4") -> resolution.equals("4k", ignoreCase = true)
@@ -4138,7 +4170,8 @@ class ChatViewModel(
             pixverseMultiClip = pixverseMultiClip,
             lumaLoop = lumaLoop,
             lumaHdr = lumaHdr,
-            lumaExrExport = lumaExrExport
+            lumaExrExport = lumaExrExport,
+            seedanceDraft = seedanceDraft
         )
 
         if (_uiState.value.userTokens < tokenCost.toDouble()) {
@@ -4530,6 +4563,37 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
+                    } else if ((provider == "Bytedance" || modelLower.contains("bytedance")) && modelLower.contains("seedance-2.5/us")) {
+                        val customLog = StringBuilder("> [ByteDance Seedance 2.5 US Input Schema Details]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt used to generate the video)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: 480p, 720p, 1080p, 4k. Default: \"720p\")\n")
+                        customLog.append("  - draft: $seedanceDraft (boolean: Generate a draft preview at 480p, overriding resolution. Returns draft_id for 14 days.)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: auto, 4..30. Default: \"auto\")\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: auto, 21:9, 16:9, 4:3, 1:1, 3:4, 9:16. Default: \"auto\")\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean: Whether to generate synchronized audio for the video. Default: true)\n")
+                        customLog.append("  - bitrate_mode: $bitrateMode (BitrateModeEnum: standard, high. Default: \"standard\")\n")
+                        customLog.append("  - codec: $seedanceCodec (CodecEnum: auto, H264, H265. Default: \"auto\")\n")
+                        customLog.append("  - output_format: $seedanceOutputFormat (OutputFormatEnum: mp4, mov. Default: \"mp4\")\n")
+                        customLog.append("  - return_last_frame: $seedanceReturnLastFrame (boolean: Return the last frame of the generated video as an image.)\n")
+                        customLog.append("  - end_user_id: $endUserId (string: The unique user ID of the end user)\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if ((provider == "Bytedance" || modelLower.contains("bytedance")) && modelLower.contains("seedance-2.5/flash")) {
+                        val customLog = StringBuilder("> [ByteDance Seedance 2.5 Flash Input Schema Details]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt used to generate the video)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: 480p, 720p. Default: \"720p\")\n")
+                        customLog.append("  - duration: $duration (DurationEnum: auto, 4..30. Default: \"auto\")\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: auto, 21:9, 16:9, 4:3, 1:1, 3:4, 9:16. Default: \"auto\")\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean: Whether to generate synchronized audio for the video. Default: true)\n")
+                        customLog.append("  - bitrate_mode: $bitrateMode (BitrateModeEnum: standard, high. Default: \"standard\")\n")
+                        customLog.append("  - codec: $seedanceCodec (CodecEnum: auto, H264, H265. Default: \"auto\")\n")
+                        customLog.append("  - output_format: $seedanceOutputFormat (OutputFormatEnum: mp4, mov. Default: \"mp4\")\n")
+                        customLog.append("  - return_last_frame: $seedanceReturnLastFrame (boolean: Return the last frame of the generated video as an image.)\n")
+                        customLog.append("  - end_user_id: $endUserId (string: The unique user ID of the end user)\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
                     } else if (provider == "Bytedance" || modelLower.contains("bytedance")) {
                         val customLog = StringBuilder("> [ByteDance Seedance 2.0 Input Schema Details]\n")
                         customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt used to generate the video)\n")
@@ -4796,6 +4860,10 @@ class ChatViewModel(
                         hunyuanInferenceSteps = hunyuanInferenceSteps,
                         hunyuanFrames = hunyuanFrames,
                         referenceImageUrls = referenceImageUrls,
+                        seedanceCodec = seedanceCodec,
+                        seedanceOutputFormat = seedanceOutputFormat,
+                        seedanceReturnLastFrame = seedanceReturnLastFrame,
+                        seedanceDraft = seedanceDraft,
                         customBaseUrl = _uiState.value.proxyBaseUrl,
                         onLogMessage = { log ->
                             val safeLog = BackendProxyClient.sanitizeForDisplay(log, _uiState.value.proxyBaseUrl)
@@ -4822,7 +4890,7 @@ class ChatViewModel(
                 _uiState.update { state ->
                     state.copy(
                         videoGenIsLoading = false,
-                        videoGenLog = state.videoGenLog + "\n$provider Video Generation Failed:\n${errorOccurred ?: "Empty video URL returned"}\n> 0 Tokens deducted.\n"
+                        videoGenLog = state.videoGenLog + "\n$provider Video Generation Failed:\n${errorOccurred ?: "Empty video URL returned"}\n> 0 Credits deducted.\n"
                     )
                 }
                 return@launch
@@ -4869,7 +4937,7 @@ class ChatViewModel(
                     detail = "Model: $model | Style: $style | Duration: $duration",
                     tokenCost = costDouble
                 )
-                tokenDeductedLog = "> Deducted ${costDouble.formatTokens()} Tokens after successful generation.\n"
+                tokenDeductedLog = "> Deducted ${costDouble.formatTokens()} Credits after successful generation.\n"
             }
 
             _uiState.update { state ->
@@ -4949,7 +5017,7 @@ class ChatViewModel(
                     musicGenIsLoading = true,
                     musicGenLog = "> Initializing AI Music Studio ($provider)...\n" +
                         "> Selected Model: $model | Genre: $genre | Duration: $duration | Tempo: $tempo\n" +
-                        "> Estimated Cost: $tokenCost tokens (1 token/sec)\n"
+                        "> Estimated Cost: $tokenCost credits (1 credit/sec)\n"
                 )
             }
 
@@ -4973,7 +5041,7 @@ class ChatViewModel(
                     }
                 )
 
-                // Deduct tokens ONLY after ElevenLabs succeeds
+                // Deduct credits ONLY after ElevenLabs succeeds
                 var tokenDeductedLog = ""
                 if (tokenCost > 0 && _uiState.value.userTokens >= tokenCost.toDouble()) {
                     val nextTokens = (_uiState.value.userTokens - tokenCost.toDouble()).coerceAtLeast(0.0)
@@ -4986,7 +5054,7 @@ class ChatViewModel(
                         detail = "Model: $model | Genre: $genre | Duration: $duration",
                         tokenCost = tokenCost.toDouble()
                     )
-                    tokenDeductedLog = "> $tokenCost tokens deducted after successful generation.\n"
+                    tokenDeductedLog = "> $tokenCost credits deducted after successful generation.\n"
                 }
 
                 val musicEntity = com.example.data.db.GeneratedMusicEntity(
@@ -5036,7 +5104,7 @@ class ChatViewModel(
                         musicGenIsLoading = false,
                         musicGenLog = state.musicGenLog +
                             "\n$provider Music Generation Failed:\n$errorMsg\n" +
-                            "> 0 Tokens deducted.\n"
+                            "> 0 Credits deducted.\n"
                     )
                 }
             }
@@ -5085,7 +5153,7 @@ class ChatViewModel(
                     musicGenIsLoading = true,
                     musicGenLog = "> Initializing AI Music Studio ($provider)...\n" +
                         "> Selected Model: $model | Chunks: ${chunks.size} | Total Duration: $durationLabel (${validation.totalDurationMs}ms)\n" +
-                        "> Estimated Cost: $tokenCost tokens (1 token/sec)\n"
+                        "> Estimated Cost: $tokenCost credits (1 credit/sec)\n"
                 )
             }
 
@@ -5118,7 +5186,7 @@ class ChatViewModel(
                         detail = "Model: $model | Chunks: ${chunks.size} | Duration: $durationLabel",
                         tokenCost = tokenCost.toDouble()
                     )
-                    tokenDeductedLog = "> $tokenCost tokens deducted after successful generation.\n"
+                    tokenDeductedLog = "> $tokenCost credits deducted after successful generation.\n"
                 }
 
                 val musicEntity = com.example.data.db.GeneratedMusicEntity(
@@ -5168,7 +5236,7 @@ class ChatViewModel(
                         musicGenIsLoading = false,
                         musicGenLog = state.musicGenLog +
                             "\n$provider Music Generation Failed:\n$errorMsg\n" +
-                            "> 0 Tokens deducted.\n"
+                            "> 0 Credits deducted.\n"
                     )
                 }
             }
@@ -6329,7 +6397,7 @@ class ChatViewModel(
              val query = prompt.lowercase().trim()
              val answer = when {
                  query.contains("halo") || query.contains("hi") || query.contains("hello") -> {
-                     "Hello! This is Gemini Nano on-device AI. I am running completely offline on your device NPU (Neural Processing Unit). No server data or tokens are consumed! How can I assist you offline today?"
+                     "Hello! This is Gemini Nano on-device AI. I am running completely offline on your device NPU (Neural Processing Unit). No server data or credits are consumed! How can I assist you offline today?"
                  }
                  query.contains("kotlin") -> {
                      "Kotlin is a cross-platform, statically typed, general-purpose programming language with type inference. Kotlin is designed to interoperate fully with Java, and the JVM version of its standard library depends on the Java Class Library. It is Google's preferred language for Android development since 2017."

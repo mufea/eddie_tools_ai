@@ -164,7 +164,7 @@ fun KlingAvatarV2ParametersCard(
                 )
             }
 
-            // 3. Token Cost Info (25 token /second)
+            // 3. Credit Cost Info (25 credit /second)
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -187,7 +187,7 @@ fun KlingAvatarV2ParametersCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Your request will cost $tokenRatePerSecond token / second.",
+                        text = "Your request will cost $tokenRatePerSecond credit / second.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

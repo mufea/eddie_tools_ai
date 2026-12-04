@@ -187,7 +187,7 @@ fun KlingEngineParametersCard(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = "Enable precision voice control. Adds 5 tokens/second charge.",
+                                    text = "Enable precision voice control. Adds 5 credits/second charge.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                 )
@@ -419,7 +419,7 @@ fun KlingEngineParametersCard(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = "Enable precision voice control. Adds 5 tokens/second charge.",
+                                    text = "Enable precision voice control. Adds 5 credits/second charge.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                 )

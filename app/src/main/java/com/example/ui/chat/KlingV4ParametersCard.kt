@@ -99,7 +99,7 @@ fun KlingV4ParametersCard(
                     )
                     Text(
                         text = if (hdrSupported) {
-                            "Output 10-bit HDR instead of SDR. Adds 20 tokens/sec at 1080p or 25 tokens/sec at 4K."
+                            "Output 10-bit HDR instead of SDR. Adds 20 credits/sec at 1080p or 25 credits/sec at 4K."
                         } else {
                             "HDR is supported at 1080p and 4K only. Switch resolution above to enable 10-bit HDR."
                         },

@@ -782,7 +782,7 @@ fun ChatScreen(
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
                                 showTopUpDialog = true
-                                Toast.makeText(context, "Your token balance is insufficient. Please top up your tokens!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Your credit balance is insufficient. Please top up your credits!", Toast.LENGTH_LONG).show()
                             }
                         )
                     },
@@ -821,7 +821,7 @@ fun ChatScreen(
                     uiState = uiState,
                     paddingValues = paddingValues,
                     chatViewModel = vm,
-                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames, refImgUrls ->
+                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames, refImgUrls, seedanceCodec, seedanceOutputFormat, seedanceReturnLastFrame, seedanceDraft ->
                         viewModel.generateVideo(
                             prompt = prompt,
                             style = style,
@@ -859,6 +859,10 @@ fun ChatScreen(
                             hunyuanInferenceSteps = hunySteps,
                             hunyuanFrames = hunyFrames,
                             referenceImageUrls = refImgUrls,
+                            seedanceCodec = seedanceCodec,
+                            seedanceOutputFormat = seedanceOutputFormat,
+                            seedanceReturnLastFrame = seedanceReturnLastFrame,
+                            seedanceDraft = seedanceDraft,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
                                 Toast.makeText(context, "PRO-labeled models, resolutions, durations, or styles require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
@@ -866,7 +870,7 @@ fun ChatScreen(
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
                                 showTopUpDialog = true
-                                Toast.makeText(context, "Your token balance is insufficient. Please top up your tokens!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Your credit balance is insufficient. Please top up your credits!", Toast.LENGTH_LONG).show()
                             }
                         )
                     },
@@ -929,7 +933,7 @@ fun ChatScreen(
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
                                 showTopUpDialog = true
-                                Toast.makeText(context, "Your token balance is insufficient. Please top up your tokens!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Your credit balance is insufficient. Please top up your credits!", Toast.LENGTH_LONG).show()
                             }
                         )
                     },
@@ -943,7 +947,7 @@ fun ChatScreen(
                             onTopUpRequired = {
                                 viewModel.fetchTopUpPackagesFromProxy()
                                 showTopUpDialog = true
-                                Toast.makeText(context, "Your token balance is insufficient. Please top up your tokens!", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Your credit balance is insufficient. Please top up your credits!", Toast.LENGTH_LONG).show()
                             }
                         )
                     },
@@ -2546,15 +2550,15 @@ fun ChatInputBar(
         ) {
             if (isDrawMode) {
                 val engines = listOf(
-                    Triple("Flux Schnell (0.75 Token)", "flux/schnell", "Fal AI"),
-                    Triple("Nano Banana (9.75 Tokens)", "nano-banana", "Fal AI"),
-                    Triple("Nano Banana Pro (9.75 Tokens)", "nano-banana-pro", "Fal AI"),
-                    Triple("Nano Banana 2.1 (9.75 Tokens)", "google/nano-banana-2.1", "Fal AI"),
-                    Triple("Flux Realism (10 Tokens)", "flux-realism", "Fal AI"),
-                    Triple("Imagen 4 (10 Tokens)", "imagen4", "Fal AI"),
-                    Triple("Stable (SD3) (15 Tokens)", "sd3", "Stability"),
-                    Triple("Core (15 Tokens)", "core", "Stability"),
-                    Triple("Ultra (15 Tokens)", "ultra", "Stability")
+                    Triple("Flux Schnell (0.75 Credit)", "flux/schnell", "Fal AI"),
+                    Triple("Nano Banana (9.75 Credits)", "nano-banana", "Fal AI"),
+                    Triple("Nano Banana Pro (9.75 Credits)", "nano-banana-pro", "Fal AI"),
+                    Triple("Nano Banana 2.1 (9.75 Credits)", "google/nano-banana-2.1", "Fal AI"),
+                    Triple("Flux Realism (10 Credits)", "flux-realism", "Fal AI"),
+                    Triple("Imagen 4 (10 Credits)", "imagen4", "Fal AI"),
+                    Triple("Stable (SD3) (15 Credits)", "sd3", "Stability"),
+                    Triple("Core (15 Credits)", "core", "Stability"),
+                    Triple("Ultra (15 Credits)", "ultra", "Stability")
                 )
                 var drawEngineDropdownExpanded by remember { mutableStateOf(false) }
                 val selectedEngine = engines.firstOrNull { (_, modelId, provider) ->
@@ -3280,7 +3284,7 @@ fun EddieImageGeneratorView(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            text = "PRO • ${uiState.getFormattedTokens()} Tokens (+ Top Up)",
+                            text = "PRO • ${uiState.getFormattedTokens()} Credits (+ Top Up)",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                             color = Color(0xFFFFB100)
@@ -3298,7 +3302,7 @@ fun EddieImageGeneratorView(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "${uiState.getFormattedTokens()} Tokens • Top Up",
+                                text = "${uiState.getFormattedTokens()} Credits • Top Up",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                 color = Color(0xFFD48200)
@@ -3433,29 +3437,29 @@ fun EddieImageGeneratorView(
 
                 val groupedPresets = listOf(
                     Pair("OpenAI" to "", listOf(
-                        Triple("GPT Image 2 (52.75 Tokens)", "gpt-image-2", "OpenAI")
+                        Triple("GPT Image 2 (52.75 Credits)", "gpt-image-2", "OpenAI")
                     )),
 
                     Pair("Stability" to "", listOf(
-                        Triple("Stable (SD3) (15 Tokens)", "sd3", "Stability"),
-                        Triple("Core (15 Tokens)", "core", "Stability"),
-                        Triple("Ultra (15 Tokens)", "ultra", "Stability"),
-                        Triple("SD3.5 Medium (25 Tokens)", "sd3.5-medium", "Stability"),
-                        Triple("SD3 Large (25 Tokens)", "sd3-large", "Stability"),
-                        Triple("SD3 Turbo (30 Tokens)", "sd3-turbo", "Stability"),
-                        Triple("SD3 Medium (30 Tokens)", "sd3-medium", "Stability"),
-                        Triple("SD3 Large Turbo (37.5 Tokens)", "sd3-large-turbo", "Stability"),
-                        Triple("SD3.5 Large (37.5 Tokens)", "sd3.5-large", "Stability"),
-                        Triple("SD3.5 Large Turbo (50 Tokens)", "sd3.5-large-turbo", "Stability")
+                        Triple("Stable (SD3) (15 Credits)", "sd3", "Stability"),
+                        Triple("Core (15 Credits)", "core", "Stability"),
+                        Triple("Ultra (15 Credits)", "ultra", "Stability"),
+                        Triple("SD3.5 Medium (25 Credits)", "sd3.5-medium", "Stability"),
+                        Triple("SD3 Large (25 Credits)", "sd3-large", "Stability"),
+                        Triple("SD3 Turbo (30 Credits)", "sd3-turbo", "Stability"),
+                        Triple("SD3 Medium (30 Credits)", "sd3-medium", "Stability"),
+                        Triple("SD3 Large Turbo (37.5 Credits)", "sd3-large-turbo", "Stability"),
+                        Triple("SD3.5 Large (37.5 Credits)", "sd3.5-large", "Stability"),
+                        Triple("SD3.5 Large Turbo (50 Credits)", "sd3.5-large-turbo", "Stability")
                     )),
                     Pair("Fal AI" to "", listOf(
-                        Triple("Flux Schnell (0.75 Token)", "flux/schnell", "Fal AI"),
-                        Triple("Nano Banana (9.75 Tokens)", "nano-banana", "Fal AI"),
-                        Triple("Nano Banana Pro (9.75 Tokens)", "nano-banana-pro", "Fal AI"),
-                        Triple("Nano Banana 2.1 (9.75 Tokens)", "google/nano-banana-2.1", "Fal AI"),
-                        Triple("Flux Pro v1.1 (100 Tokens)", "flux-pro/v1.1", "Fal AI"),
-                        Triple("Flux 2 Flex (100 Tokens)", "flux-2-flex", "Fal AI"),
-                        Triple("Ideogram V2 (150 Tokens)", "ideogram-v2", "Fal AI")
+                        Triple("Flux Schnell (0.75 Credit)", "flux/schnell", "Fal AI"),
+                        Triple("Nano Banana (9.75 Credits)", "nano-banana", "Fal AI"),
+                        Triple("Nano Banana Pro (9.75 Credits)", "nano-banana-pro", "Fal AI"),
+                        Triple("Nano Banana 2.1 (9.75 Credits)", "google/nano-banana-2.1", "Fal AI"),
+                        Triple("Flux Pro v1.1 (100 Credits)", "flux-pro/v1.1", "Fal AI"),
+                        Triple("Flux 2 Flex (100 Credits)", "flux-2-flex", "Fal AI"),
+                        Triple("Ideogram V2 (150 Credits)", "ideogram-v2", "Fal AI")
                     ))
                 )
 
@@ -6678,7 +6682,11 @@ fun EddieVideoGeneratorView(
         alibabaEnableThinking: Boolean,
         hunyuanInferenceSteps: Int,
         hunyuanFrames: Int,
-        referenceImageUrls: List<String>
+        referenceImageUrls: List<String>,
+        seedanceCodec: String,
+        seedanceOutputFormat: String,
+        seedanceReturnLastFrame: Boolean,
+        seedanceDraft: Boolean
     ) -> Unit,
     onDeleteVideo: (String) -> Unit,
     onSaveEditedVideo: (String, String, String, String, String, String, String, String) -> Unit,
@@ -6721,6 +6729,10 @@ fun EddieVideoGeneratorView(
     var klingV26EndImageUrl by remember { mutableStateOf("") }
     var klingV26VoiceIds by remember { mutableStateOf("") }
     var selectedBitrateMode by remember { mutableStateOf("standard") }
+    var seedanceCodec by remember { mutableStateOf("auto") }
+    var seedanceOutputFormat by remember { mutableStateOf("mp4") }
+    var seedanceReturnLastFrame by remember { mutableStateOf(false) }
+    var seedanceDraft by remember { mutableStateOf(false) }
     var endUserIdText by remember { mutableStateOf("aistudio-user-default") }
     var pixverseMultiClip by remember { mutableStateOf(false) }
 
@@ -6752,6 +6764,14 @@ fun EddieVideoGeneratorView(
     }
     val isBytedance = remember(uiState.selectedVideoProvider) {
         uiState.selectedVideoProvider == "Bytedance"
+    }
+    val isSeedance25Flash = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
+        uiState.selectedVideoProvider == "Bytedance" &&
+            uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.5/flash")
+    }
+    val isSeedance25Us = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
+        uiState.selectedVideoProvider == "Bytedance" &&
+            uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.5/us")
     }
 
     var cfgScale by remember { mutableStateOf(0.5f) }
@@ -6802,6 +6822,18 @@ fun EddieVideoGeneratorView(
         } else if (uiState.selectedVideoProvider == "Bytedance") {
             negativePromptText = "blurry, text, watermark, bad lighting"
             selectedAudioOption = "On"
+            if (uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.5/flash") ||
+                uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.5/us")
+            ) {
+                selectedResolution = "720p"
+                selectedAspectRatio = "auto"
+                selectedDuration = "Auto"
+                selectedBitrateMode = "standard"
+                seedanceCodec = "auto"
+                seedanceOutputFormat = "mp4"
+                seedanceReturnLastFrame = false
+                seedanceDraft = false
+            }
         } else if (uiState.selectedVideoProvider == "PixVerse") {
             negativePromptText = ""
             selectedStyle = "anime"
@@ -7496,7 +7528,7 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val resolutions = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3OnlyFast, isFalVeo3Only, isFalVeo3_1Lite, isOpenAiSora2, isOpenAiSora2Pro, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video, isKlingV4, isKlingV4T2V, isKlingV4Flash, klingHdr) {
+    val resolutions = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3OnlyFast, isFalVeo3Only, isFalVeo3_1Lite, isOpenAiSora2, isOpenAiSora2Pro, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video, isKlingV4, isKlingV4T2V, isKlingV4Flash, klingHdr, isSeedance25Flash, isSeedance25Us) {
         if (isHunyuan15Video) {
             listOf(
                 "480p" to false to "Standard (480p)",
@@ -7508,7 +7540,7 @@ fun EddieVideoGeneratorView(
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video") {
             listOf(
-                "1080p" to false to "1080p Full HD (140 tokens)"
+                "1080p" to false to "1080p Full HD (140 credits)"
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video") {
             listOf(
@@ -7550,15 +7582,15 @@ fun EddieVideoGeneratorView(
             )
         } else if (isKlingV4Flash) {
             listOf(
-                "720p" to false to "High HD · 30 Token/sec (720p only)"
+                "720p" to false to "High HD · 30 Credit/sec (720p only)"
             )
         } else if (isKlingV4) {
             val rate720 = if (isKlingV4T2V) 45 else 50
             val rate1080 = if (isKlingV4T2V) 65 else 70
             listOf(
-                "720p" to false to "High HD · $rate720 Token/sec (SDR only)",
-                "1080p" to false to if (klingHdr) "Full HD · ${rate1080 + 20} Token/sec (HDR)" else "Full HD · $rate1080 Token/sec (+20 HDR)",
-                "4k" to true to if (klingHdr) "Ultra HD · 170 Token/sec (HDR)" else "Ultra HD · 145 Token/sec (+25 HDR)"
+                "720p" to false to "High HD · $rate720 Credit/sec (SDR only)",
+                "1080p" to false to if (klingHdr) "Full HD · ${rate1080 + 20} Credit/sec (HDR)" else "Full HD · $rate1080 Credit/sec (+20 HDR)",
+                "4k" to true to if (klingHdr) "Ultra HD · 170 Credit/sec (HDR)" else "Ultra HD · 145 Credit/sec (+25 HDR)"
             )
         } else if (uiState.selectedVideoProvider == "Kling") {
             emptyList()
@@ -7575,6 +7607,18 @@ fun EddieVideoGeneratorView(
                     "720p" to false to "High HD"
                 )
             }
+        } else if (isSeedance25Us) {
+            listOf(
+                "480p" to false to "Faster Generation · ~65 Credit/sec",
+                "720p" to false to "Balance · ~125 Credit/sec",
+                "1080p" to true to "High Quality · ~300 Credit/sec",
+                "4k" to true to "Highest Quality · ~480 Credit/sec"
+            )
+        } else if (isSeedance25Flash) {
+            listOf(
+                "480p" to false to "Fast Generation · ~40 Credit/sec",
+                "720p" to false to "Quality · ~85 Credit/sec"
+            )
         } else if (uiState.selectedVideoProvider == "Bytedance") {
             listOf(
                 "480p" to false to "Fast Generation",
@@ -7672,14 +7716,14 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3StandardT2V, isKlingO3Pro, isKlingO3Reference, isKlingV3_4k, isKlingV4, isKlingV4T2V, isKlingV4Flash, isKlingO1, isKlingO1Reference, isKlingO1StandardReference, isKlingAvatarV2, klingHdr, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames) {
+    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3StandardT2V, isKlingO3Pro, isKlingO3Reference, isKlingV3_4k, isKlingV4, isKlingV4T2V, isKlingV4Flash, isKlingO1, isKlingO1Reference, isKlingO1StandardReference, isKlingAvatarV2, klingHdr, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames, isSeedance25Flash, isSeedance25Us, seedanceDraft) {
         if (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video" || isKlingAvatarV2) {
             emptyList()
         } else if (isHunyuan15Video) {
             val approxSeconds = kotlin.math.round(hunyuanFrames / 24.0).toInt().coerceAtLeast(1)
             val cost = approxSeconds * 30
             listOf(
-                "${approxSeconds}s" to false to "$cost Token"
+                "${approxSeconds}s" to false to "$cost Credit"
             )
         } else if (isLumaRayVideo) {
             if (uiState.selectedVideoMode == "Image to Video") {
@@ -7706,7 +7750,7 @@ fun EddieVideoGeneratorView(
                     }
                 }
                 listOf(
-                    "5s" to false to "$cost Token"
+                    "5s" to false to "$cost Credit"
                 )
             } else {
                 val cost5s = when {
@@ -7722,44 +7766,44 @@ fun EddieVideoGeneratorView(
                     else -> 275
                 }
                 listOf(
-                    "5s" to false to "$cost5s Token",
-                    "10s" to true to "$cost10s Token"
+                    "5s" to false to "$cost5s Credit",
+                    "10s" to true to "$cost10s Credit"
                 )
             }
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video") {
             val cost6s = 130
             val cost10s = 300
             listOf(
-                "6s" to false to "$cost6s Token",
-                "10s" to false to "$cost10s Token"
+                "6s" to false to "$cost6s Credit",
+                "10s" to false to "$cost10s Credit"
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video")) {
             val cost6s = 80
             val cost10s = 150
             listOf(
-                "6s" to false to "$cost6s Token",
-                "10s" to false to "$cost10s Token"
+                "6s" to false to "$cost6s Credit",
+                "10s" to false to "$cost10s Credit"
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video") {
             val cost6s = if (selectedResolution == "512P") 90 else 75
             val cost10s = if (selectedResolution == "512P") 150 else 200
             listOf(
-                "6s" to false to "$cost6s Token",
-                "10s" to false to "$cost10s Token"
+                "6s" to false to "$cost6s Credit",
+                "10s" to false to "$cost10s Credit"
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video") {
             val cost6s = 80
             val cost10s = 200
             listOf(
-                "6s" to false to "$cost6s Token",
-                "10s" to false to "$cost10s Token"
+                "6s" to false to "$cost6s Credit",
+                "10s" to false to "$cost10s Credit"
             )
         } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video") {
             val cost6s = 130
             val cost10s = 300
             listOf(
-                "6s" to false to "$cost6s Token",
-                "10s" to false to "$cost10s Token"
+                "6s" to false to "$cost6s Credit",
+                "10s" to false to "$cost10s Credit"
             )
         } else if (uiState.selectedVideoProvider == "Alibaba") {
             if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime/image-to-video")) {
@@ -7769,9 +7813,9 @@ fun EddieVideoGeneratorView(
                     "1080p" -> 80
                     else -> 80
                 }
-                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Token est.)") +
+                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Credit est.)") +
                     (3..15).map { sec ->
-                        "${sec}s" to false to "${sec * rate} Token"
+                        "${sec}s" to false to "${sec * rate} Credit"
                     }
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
@@ -7780,9 +7824,9 @@ fun EddieVideoGeneratorView(
                     "1080p" -> 115
                     else -> 115
                 }
-                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Token est.)") +
+                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Credit est.)") +
                     (3..15).map { sec ->
-                        "${sec}s" to false to "${sec * rate} Token"
+                        "${sec}s" to false to "${sec * rate} Credit"
                     }
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
@@ -7791,9 +7835,9 @@ fun EddieVideoGeneratorView(
                     "1080p" -> 60
                     else -> 60
                 }
-                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Token est.)") +
+                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Credit est.)") +
                     (3..15).map { sec ->
-                        "${sec}s" to false to "${sec * rate} Token"
+                        "${sec}s" to false to "${sec * rate} Credit"
                     }
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
@@ -7802,9 +7846,9 @@ fun EddieVideoGeneratorView(
                     "1080p" -> 100
                     else -> 100
                 }
-                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Token est.)") +
+                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Credit est.)") +
                     (3..15).map { sec ->
-                        "${sec}s" to false to "${sec * rate} Token"
+                        "${sec}s" to false to "${sec * rate} Credit"
                     }
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/image-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/reference-to-video")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
@@ -7813,7 +7857,7 @@ fun EddieVideoGeneratorView(
                     else -> 55
                 }
                 (3..15).map { sec ->
-                    "${sec}s" to false to "${sec * rate} Token"
+                    "${sec}s" to false to "${sec * rate} Credit"
                 }
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
@@ -7822,7 +7866,7 @@ fun EddieVideoGeneratorView(
                     else -> 75
                 }
                 (3..15).map { sec ->
-                    "${sec}s" to false to "${sec * rate} Token"
+                    "${sec}s" to false to "${sec * rate} Credit"
                 }
             } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse")) {
                 val rate = when (selectedResolution.lowercase().trim()) {
@@ -7831,24 +7875,24 @@ fun EddieVideoGeneratorView(
                     else -> 80
                 }
                 listOf(
-                    "3s" to false to "${3 * rate} Token",
-                    "4s" to false to "${4 * rate} Token",
-                    "5s" to false to "${5 * rate} Token",
-                    "6s" to false to "${6 * rate} Token",
-                    "7s" to false to "${7 * rate} Token",
-                    "8s" to false to "${8 * rate} Token",
-                    "9s" to false to "${9 * rate} Token",
-                    "10s" to false to "${10 * rate} Token",
-                    "11s" to false to "${11 * rate} Token",
-                    "12s" to false to "${12 * rate} Token",
-                    "13s" to false to "${13 * rate} Token",
-                    "14s" to false to "${14 * rate} Token",
-                    "15s" to false to "${15 * rate} Token"
+                    "3s" to false to "${3 * rate} Credit",
+                    "4s" to false to "${4 * rate} Credit",
+                    "5s" to false to "${5 * rate} Credit",
+                    "6s" to false to "${6 * rate} Credit",
+                    "7s" to false to "${7 * rate} Credit",
+                    "8s" to false to "${8 * rate} Credit",
+                    "9s" to false to "${9 * rate} Credit",
+                    "10s" to false to "${10 * rate} Credit",
+                    "11s" to false to "${11 * rate} Credit",
+                    "12s" to false to "${12 * rate} Credit",
+                    "13s" to false to "${13 * rate} Credit",
+                    "14s" to false to "${14 * rate} Credit",
+                    "15s" to false to "${15 * rate} Credit"
                 )
             } else {
                 listOf(
-                    "5s" to false to "125 Token",
-                    "10s" to true to "250 Token"
+                    "5s" to false to "125 Credit",
+                    "10s" to true to "250 Credit"
                 )
             }
         } else if (isGrokImagineVideo) {
@@ -7858,17 +7902,17 @@ fun EddieVideoGeneratorView(
                 } else {
                     sec * 25
                 }
-                "${sec}s" to (sec > 6) to "$cost Token"
+                "${sec}s" to (sec > 6) to "$cost Credit"
             }
         } else if (uiState.selectedVideoProvider == "Kling") {
             if (isKlingO1 || isKlingO1Reference) {
                 val o1Rate = if (isKlingO1StandardReference) 30 else 35
                 (3..10).map { sec ->
-                    "$sec" to (sec > 5) to "${sec * o1Rate} Token"
+                    "$sec" to (sec > 5) to "${sec * o1Rate} Credit"
                 }
             } else if (isKlingV4Flash) {
                 (3..20).map { sec ->
-                    "$sec" to (sec > 5) to "${sec * 30} Token"
+                    "$sec" to (sec > 5) to "${sec * 30} Credit"
                 }
             } else if (isKlingV4) {
                 val resLower = selectedResolution.lowercase().trim()
@@ -7880,7 +7924,7 @@ fun EddieVideoGeneratorView(
                     else -> (if (isKlingV4T2V) 65 else 70) + (if (effectiveHdr) 20 else 0)
                 }
                 (3..30).map { sec ->
-                    "$sec" to (sec > 5) to "${sec * rate} Token"
+                    "$sec" to (sec > 5) to "${sec * rate} Credit"
                 }
             } else if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isKlingV3_4k) {
                 val rate = if (isKlingV3_4k) {
@@ -7915,7 +7959,7 @@ fun EddieVideoGeneratorView(
                     }
                 }
                 listOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15).map { sec ->
-                    val label = "${sec * rate} Token"
+                    val label = "${sec * rate} Credit"
                     "$sec" to (sec > 5) to label
                 }
             } else if (isKlingV26Pro) {
@@ -7925,32 +7969,54 @@ fun EddieVideoGeneratorView(
                     25
                 }
                 listOf(
-                    "5" to false to "${5 * rate} Token",
-                    "10" to true to "${10 * rate} Token"
+                    "5" to false to "${5 * rate} Credit",
+                    "10" to true to "${10 * rate} Credit"
                 )
             } else if (isKlingV25TurboStandard) {
                 listOf(
-                    "5" to false to "60 Token",
-                    "10" to true to "135 Token"
+                    "5" to false to "60 Credit",
+                    "10" to true to "135 Credit"
                 )
             } else if (isKlingV25TurboPro) {
                 listOf(
-                    "5" to false to "100 Token",
-                    "10" to true to "250 Token"
+                    "5" to false to "100 Credit",
+                    "10" to true to "250 Credit"
                 )
             } else {
                 if (selectedAudioOption == "On") {
                     listOf(
-                        "5s" to false to "200 Token",
-                        "10s" to true to "400 Token"
+                        "5s" to false to "200 Credit",
+                        "10s" to true to "400 Credit"
                     )
                 } else {
                     listOf(
-                        "5s" to false to "100 Token",
-                        "10s" to true to "200 Token"
+                        "5s" to false to "100 Credit",
+                        "10s" to true to "200 Credit"
                     )
                 }
             }
+        } else if (isSeedance25Us) {
+            val effRes = if (seedanceDraft) "480p" else selectedResolution.lowercase()
+            val rate = when {
+                effRes.contains("4k") -> 480
+                effRes.contains("1080p") -> 300
+                effRes.contains("480p") -> 65
+                else -> 125
+            }
+            val list = mutableListOf<Pair<Pair<String, Boolean>, String>>()
+            list.add("Auto" to false to "${5 * rate} Credit")
+            (4..30).forEach { sec ->
+                list.add("${sec}s" to (sec > 10) to "${sec * rate} Credit")
+            }
+            list
+        } else if (isSeedance25Flash) {
+            val rate = if (selectedResolution.lowercase().contains("480p")) 40 else 85
+            val list = mutableListOf<Pair<Pair<String, Boolean>, String>>()
+            list.add("Auto" to false to "${5 * rate} Credit")
+            (4..30).forEach { sec ->
+                list.add("${sec}s" to (sec > 10) to "${sec * rate} Credit")
+            }
+            list
         } else if (uiState.selectedVideoProvider == "Bytedance") {
             val rate = when {
                 selectedResolution.lowercase().contains("4k") -> 390
@@ -7959,9 +8025,9 @@ fun EddieVideoGeneratorView(
                 else -> 85 // default 720p
             }
             val list = mutableListOf<Pair<Pair<String, Boolean>, String>>()
-            list.add("Auto" to false to "${5 * rate} Token")
+            list.add("Auto" to false to "${5 * rate} Credit")
             (4..15).forEach { sec ->
-                list.add("${sec}s" to (sec > 10) to "${sec * rate} Token")
+                list.add("${sec}s" to (sec > 10) to "${sec * rate} Credit")
             }
             list
         } else if (isFalVeo3FastModel) {
@@ -7977,9 +8043,9 @@ fun EddieVideoGeneratorView(
                 if (isAudioOn) 50 else 35
             }
             listOf(
-                "4s" to false to "${4 * rate} Token",
-                "6s" to false to "${6 * rate} Token",
-                "8s" to false to "${8 * rate} Token"
+                "4s" to false to "${4 * rate} Credit",
+                "6s" to false to "${6 * rate} Credit",
+                "8s" to false to "${8 * rate} Credit"
             )
         } else if (isFalVeo3) {
             val isAudioOn = selectedAudioOption == "On"
@@ -8000,9 +8066,9 @@ fun EddieVideoGeneratorView(
                 if (isAudioOn) 120 else 60
             }
             listOf(
-                "4s" to false to "${4 * rate} Token",
-                "6s" to false to "${6 * rate} Token",
-                "8s" to false to "${8 * rate} Token"
+                "4s" to false to "${4 * rate} Credit",
+                "6s" to false to "${6 * rate} Credit",
+                "8s" to false to "${8 * rate} Credit"
             )
         } else if (isSora2ImageToVideo || isSora2ProImageToVideo) {
             val pricePerSecond = if (isSora2ImageToVideo) {
@@ -8016,11 +8082,11 @@ fun EddieVideoGeneratorView(
                 }
             }
             listOf(
-                "4 seconds" to false to "${4 * pricePerSecond} Token",
-                "8 seconds" to false to "${8 * pricePerSecond} Token",
-                "12 seconds" to false to "${12 * pricePerSecond} Token",
-                "16 seconds" to false to "${16 * pricePerSecond} Token",
-                "20 seconds" to false to "${20 * pricePerSecond} Token"
+                "4 seconds" to false to "${4 * pricePerSecond} Credit",
+                "8 seconds" to false to "${8 * pricePerSecond} Credit",
+                "12 seconds" to false to "${12 * pricePerSecond} Credit",
+                "16 seconds" to false to "${16 * pricePerSecond} Credit",
+                "20 seconds" to false to "${20 * pricePerSecond} Credit"
             )
         } else if (uiState.selectedVideoProvider == "OpenAI" && (uiState.selectedVideoModel.lowercase().trim() == "sora 2" || uiState.selectedVideoModel.lowercase().trim() == "sora 2 pro")) {
             val pricePerSecond = if (uiState.selectedVideoModel.lowercase().trim() == "sora 2") {
@@ -8034,11 +8100,11 @@ fun EddieVideoGeneratorView(
                 }
             }
             listOf(
-                "4 seconds" to false to "${4 * pricePerSecond} Token",
-                "8 seconds" to false to "${8 * pricePerSecond} Token",
-                "12 seconds" to false to "${12 * pricePerSecond} Token",
-                "16 seconds" to false to "${16 * pricePerSecond} Token",
-                "20 seconds" to false to "${20 * pricePerSecond} Token"
+                "4 seconds" to false to "${4 * pricePerSecond} Credit",
+                "8 seconds" to false to "${8 * pricePerSecond} Credit",
+                "12 seconds" to false to "${12 * pricePerSecond} Credit",
+                "16 seconds" to false to "${16 * pricePerSecond} Credit",
+                "20 seconds" to false to "${20 * pricePerSecond} Credit"
             )
         } else if (uiState.selectedVideoProvider == "PixVerse") {
             val isAudioOn = selectedAudioOption == "On"
@@ -8065,7 +8131,7 @@ fun EddieVideoGeneratorView(
                         10 -> (cost5s * 2.2).toInt()
                         else -> cost5s
                     }
-                    val label = "$finalCost Token"
+                    val label = "$finalCost Credit"
                     "${sec}s" to (sec > 5) to label
                 }
             } else if (uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/image-to-video" || uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/text-to-video") {
@@ -8094,7 +8160,7 @@ fun EddieVideoGeneratorView(
                         10 -> (cost5s * 2.2).toInt()
                         else -> cost5s
                     }
-                    val label = "$finalCost Token"
+                    val label = "$finalCost Credit"
                     "${sec}s" to (sec > 5) to label
                 }
             } else {
@@ -8106,7 +8172,7 @@ fun EddieVideoGeneratorView(
                     else -> if (isAudioOn) 25 else 20
                 }
                 (1..15).map { sec ->
-                    val label = "${sec * rate} Token"
+                    val label = "${sec * rate} Credit"
                     "${sec}s" to (sec > 5) to label
                 }
             }
@@ -8485,7 +8551,7 @@ fun EddieVideoGeneratorView(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            text = "PRO • ${uiState.getFormattedTokens()} Tokens (+ Top Up)",
+                            text = "PRO • ${uiState.getFormattedTokens()} Credits (+ Top Up)",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                             color = Color(0xFFFFB100)
@@ -8503,7 +8569,7 @@ fun EddieVideoGeneratorView(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "${uiState.getFormattedTokens()} Tokens • Top Up",
+                                text = "${uiState.getFormattedTokens()} Credits • Top Up",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                 color = Color(0xFFD48200)
@@ -8640,7 +8706,7 @@ fun EddieVideoGeneratorView(
 
                 // Provider Selection (ExposedDropdownMenuBox)
                 val providers = when (uiState.selectedVideoMode) {
-                    "Text to Video" -> listOf("Veo", "FalAI", "Alibaba", "Kling", "PixVerse", "Minimax")
+                    "Text to Video" -> listOf("Veo", "FalAI", "Alibaba", "Kling", "Bytedance", "PixVerse", "Minimax")
                     else -> listOf("Veo", "FalAI", "Alibaba", "Kling", "PixVerse", "Xai", "Minimax") // Image to Video
                 }
                 var videoProviderDropdownExpanded by remember { mutableStateOf(false) }
@@ -8697,8 +8763,14 @@ fun EddieVideoGeneratorView(
                             tint = monochromeTint,
                             modifier = Modifier.size(18.dp)
                         )
+                        "Bytedance" -> Icon(
+                            painter = painterResource(id = R.drawable.ic_bytedance),
+                            contentDescription = "Bytedance",
+                            tint = monochromeTint,
+                            modifier = Modifier.size(18.dp)
+                        )
                         else -> Icon(
-                            imageVector = if (provider == "Bytedance") Icons.Default.Face else Icons.Default.Menu,
+                            imageVector = Icons.Default.Menu,
                             contentDescription = provider,
                             tint = monochromeTint,
                             modifier = Modifier.size(18.dp)
@@ -8810,7 +8882,9 @@ fun EddieVideoGeneratorView(
                             )
                             "Bytedance" -> listOf(
                                 Triple("Seedance 2.0", "bytedance/seedance-2.0/text-to-video", 500.0),
-                                Triple("Seedance 2.0 Fast", "fal-ai/bytedance/seedance-2.0/text-to-video/fast", 250.0)
+                                Triple("Seedance 2.0 Fast", "fal-ai/bytedance/seedance-2.0/text-to-video/fast", 250.0),
+                                Triple("Seedance 2.5 Flash", "bytedance/seedance-2.5/flash/text-to-video", 200.0),
+                                Triple("Seedance 2.5 us", "bytedance/seedance-2.5/us/text-to-video", 625.0)
                             )
                             "PixVerse" -> listOf(
                                 Triple("PixVerse V6 Cinematic", "fal-ai/pixverse/v6/text-to-video", 150.0),
@@ -9155,16 +9229,16 @@ fun EddieVideoGeneratorView(
                             "kling o1 standard reference" -> "Kling O1 Standard Reference-to-Video: Combine up to 7 total elements (@Element1, @Element2...) and reference images (@Image1, @Image2...) with 3–10s duration, 16:9 / 9:16 / 1:1 aspect ratio, and safety checker."
 
                             "fal-ai/kling-video/v1/standard/ai-avatar",
-                            "kling avatar v1 standard" -> "Kling Avatar v1 Standard: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 25 token/second."
+                            "kling avatar v1 standard" -> "Kling Avatar v1 Standard: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 25 credit/second."
 
                             "fal-ai/kling-video/v1/pro/ai-avatar",
-                            "kling avatar v1 pro" -> "Kling Avatar v1 Pro: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 35 token/second."
+                            "kling avatar v1 pro" -> "Kling Avatar v1 Pro: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 35 credit/second."
 
                             "fal-ai/kling-video/ai-avatar/v2/standard",
-                            "kling avatar v2 standard" -> "Kling Avatar v2 Standard: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 25 token/second."
+                            "kling avatar v2 standard" -> "Kling Avatar v2 Standard: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 25 credit/second."
 
                             "fal-ai/kling-video/ai-avatar/v2/pro",
-                            "kling avatar v2 pro" -> "Kling Avatar v2 Pro: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 35 token/second."
+                            "kling avatar v2 pro" -> "Kling Avatar v2 Pro: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 35 credit/second."
 
                             "kling/v4/flash/text-to-video" -> "Kling V4 Flash text-to-video: Fast 720p generation from a text prompt with 3–20s duration and customizable aspect ratios."
 
@@ -9181,6 +9255,8 @@ fun EddieVideoGeneratorView(
                     }
                     "Bytedance" -> {
                         when (uiState.selectedVideoModel.lowercase().trim()) {
+                            "bytedance/seedance-2.5/us/text-to-video" -> "Seedance 2.5 US (Text-to-Video): High-quality US-endpoint ByteDance model supporting 480p–4K, 480p Draft preview (returns draft_id for 14-day upgrade), 4–30s durations, native audio, bitrate, codec (H264/H265), MP4/MOV output, and last-frame return."
+                            "bytedance/seedance-2.5/flash/text-to-video" -> "Seedance 2.5 Flash (Text-to-Video): Fast ByteDance text-to-video model supporting 4–30s durations, native audio, bitrate, codec (H264/H265), output format (MP4/MOV), and last-frame return."
                             "bytedance/seedance-2.0/text-to-video", "fal-ai/bytedance/seedance-2.0/text-to-video" -> 
                                 "ByteDance's most advanced text-to-video model. Cinematic output with native audio, multi-shot editing, real-world physics, and director-level camera control."
                             "fal-ai/bytedance/seedance-2.0/text-to-video/fast" -> "Seedance 2.0 Fast (Text-to-Video): Fast-tier rendering of ByteDance's state-of-the-art text-to-video model."
@@ -9704,14 +9780,14 @@ fun EddieVideoGeneratorView(
 
                 if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video") {
                     Text(
-                        text = "Your request will cost 80 token per 6 second video generation, and a 150 token per 10 second video generation.",
+                        text = "Your request will cost 80 credit per 6 second video generation, and a 150 credit per 10 second video generation.",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video") {
                     Text(
-                        text = "Your request will cost 140 token per video generation.",
+                        text = "Your request will cost 140 credit per video generation.",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(bottom = 8.dp)
@@ -9966,6 +10042,8 @@ fun EddieVideoGeneratorView(
                                 isLumaRayVideo = isLumaRayVideo,
                                 isGrokImagineVideo = isGrokImagineVideo,
                                 isBytedance = isBytedance,
+                                isSeedance25Flash = isSeedance25Flash,
+                                isSeedance25Us = isSeedance25Us,
                                 isKlingV25TurboStandard = isKlingV25TurboStandard,
                                 isKlingV25TurboPro = isKlingV25TurboPro,
                                 isKlingV26Pro = isKlingV26Pro,
@@ -10095,8 +10173,18 @@ fun EddieVideoGeneratorView(
 
         if (isBytedance) {
             VideoBytedanceParametersCard(
+                isSeedance25Flash = isSeedance25Flash,
+                isSeedance25Us = isSeedance25Us,
                 selectedBitrateMode = selectedBitrateMode,
                 onSelectBitrateMode = { selectedBitrateMode = it },
+                draftMode = seedanceDraft,
+                onDraftModeChange = { seedanceDraft = it },
+                selectedCodec = seedanceCodec,
+                onSelectCodec = { seedanceCodec = it },
+                selectedOutputFormat = seedanceOutputFormat,
+                onSelectOutputFormat = { seedanceOutputFormat = it },
+                returnLastFrame = seedanceReturnLastFrame,
+                onReturnLastFrameChange = { seedanceReturnLastFrame = it },
                 endUserIdText = endUserIdText,
                 onEndUserIdChange = { endUserIdText = it }
             )
@@ -10596,7 +10684,11 @@ fun EddieVideoGeneratorView(
                     wanEnableThinking,
                     hunyuanInferenceSteps,
                     hunyuanFrames,
-                    refImageUrlsParam
+                    refImageUrlsParam,
+                    seedanceCodec,
+                    seedanceOutputFormat,
+                    seedanceReturnLastFrame,
+                    seedanceDraft
                 )
             },
             enabled = isFormValid && !uiState.videoGenIsLoading,
@@ -11002,7 +11094,7 @@ fun EddieMusicGeneratorView(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            text = "PRO • ${uiState.getFormattedTokens()} Tokens (+ Top Up)",
+                            text = "PRO • ${uiState.getFormattedTokens()} Credits (+ Top Up)",
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                             color = Color(0xFFFFB100)
@@ -11020,7 +11112,7 @@ fun EddieMusicGeneratorView(
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = "${uiState.getFormattedTokens()} Tokens • Top Up",
+                                text = "${uiState.getFormattedTokens()} Credits • Top Up",
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                 color = Color(0xFFD48200)
@@ -11165,7 +11257,7 @@ fun EddieMusicGeneratorView(
                 val selectedMusicSummary = buildString {
                     append(selectedMusicEntry.first)
                     if (selectedMusicEntry.third) append(" [PRO]")
-                    append(" • 1 token/s")
+                    append(" • 1 credit/s")
                 }
 
                 ExposedDropdownMenuBox(
@@ -11238,7 +11330,7 @@ fun EddieMusicGeneratorView(
                                             }
                                         }
                                         Text(
-                                            text = "$modelId • 1 token/s",
+                                            text = "$modelId • 1 credit/s",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                             fontWeight = FontWeight.Medium
@@ -11480,7 +11572,7 @@ fun EddieMusicGeneratorView(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "$durSeconds tokens",
+                                    text = "$durSeconds credits",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.sp),
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -11575,9 +11667,9 @@ fun EddieMusicGeneratorView(
                 (selectedDuration.lowercase().replace("s", "").trim().toIntOrNull() ?: 15).coerceAtLeast(1)
             }
             val summaryText = if (isElevenLabs) {
-                "Model: ${uiState.selectedMusicModel} • ${compositionChunks.size} chunk(s) • ${ElevenLabsMusicSpec.formatDurationReadable(planValidation.totalDurationMs)} (1 token/s)"
+                "Model: ${uiState.selectedMusicModel} • ${compositionChunks.size} chunk(s) • ${ElevenLabsMusicSpec.formatDurationReadable(planValidation.totalDurationMs)} (1 credit/s)"
             } else {
-                "Model: ${uiState.selectedMusicModel} (1 token/sec)"
+                "Model: ${uiState.selectedMusicModel} (1 credit/sec)"
             }
 
             Surface(
@@ -11600,7 +11692,7 @@ fun EddieMusicGeneratorView(
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     Text(
-                        text = "$estimatedTokens Tokens",
+                        text = "$estimatedTokens Credits",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -11622,7 +11714,7 @@ fun EddieMusicGeneratorView(
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(
-                    text = "Start AI Music Generation ($estimatedTokens Tokens)",
+                    text = "Start AI Music Generation ($estimatedTokens Credits)",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
@@ -14645,6 +14737,8 @@ fun getLumaVideoCostHint(
     isLumaRayVideo: Boolean,
     isGrokImagineVideo: Boolean,
     isBytedance: Boolean,
+    isSeedance25Flash: Boolean = false,
+    isSeedance25Us: Boolean = false,
     isKlingV25TurboStandard: Boolean,
     isKlingV25TurboPro: Boolean,
     isKlingV26Pro: Boolean,
@@ -14670,55 +14764,57 @@ fun getLumaVideoCostHint(
     isKlingO1StandardReference: Boolean = false
 ): String {
     return when {
-        isKlingO1StandardReference -> "Your request will cost 30 token / second."
-        isKlingO1 -> "Your request will cost 35 token / second."
-        isKlingV4Flash -> "Video costs 30 token per second at 720p."
-        isKlingV4T2V -> "Each second of output costs 45 token at 720p, 65 token at 1080p, or 145 token at 4K. HDR adds 20 token per output second at 1080p or 25 token per output second at 4K."
-        isKlingV4 -> "Each second of output costs 50 token at 720p, 70 token at 1080p, or 145 token at 4K. HDR adds 20 token per output second at 1080p or 25 token per output second at 4K."
-        uiState.selectedVideoProvider == "FalAI" && (uiState.selectedVideoModel == "fal-ai/hunyuan-video-v1.5/image-to-video" || uiState.selectedVideoModel.contains("hunyuan-video-v1.5")) -> "Your request will cost 30 token per second."
-        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video" -> "Your request will cost 135 token per video generation."
-        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" -> "Your request will cost 140 token per video generation."
-        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video") -> "Your request will cost 80 token per 6 second video generation, and a 150 token per 10 second video generation."
-        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" -> "For each second of video generated, it will cost 30 token /sec. A single 6 second video will cost 130 token /video."
-        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" -> "For each second of video generated, it will cost 30 token /sec. A single 6 second video will cost 130 token /video."
-        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" -> "For each second of video generated, it will cost 20 token /sec. A single 6 second video will cost 80 token /video."
-        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" -> "For each second of video generated at 768P, it will cost 20 token /sec. For each second of video generated at 512P, it will cost roughly 15 token /sec. A single 6 second 768p video will cost 75 token /video"
-        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime/image-to-video") -> "Billing is calculated per second of video generated: 25 token at 480p, 45 token at 720p, or 80 token at 1080p. Pricing is subject to change."
-        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime") -> "Billing is calculated per second of video generated: 25 token at 480p, 65 token at 720p, or 115 token at 1080p. Pricing is subject to change."
-        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video") -> "For every second of video you generate, you will be charged 20 token 480p, 35 token 720p, or 60 token 1080p. Pricing is subject to change."
-        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0") -> "For every second of video you generate, you will be charged 20 token 480p, 50 token 720p, or 100 token 1080p. Pricing is subject to change."
-        isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/image-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/reference-to-video")) -> "For every second of 720p video you generated, you will be charged 45 token. For 1080p video you will be charged 55 token."
-        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1") -> "For every second of 720p video you generate, you will be charged 50 tokens/second. For 1080p video you will be charged 75 tokens/second."
-        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/reference-to-video") -> "For every second of 720p video you generated, you will be charged 45 token. For 1080p video you will be charged 80 token."
-        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") -> "For every second of 720p video you generate, you will be charged 45 tokens/second. For 1080p video you will be charged 80 tokens/second."
-        isAlibabaVideo -> "For every second of 720p video you generate, you will be charged 45 tokens/second. For 1080p video you will be charged 80 tokens/second."
-        isLumaRayVideo && uiState.selectedVideoMode == "Image to Video" -> "For 5s video your request will cost 45 token for 540p, 85 token for 720p and 310 token for 1080p. 10s is not available for image-to-video (start-frame requirement). HDR (5s) costs 160 token at 720p and 610 token at 1080p; HDR + EXR (5s) costs 235 token at 720p and 920 token at 1080p (540p not available in HDR). For 275 token you can run this model approximately 6 times (540p/5s)."
-        isLumaRayVideo -> "For 5s video your request will cost 150 token for 540p, 275 token for 720p and 525 token for 1080p. For 10s, 275 token at 540p, 525 token at 720p and 1100 token at 1080p. For 275 token you can run this model approximately 2 times (540p/5s)"
-        isGrokImagineVideo -> "For 6s 480p video your request will cost 85 token. At an output resolution of 480p every second costs 20 token, 720p costs 25 token, and 1080p costs 35 token."
-        uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel == "fal-ai/pixverse/v5.5/text-to-video" -> "For a 5s video in single-clip mode without audio, your request will cost 45 token for 360p and 540p, 55 token for 720p, and 110 token for 1080p. Enabling audio adds 20 token, and multi-clip mode adds 30 token (or 45 token with audio). For 8-second videos, costs double; for 10-second videos, costs are 2.2x the 5-second base (1080p not supported for 10s). For 250 token you can run this model with approximately 2 times"
-        uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel == "fal-ai/pixverse/c1/image-to-video" -> "Billing is calculated per second of video generated. For 360p, your request will cost 15 token per second without audio and 20 token per second with audio. For 540p, it will cost 20 token per second without audio and 25 token per second with audio. For 720p, it will cost 25 token per second without audio and 30 token per second with audio. For 1080p, it will cost 35 token per second without audio and 40 token per second with audio. For 250 token you can run this model for approximately 33 seconds at 360p (no audio) or about 10 seconds at 1080p (no audio)."
-        uiState.selectedVideoProvider == "PixVerse" && (uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/image-to-video" || uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/text-to-video") -> "For a 5s video without audio, your request will cost 95 token for 360p and 540p, 120 token for 720p, and 195 token for 1080p. Enabling audio adds 120 token for 360p/540p/720p, and 195 token for 1080p. For 8-second videos, costs are 2x the 5-second base; for 10-second videos, costs are 2.2x the 5-second base for 360p/540p and 720p (1080p not supported for 10s)."
-        uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel.lowercase().contains("v6") -> "Billing is calculated per second of video generated. For 360p, your request will cost 15 token per second without audio and 20 token per second with audio. For 540p, it will cost 15 token per second without audio and 20 token per second with audio. For 720p, it will cost 20 token per second without audio and 25 token per second with audio. For 1080p, it will cost 30 token per second without audio and 35 token per second with audio. For 250 token you can run this model for approximately 40 seconds at 360p (no audio) or about 11 seconds at 1080p (no audio)."
-        isBytedance -> "For every second of 720p video you generated, you will be charged 85 Token/second and for 1080p you will be charged 180 token/second.\n\nYour request will cost $0.014 per 1000 tokens for 480p, 720p and 1080p. Your request will cost $0.008 per 1000 tokens for 4k . The number of tokens is given by (height of output video * width of output video * duration * 24) / 1024."
-        isKlingV25TurboPro -> "For 5s video your request will cost 100 token. For every additional second you will be charged 30 token."
-        isKlingV25TurboStandard -> "For 5s video your request will cost 60 token. For every additional second you will be charged 15 token."
-        isKlingV26Pro -> "Videos generated without audio cost 25 token per second. Videos with native audio cost 45 token per second, and videos with native audio and voice control cost 50 token per second."
-        isFalVeo3_1Fast -> "For every second of video you generate you will be charged 35 token without audio or 45 token with audio for 720p or 1080p. At 4k, you will be charged 85 token per second without audio, or 95 token with audio."
-        isFalVeo3OnlyFast -> "For every second of video you generated, you will be charged 35 token (audio off) or 50 token (audio on)."
-        isFalVeo3_1Lite -> "For every second of video you generate you will be charged 20 token for 720p with audio, 15 token for 720p without audio, 30 token for 1080p with audio or 20 token for 1080p without audio."
-        isFalVeo3_1 -> "For every second of video you generate you will be charged 60 token without audio or 120 token with audio for 720p or 1080p. At 4k, you will be charged 120 token per second without audio, or 180 token with audio."
-        isFalVeo3Only -> "For every second of video you generated, you will be charged 60 token (audio off) or 120 token (audio on)."
-        isKlingV3_4k -> if (uiState.selectedVideoMode == "Image to Video") "For every second of video you generated, you will be charged 120 token regardless of whether audio is on or off." else "For every second of video you generated, you will be charged 125 token regardless of whether audio is on or off."
-        isKlingO3_4kReference -> "For every second of video you generated, you will be charged 115 token regardless of whether audio is on or off."
-        isKlingO3_4k -> if (uiState.selectedVideoMode == "Image to Video") "For every second of video you generated, you will be charged 120 token regardless of whether audio is on or off." else "For every second of video you generated, you will be charged 115 token regardless of whether audio is on or off."
-        isKlingO3StandardT2V -> "For every second of video you generated, you will be charged 30 token (audio off) or 35 token (audio on)."
-        isKlingO3Standard -> "For every second of video you generated, you will be charged 30 token (audio off) or 40 token (audio on)."
-        isKlingO3Pro -> "For every second of video you generated, you will be charged 35 token (audio off) or 45 token (audio on)."
-        isKlingV3TurboPro -> "For every second of video you generate, you will be charged 45 Token"
-        isKlingV3TurboStandard -> "For every second of video you generate, you will be charged 35 token"
-        isKlingV3Pro -> "For every second of video you generated, you will be charged 35 token (audio off) or 50 token (audio on), if voice control is used while generating audio you will be charged 55 token."
-        isKlingV3Standard -> "For every second of video you generated, you will be charged 30 token (audio off) or 40 token (audio on), if voice control is used while generating audio you will be charged 45 token."
-        else -> "For every second of video you generated, you will be charged 25 token (audio off) or 35 token (audio on)"
+        isKlingO1StandardReference -> "Your request will cost 30 credit / second."
+        isKlingO1 -> "Your request will cost 35 credit / second."
+        isKlingV4Flash -> "Video costs 30 credit per second at 720p."
+        isKlingV4T2V -> "Each second of output costs 45 credit at 720p, 65 credit at 1080p, or 145 credit at 4K. HDR adds 20 credit per output second at 1080p or 25 credit per output second at 4K."
+        isKlingV4 -> "Each second of output costs 50 credit at 720p, 70 credit at 1080p, or 145 credit at 4K. HDR adds 20 credit per output second at 1080p or 25 credit per output second at 4K."
+        uiState.selectedVideoProvider == "FalAI" && (uiState.selectedVideoModel == "fal-ai/hunyuan-video-v1.5/image-to-video" || uiState.selectedVideoModel.contains("hunyuan-video-v1.5")) -> "Your request will cost 30 credit per second."
+        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video" -> "Your request will cost 135 credit per video generation."
+        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" -> "Your request will cost 140 credit per video generation."
+        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video") -> "Your request will cost 80 credit per 6 second video generation, and a 150 credit per 10 second video generation."
+        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" -> "For each second of video generated, it will cost 30 credit /sec. A single 6 second video will cost 130 credit /video."
+        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" -> "For each second of video generated, it will cost 30 credit /sec. A single 6 second video will cost 130 credit /video."
+        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" -> "For each second of video generated, it will cost 20 credit /sec. A single 6 second video will cost 80 credit /video."
+        (uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" -> "For each second of video generated at 768P, it will cost 20 credit /sec. For each second of video generated at 512P, it will cost roughly 15 credit /sec. A single 6 second 768p video will cost 75 credit /video"
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime/image-to-video") -> "Billing is calculated per second of video generated: 25 credit at 480p, 45 credit at 720p, or 80 credit at 1080p. Pricing is subject to change."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime") -> "Billing is calculated per second of video generated: 25 credit at 480p, 65 credit at 720p, or 115 credit at 1080p. Pricing is subject to change."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video") -> "For every second of video you generate, you will be charged 20 credit 480p, 35 credit 720p, or 60 credit 1080p. Pricing is subject to change."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0") -> "For every second of video you generate, you will be charged 20 credit 480p, 50 credit 720p, or 100 credit 1080p. Pricing is subject to change."
+        isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/image-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/reference-to-video")) -> "For every second of 720p video you generated, you will be charged 45 credit. For 1080p video you will be charged 55 credit."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1") -> "For every second of 720p video you generate, you will be charged 50 credits/second. For 1080p video you will be charged 75 credits/second."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/reference-to-video") -> "For every second of 720p video you generated, you will be charged 45 credit. For 1080p video you will be charged 80 credit."
+        isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") -> "For every second of 720p video you generate, you will be charged 45 credits/second. For 1080p video you will be charged 80 credits/second."
+        isAlibabaVideo -> "For every second of 720p video you generate, you will be charged 45 credits/second. For 1080p video you will be charged 80 credits/second."
+        isLumaRayVideo && uiState.selectedVideoMode == "Image to Video" -> "For 5s video your request will cost 45 credit for 540p, 85 credit for 720p and 310 credit for 1080p. 10s is not available for image-to-video (start-frame requirement). HDR (5s) costs 160 credit at 720p and 610 credit at 1080p; HDR + EXR (5s) costs 235 credit at 720p and 920 credit at 1080p (540p not available in HDR). For 275 credit you can run this model approximately 6 times (540p/5s)."
+        isLumaRayVideo -> "For 5s video your request will cost 150 credit for 540p, 275 credit for 720p and 525 credit for 1080p. For 10s, 275 credit at 540p, 525 credit at 720p and 1100 credit at 1080p. For 275 credit you can run this model approximately 2 times (540p/5s)"
+        isGrokImagineVideo -> "For 6s 480p video your request will cost 85 credit. At an output resolution of 480p every second costs 20 credit, 720p costs 25 credit, and 1080p costs 35 credit."
+        uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel == "fal-ai/pixverse/v5.5/text-to-video" -> "For a 5s video in single-clip mode without audio, your request will cost 45 credit for 360p and 540p, 55 credit for 720p, and 110 credit for 1080p. Enabling audio adds 20 credit, and multi-clip mode adds 30 credit (or 45 credit with audio). For 8-second videos, costs double; for 10-second videos, costs are 2.2x the 5-second base (1080p not supported for 10s). For 250 credit you can run this model with approximately 2 times"
+        uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel == "fal-ai/pixverse/c1/image-to-video" -> "Billing is calculated per second of video generated. For 360p, your request will cost 15 credit per second without audio and 20 credit per second with audio. For 540p, it will cost 20 credit per second without audio and 25 credit per second with audio. For 720p, it will cost 25 credit per second without audio and 30 credit per second with audio. For 1080p, it will cost 35 credit per second without audio and 40 credit per second with audio. For 250 credit you can run this model for approximately 33 seconds at 360p (no audio) or about 10 seconds at 1080p (no audio)."
+        uiState.selectedVideoProvider == "PixVerse" && (uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/image-to-video" || uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/text-to-video") -> "For a 5s video without audio, your request will cost 95 credit for 360p and 540p, 120 credit for 720p, and 195 credit for 1080p. Enabling audio adds 120 credit for 360p/540p/720p, and 195 credit for 1080p. For 8-second videos, costs are 2x the 5-second base; for 10-second videos, costs are 2.2x the 5-second base for 360p/540p and 720p (1080p not supported for 10s)."
+        uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel.lowercase().contains("v6") -> "Billing is calculated per second of video generated. For 360p, your request will cost 15 credit per second without audio and 20 credit per second with audio. For 540p, it will cost 15 credit per second without audio and 20 credit per second with audio. For 720p, it will cost 20 credit per second without audio and 25 credit per second with audio. For 1080p, it will cost 30 credit per second without audio and 35 credit per second with audio. For 250 credit you can run this model for approximately 40 seconds at 360p (no audio) or about 11 seconds at 1080p (no audio)."
+        isSeedance25Us -> "For 480p (or Draft mode), your request will cost roughly 65 credit per second, 125 credit/s for 720p, 300 credit/s for 1080p, and 480 credit/s for 4K. Billing uses 8 credits per 1,000 compute units (480p/720p/1080p) and 5 credits per 1,000 compute units (4K), where compute units ≈ (height × width × (input + output duration) × 24) / 1024."
+        isSeedance25Flash -> "For 480p, your request will cost roughly 40 credit per second of generated video, and for 720p, you will be charged roughly 85 credit per second of generated video. Your request will cost 5 credits per 1,000 compute units. The number of compute units is roughly given by (height of output video * width of output video * (input video duration + output video duration) * 24) / 1024."
+        isBytedance -> "For every second of 720p video you generated, you will be charged 85 Credit/second and for 1080p you will be charged 180 credit/second.\n\nYour request will cost $0.014 per 1000 compute units for 480p, 720p and 1080p. Your request will cost $0.008 per 1000 compute units for 4k. The number of compute units is given by (height of output video * width of output video * duration * 24) / 1024."
+        isKlingV25TurboPro -> "For 5s video your request will cost 100 credit. For every additional second you will be charged 30 credit."
+        isKlingV25TurboStandard -> "For 5s video your request will cost 60 credit. For every additional second you will be charged 15 credit."
+        isKlingV26Pro -> "Videos generated without audio cost 25 credit per second. Videos with native audio cost 45 credit per second, and videos with native audio and voice control cost 50 credit per second."
+        isFalVeo3_1Fast -> "For every second of video you generate you will be charged 35 credit without audio or 45 credit with audio for 720p or 1080p. At 4k, you will be charged 85 credit per second without audio, or 95 credit with audio."
+        isFalVeo3OnlyFast -> "For every second of video you generated, you will be charged 35 credit (audio off) or 50 credit (audio on)."
+        isFalVeo3_1Lite -> "For every second of video you generate you will be charged 20 credit for 720p with audio, 15 credit for 720p without audio, 30 credit for 1080p with audio or 20 credit for 1080p without audio."
+        isFalVeo3_1 -> "For every second of video you generate you will be charged 60 credit without audio or 120 credit with audio for 720p or 1080p. At 4k, you will be charged 120 credit per second without audio, or 180 credit with audio."
+        isFalVeo3Only -> "For every second of video you generated, you will be charged 60 credit (audio off) or 120 credit (audio on)."
+        isKlingV3_4k -> if (uiState.selectedVideoMode == "Image to Video") "For every second of video you generated, you will be charged 120 credit regardless of whether audio is on or off." else "For every second of video you generated, you will be charged 125 credit regardless of whether audio is on or off."
+        isKlingO3_4kReference -> "For every second of video you generated, you will be charged 115 credit regardless of whether audio is on or off."
+        isKlingO3_4k -> if (uiState.selectedVideoMode == "Image to Video") "For every second of video you generated, you will be charged 120 credit regardless of whether audio is on or off." else "For every second of video you generated, you will be charged 115 credit regardless of whether audio is on or off."
+        isKlingO3StandardT2V -> "For every second of video you generated, you will be charged 30 credit (audio off) or 35 credit (audio on)."
+        isKlingO3Standard -> "For every second of video you generated, you will be charged 30 credit (audio off) or 40 credit (audio on)."
+        isKlingO3Pro -> "For every second of video you generated, you will be charged 35 credit (audio off) or 45 credit (audio on)."
+        isKlingV3TurboPro -> "For every second of video you generate, you will be charged 45 Credit"
+        isKlingV3TurboStandard -> "For every second of video you generate, you will be charged 35 credit"
+        isKlingV3Pro -> "For every second of video you generated, you will be charged 35 credit (audio off) or 50 credit (audio on), if voice control is used while generating audio you will be charged 55 credit."
+        isKlingV3Standard -> "For every second of video you generated, you will be charged 30 credit (audio off) or 40 credit (audio on), if voice control is used while generating audio you will be charged 45 credit."
+        else -> "For every second of video you generated, you will be charged 25 credit (audio off) or 35 credit (audio on)"
     }
 }
 
@@ -14732,13 +14828,13 @@ fun getVeoSoraVideoCostHint(
     isFalVeo3OnlyFast: Boolean
 ): String {
     return when {
-        isOpenAiSora2 -> "The pricing is 30 token /s for Sora 2."
-        isOpenAiSora2Pro -> "The pricing is 85 token /s for 720p, 135 token /s for legacy 1080p (1792x1024 or 1024x1792) or 185 token /s for true 1080p (1920x1080 or 1080x1920)."
-        isFalVeo3_1Lite -> "For every second of video you generate you will be charged 20 token for 720p with audio, 15 token for 720p without audio, 30 token for 1080p with audio or 20 token for 1080p without audio."
-        isFalVeo3_1 -> "For every second of video you generate you will be charged 60 token without audio or 120 token with audio for 720p or 1080p. At 4k, you will be charged 120 token per second without audio, or 180 token with audio."
-        isFalVeo3Only -> "For every second of video you generated, you will be charged 60 token (audio off) or 120 token (audio on)."
-        isFalVeo3_1Fast -> "For every second of video you generate you will be charged 35 token without audio or 45 token with audio for 720p or 1080p. At 4k, you will be charged 85 token per second without audio, or 95 token with audio."
-        isFalVeo3OnlyFast -> "For every second of video you generated, you will be charged 35 token (audio off) or 50 token (audio on)."
-        else -> "For every second of video you generated, you will be charged 60 token (audio off) or 120 (audio on)."
+        isOpenAiSora2 -> "The pricing is 30 credit /s for Sora 2."
+        isOpenAiSora2Pro -> "The pricing is 85 credit /s for 720p, 135 credit /s for legacy 1080p (1792x1024 or 1024x1792) or 185 credit /s for true 1080p (1920x1080 or 1080x1920)."
+        isFalVeo3_1Lite -> "For every second of video you generate you will be charged 20 credit for 720p with audio, 15 credit for 720p without audio, 30 credit for 1080p with audio or 20 credit for 1080p without audio."
+        isFalVeo3_1 -> "For every second of video you generate you will be charged 60 credit without audio or 120 credit with audio for 720p or 1080p. At 4k, you will be charged 120 credit per second without audio, or 180 credit with audio."
+        isFalVeo3Only -> "For every second of video you generated, you will be charged 60 credit (audio off) or 120 credit (audio on)."
+        isFalVeo3_1Fast -> "For every second of video you generate you will be charged 35 credit without audio or 45 credit with audio for 720p or 1080p. At 4k, you will be charged 85 credit per second without audio, or 95 credit with audio."
+        isFalVeo3OnlyFast -> "For every second of video you generated, you will be charged 35 credit (audio off) or 50 credit (audio on)."
+        else -> "For every second of video you generated, you will be charged 60 credit (audio off) or 120 credit (audio on)."
     }
 }
