@@ -2804,7 +2804,15 @@ class ChatViewModel(
                 if (provider == "Kling" || modelLower.contains("kling")) {
                     val isAudioOn = generateAudio.trim().lowercase() == "on"
                     val is10s = duration.contains("10")
-                    if (modelLower.contains("kling-video/o1/standard/reference-to-video") || modelLower == "kling o1 standard reference") {
+                    if (modelLower.contains("ai-avatar/v2/pro") || modelLower == "kling avatar v2 pro" || modelLower.contains("v1/pro/ai-avatar") || modelLower == "kling avatar v1 pro") {
+                        val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceAtLeast(1)
+                        seconds * 35.0
+                    } else if (modelLower.contains("ai-avatar/v2/standard") || modelLower == "kling avatar v2 standard" || modelLower.contains("v1/standard/ai-avatar") || modelLower == "kling avatar v1 standard") {
+                        val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceAtLeast(1)
+                        seconds * 25.0
+                    } else if (modelLower.contains("kling-video/o1/standard/reference-to-video") || modelLower == "kling o1 standard reference") {
                         val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                         val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(3, 10)
                         seconds * 30.0
@@ -4049,7 +4057,7 @@ class ChatViewModel(
         val provider = _uiState.value.selectedVideoProvider
         val model = _uiState.value.selectedVideoModel
         val modelLower = model.lowercase().trim()
-        val allowBlankPrompt = ((provider == "Alibaba" && modelLower.contains("happy-horse") && !modelLower.contains("reference-to-video")) || (provider == "Kling" && (modelLower.contains("kling/v4") || modelLower == "kling v4"))) && !imageUrl.isNullOrBlank()
+        val allowBlankPrompt = ((provider == "Alibaba" && modelLower.contains("happy-horse") && !modelLower.contains("reference-to-video")) || (provider == "Kling" && (modelLower.contains("kling/v4") || modelLower == "kling v4" || modelLower.contains("ai-avatar") || modelLower == "kling avatar v2 standard" || modelLower == "kling avatar v2 pro" || modelLower == "kling avatar v1 standard" || modelLower == "kling avatar v1 pro"))) && !imageUrl.isNullOrBlank()
         if (prompt.trim().isBlank() && multiPromptJson.isNullOrBlank() && !allowBlankPrompt) return
 
         val isSubscribed = _uiState.value.isSubscribed
@@ -4108,7 +4116,7 @@ class ChatViewModel(
         val isProDuration = when {
             modelLower.contains("luma/agent/ray") && _uiState.value.selectedVideoMode == "Text to Video" -> durSecs != null && durSecs >= 10
             modelLower.contains("grok-imagine-video") -> durSecs != null && durSecs > 6
-            provider == "Kling" -> durSecs != null && durSecs > 5
+            provider == "Kling" && !modelLower.contains("ai-avatar") && modelLower != "kling avatar v2 standard" && modelLower != "kling avatar v2 pro" && modelLower != "kling avatar v1 standard" && modelLower != "kling avatar v1 pro" -> durSecs != null && durSecs > 5
             provider == "Bytedance" -> durSecs != null && durSecs > 10
             provider == "PixVerse" -> durSecs != null && durSecs > 5
             else -> duration == "12 seconds"
@@ -4268,7 +4276,22 @@ class ChatViewModel(
                     val isKlingV25TurboStandard = provider == "Kling" && (modelLower == "kling v2.5 turbo standard" || modelLower.contains("kling-2.5-turbo/standard") || modelLower.contains("v2.5-turbo/standard"))
                     val isKlingV25TurboPro = provider == "Kling" && (modelLower == "kling v2.5 turbo pro" || modelLower.contains("kling-2.5-turbo/pro") || modelLower.contains("v2.5-turbo/pro"))
 
-                    if (provider == "Kling" && (modelLower.contains("kling-video/o1/standard/reference-to-video") || modelLower == "kling o1 standard reference" || modelLower.contains("kling-video/o1/reference-to-video") || modelLower == "kling o1 reference")) {
+                    if (provider == "Kling" && (modelLower.contains("ai-avatar") || modelLower == "kling avatar v2 standard" || modelLower == "kling avatar v2 pro" || modelLower == "kling avatar v1 standard" || modelLower == "kling avatar v1 pro")) {
+                        val avatarLogLabel = when {
+                            modelLower.contains("v1/pro/ai-avatar") || modelLower == "kling avatar v1 pro" -> "Kling Avatar v1 Pro"
+                            modelLower.contains("v1/standard/ai-avatar") || modelLower == "kling avatar v1 standard" -> "Kling Avatar v1 Standard"
+                            modelLower.contains("ai-avatar/v2/pro") || modelLower == "kling avatar v2 pro" -> "Kling Avatar v2 Pro"
+                            else -> "Kling Avatar v2 Standard"
+                        }
+                        val customLog = StringBuilder("> [$avatarLogLabel Input Schema Details]\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Disabling safety checks requires account authorization; unauthorized requests are always checked. Default: true)\n")
+                        customLog.append("  - image_url: ${imageUrl ?: "None"} (string: The URL of the image to use as your avatar)\n")
+                        customLog.append("  - audio_url: ${alibabaAudioUrl ?: "None"} (string: The URL of the audio file)\n")
+                        customLog.append("  - prompt: ${prompt.trim().ifBlank { "." }} (string: Default value: \".\")\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (provider == "Kling" && (modelLower.contains("kling-video/o1/standard/reference-to-video") || modelLower == "kling o1 standard reference" || modelLower.contains("kling-video/o1/reference-to-video") || modelLower == "kling o1 reference")) {
                         val o1RefLogLabel = if (modelLower.contains("kling-video/o1/standard/reference-to-video") || modelLower == "kling o1 standard reference") {
                             "Kling O1 Standard Reference-to-Video"
                         } else {

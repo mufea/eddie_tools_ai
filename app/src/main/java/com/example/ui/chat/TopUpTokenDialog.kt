@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.ChatRepository.TopUpPackage
+import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.LocalAppStrings
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -109,7 +111,7 @@ fun TopUpTokenDialog(
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "Sandbox Checkout • 5 Proxy Packages",
+                                text = strings.sandboxCheckoutSubtitleFormat.replace("{count}", packages.size.toString()),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFFFB100),
                                 fontWeight = FontWeight.Bold
@@ -131,7 +133,7 @@ fun TopUpTokenDialog(
                             } else {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Refresh packages from proxy"
+                                    contentDescription = strings.refreshPackagesDesc
                                 )
                             }
                         }
@@ -199,6 +201,7 @@ fun TopUpTokenDialog(
                     packages.forEach { pkg ->
                         TopUpPackageCard(
                             pkg = pkg,
+                            strings = strings,
                             isSelected = pkg.id == selectedPackage.id,
                             onSelect = { if (!isSimulating) selectedPackageId = pkg.id }
                         )
@@ -224,7 +227,7 @@ fun TopUpTokenDialog(
                     )
                     PaymentOptionButton(
                         name = "Credit Card",
-                        label = "Card / Debit",
+                        label = strings.paymentCardDebit,
                         isSelected = selectedPaymentMethod == "Credit Card",
                         onClick = { if (!isSimulating) selectedPaymentMethod = "Credit Card" },
                         modifier = Modifier.weight(1f)
@@ -254,7 +257,7 @@ fun TopUpTokenDialog(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // Step 3: Sandbox Console & Mandatory Auth Check
-                FlowStepHeader(stepNumber = 3, title = "Sandbox Checkout Console")
+                FlowStepHeader(stepNumber = 3, title = strings.sandboxCheckoutConsoleTitle)
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Card(
@@ -271,7 +274,7 @@ fun TopUpTokenDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Token Top-Up Sandbox Console",
+                                text = strings.tokenTopUpConsoleHeader,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -285,6 +288,13 @@ fun TopUpTokenDialog(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
+                        val selectedPkgLocalizedName = localizedPackageName(selectedPackage, strings)
+                        val selectedPaymentLabel = if (selectedPaymentMethod == "Credit Card") {
+                            strings.paymentCardDebit
+                        } else {
+                            selectedPaymentMethod
+                        }
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -294,9 +304,12 @@ fun TopUpTokenDialog(
                         ) {
                             Text(
                                 text = if (uiState.currentUserProfile == null) {
-                                    "AUTHENTICATION REQUIRED!\n\n> You must sign in or register an account before topping up tokens."
+                                    strings.topUpAuthRequiredMsg
                                 } else if (simulationLog.isEmpty()) {
-                                    "Ready for sandbox top-up checkout...\nPackage: ${selectedPackage.name} (+${selectedPackage.tokens} Tokens)\nPress the button below to process."
+                                    strings.topUpConsoleReadyFormat
+                                        .replace("{name}", selectedPkgLocalizedName)
+                                        .replace("{tokens}", selectedPackage.tokens.toString())
+                                        .replace("{unit}", strings.tokensUnit)
                                 } else {
                                     simulationLog
                                 },
@@ -329,19 +342,30 @@ fun TopUpTokenDialog(
                                 onClick = {
                                     isSimulating = true
                                     coroutineScope.launch {
-                                        simulationLog = "> Initiating top-up for: ${selectedPackage.name} (+${selectedPackage.tokens} Tokens)\n> Connecting to sandbox payment gateway..."
+                                        simulationLog = strings.topUpLogInitiatingFormat
+                                            .replace("{name}", selectedPkgLocalizedName)
+                                            .replace("{tokens}", selectedPackage.tokens.toString())
+                                            .replace("{unit}", strings.tokensUnit) +
+                                            "\n${strings.topUpLogConnecting}"
                                         delay(900)
-                                        simulationLog += "\n> [HTTP POST] Submitting top-up order (${selectedPackage.id}) via $selectedPaymentMethod..."
+                                        simulationLog += "\n" + strings.topUpLogSubmittingFormat
+                                            .replace("{id}", selectedPackage.id)
+                                            .replace("{method}", selectedPaymentLabel)
                                         delay(1000)
-                                        simulationLog += "\n> [GATEWAY] Sandbox checkout invoice verified."
+                                        simulationLog += "\n${strings.topUpLogVerified}"
                                         delay(900)
-                                        simulationLog += "\n> [WEBHOOK] Settlement confirmed! Crediting +${selectedPackage.tokens} tokens to ${uiState.currentUserProfile.email}..."
+                                        simulationLog += "\n" + strings.topUpLogSettledFormat
+                                            .replace("{tokens}", selectedPackage.tokens.toString())
+                                            .replace("{unit}", strings.tokensUnit)
+                                            .replace("{email}", uiState.currentUserProfile.email)
                                         delay(700)
                                         onTopUpSuccess(selectedPackage, selectedPaymentMethod)
                                         isSimulating = false
                                         Toast.makeText(
                                             context,
-                                            "Top-up successful! +${selectedPackage.tokens} tokens added to your account.",
+                                            strings.topUpSuccessToastFormat
+                                                .replace("{tokens}", selectedPackage.tokens.toString())
+                                                .replace("{unit}", strings.tokensUnit),
                                             Toast.LENGTH_LONG
                                         ).show()
                                         onDismiss()
@@ -354,7 +378,10 @@ fun TopUpTokenDialog(
                                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
                             ) {
                                 Text(
-                                    text = "SIMULATE TOP UP (+${selectedPackage.tokens} TOKENS • ${selectedPackage.price})",
+                                    text = strings.simulateTopUpFormat
+                                        .replace("{tokens}", selectedPackage.tokens.toString())
+                                        .replace("{unit}", strings.tokensUnit.uppercase(Locale.getDefault()))
+                                        .replace("{price}", selectedPackage.price),
                                     color = Color.Black,
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleSmall,
@@ -374,7 +401,7 @@ fun TopUpTokenDialog(
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Text("Processing Sandbox Top-Up...")
+                                Text(strings.topUpProcessingLabel)
                             }
                         }
                     }
@@ -393,7 +420,7 @@ fun TopUpTokenDialog(
                         Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Secure Sandbox • Package list is automatically synced from the proxy server. No real charges are made.",
+                            text = strings.topUpSandboxFooter,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 14.sp
@@ -408,9 +435,14 @@ fun TopUpTokenDialog(
 @Composable
 private fun TopUpPackageCard(
     pkg: TopUpPackage,
+    strings: AppStrings,
     isSelected: Boolean,
     onSelect: () -> Unit
 ) {
+    val displayName = localizedPackageName(pkg, strings)
+    val displayDescription = localizedPackageDescription(pkg, strings)
+    val displayBadge = pkg.badge?.takeIf { it.isNotBlank() }?.let { localizedPackageBadge(it, strings) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -438,12 +470,12 @@ private fun TopUpPackageCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Column {
                         Text(
-                            text = pkg.name,
+                            text = displayName,
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "+${pkg.tokens} Tokens",
+                            text = "+${pkg.tokens} ${strings.tokensUnit}",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = Color(0xFFD48200)
                         )
@@ -451,14 +483,14 @@ private fun TopUpPackageCard(
                 }
 
                 Column(horizontalAlignment = Alignment.End) {
-                    if (!pkg.badge.isNullOrBlank()) {
+                    if (displayBadge != null) {
                         Surface(
                             color = Color(0xFFFFB100),
                             shape = RoundedCornerShape(4.dp),
                             modifier = Modifier.padding(bottom = 4.dp)
                         ) {
                             Text(
-                                text = pkg.badge,
+                                text = displayBadge,
                                 color = Color.Black,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 9.sp,
@@ -476,14 +508,50 @@ private fun TopUpPackageCard(
                 }
             }
 
-            if (pkg.description.isNotBlank()) {
+            if (displayDescription.isNotBlank()) {
                 Text(
-                    text = pkg.description,
+                    text = displayDescription,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 42.dp, top = 4.dp)
                 )
             }
         }
+    }
+}
+
+private fun localizedPackageName(pkg: TopUpPackage, strings: AppStrings): String {
+    val idLower = pkg.id.trim().lowercase(Locale.ROOT)
+    val nameLower = pkg.name.trim().lowercase(Locale.ROOT)
+    return when {
+        idLower == "pack_1" || nameLower.contains("starter") -> strings.packStarterName
+        idLower == "pack_2" || nameLower.contains("plus") -> strings.packPlusName
+        idLower == "pack_3" || nameLower.contains("pro") -> strings.packProName
+        idLower == "pack_4" || nameLower.contains("ultra") -> strings.packUltraName
+        idLower == "pack_5" || nameLower.contains("enterprise") -> strings.packEnterpriseName
+        else -> pkg.name
+    }
+}
+
+private fun localizedPackageDescription(pkg: TopUpPackage, strings: AppStrings): String {
+    if (pkg.description.isBlank()) return ""
+    val idLower = pkg.id.trim().lowercase(Locale.ROOT)
+    val nameLower = pkg.name.trim().lowercase(Locale.ROOT)
+    return when {
+        idLower == "pack_1" || nameLower.contains("starter") -> strings.packStarterDesc
+        idLower == "pack_2" || nameLower.contains("plus") -> strings.packPlusDesc
+        idLower == "pack_3" || nameLower.contains("pro") -> strings.packProDesc
+        idLower == "pack_4" || nameLower.contains("ultra") -> strings.packUltraDesc
+        idLower == "pack_5" || nameLower.contains("enterprise") -> strings.packEnterpriseDesc
+        else -> pkg.description
+    }
+}
+
+private fun localizedPackageBadge(badge: String, strings: AppStrings): String {
+    return when (badge.trim().lowercase(Locale.ROOT).replace("_", " ")) {
+        "popular" -> strings.badgePopular
+        "best value" -> strings.badgeBestValue
+        "max saver" -> strings.badgeMaxSaver
+        else -> badge
     }
 }

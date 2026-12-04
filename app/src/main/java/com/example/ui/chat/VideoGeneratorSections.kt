@@ -85,6 +85,7 @@ fun VideoReferenceImagePickerCard(
                 Text(
                     text = when {
                         isHappyHorseRefSelection -> "Select Reference Images (${selectedReferenceImageIds.size}/9):"
+                        mLowerSel.contains("ai-avatar") -> "Select Avatar Image (image_url):"
                         isKlingO1 -> "Select Start Image (First Frame · @Image1):"
                         isKlingV4 || isKlingV4Flash -> "Select Start Image (First Frame):"
                         else -> "Select Reference Image:"
@@ -96,6 +97,8 @@ fun VideoReferenceImagePickerCard(
 
             Text(
                 text = when {
+                    mLowerSel.contains("ai-avatar") ->
+                        "The image to use as your avatar. Accepts: JPEG, JPG, PNG, WEBP."
                     isKlingO1 ->
                         "Accepts: JPEG, JPG, PNG, WEBP up to 50MB, min 300×300px, ratio 0.40–2.50"
                     isKlingV4Flash ->
