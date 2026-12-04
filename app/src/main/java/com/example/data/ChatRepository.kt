@@ -2105,6 +2105,10 @@ class ChatRepository {
                     "fal-ai/kling-video/o1/standard/image-to-video", "kling o1 standard" -> "fal-ai/kling-video/o1/standard/image-to-video"
                     "fal-ai/kling-video/o1/reference-to-video", "kling o1 reference" -> "fal-ai/kling-video/o1/reference-to-video"
                     "fal-ai/kling-video/o1/standard/reference-to-video", "kling o1 standard reference" -> "fal-ai/kling-video/o1/standard/reference-to-video"
+                    "fal-ai/kling-video/ai-avatar/v2/standard", "kling avatar v2 standard" -> "fal-ai/kling-video/ai-avatar/v2/standard"
+                    "fal-ai/kling-video/ai-avatar/v2/pro", "kling avatar v2 pro" -> "fal-ai/kling-video/ai-avatar/v2/pro"
+                    "fal-ai/kling-video/v1/standard/ai-avatar", "kling avatar v1 standard" -> "fal-ai/kling-video/v1/standard/ai-avatar"
+                    "fal-ai/kling-video/v1/pro/ai-avatar", "kling avatar v1 pro" -> "fal-ai/kling-video/v1/pro/ai-avatar"
                     "sora 2" -> "fal-ai/sora-2"
                     "sora 2 pro" -> "fal-ai/sora-2-pro"
                     else -> {
@@ -2158,6 +2162,7 @@ class ChatRepository {
                     hdr = lumaHdr,
                     middleImageUrls = referenceImageUrls,
                     enableSafetyChecker = autoFix,
+                    audioUrl = alibabaAudioUrl,
                     proxyUrl = resolvedProxyUrl,
                     onLogMessage = onLogMessage
                 )

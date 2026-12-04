@@ -142,6 +142,7 @@ class FalKlingQueueClient {
         hdr: Boolean = false,
         middleImageUrls: List<String> = emptyList(),
         enableSafetyChecker: Boolean = true,
+        audioUrl: String? = null,
         proxyUrl: String? = null,
         onRequestIdReceived: (String) -> Unit = {},
         onLogMessage: (String) -> Unit = {}
@@ -177,6 +178,7 @@ class FalKlingQueueClient {
             hdr = hdr,
             middleImageUrls = middleImageUrls,
             enableSafetyChecker = enableSafetyChecker,
+            audioUrl = audioUrl,
             proxyUrl = resolvedProxyUrl,
             onLog = onLogMessage
         )
@@ -238,6 +240,7 @@ class FalKlingQueueClient {
         hdr: Boolean = false,
         middleImageUrls: List<String> = emptyList(),
         enableSafetyChecker: Boolean = true,
+        audioUrl: String? = null,
         proxyUrl: String? = null,
         onLog: (String) -> Unit
     ): KlingQueueSubmitResponse {
@@ -255,6 +258,7 @@ class FalKlingQueueClient {
         val isKlingV4Flash = modelId.lowercase().contains("kling/v4/flash")
         val isKlingV4 = modelId.lowercase().contains("kling/v4") && !isKlingV4Flash
         val modelLower = modelId.lowercase()
+        val isKlingAvatarV2 = modelLower.contains("ai-avatar")
         val isKlingO1StandardReference = modelLower.contains("kling-video/o1/standard/reference-to-video")
         val isKlingO1Reference = modelLower.contains("kling-video/o1/reference-to-video") || isKlingO1StandardReference
         val isKlingO1 = modelLower.contains("kling-video/o1") && !isKlingO1Reference
@@ -270,7 +274,30 @@ class FalKlingQueueClient {
 
         val requestJson = JSONObject().apply {
             put("model", modelId)
-            if (isKlingO1Reference) {
+            if (isKlingAvatarV2) {
+                val avatarLabel = when {
+                    modelLower.contains("v1/pro/ai-avatar") -> "Kling Avatar v1 Pro"
+                    modelLower.contains("v1/standard/ai-avatar") -> "Kling Avatar v1 Standard"
+                    modelLower.contains("ai-avatar/v2/pro") -> "Kling Avatar v2 Pro"
+                    else -> "Kling Avatar v2 Standard"
+                }
+                put("enable_safety_checker", enableSafetyChecker)
+
+                val avatarImg = startImageUrl?.takeIf { it.isNotBlank() } ?: imageUrl
+                if (avatarImg.isNullOrBlank()) {
+                    throw IllegalArgumentException("Avatar image URL (image_url) is required for $avatarLabel.")
+                }
+                onLog("> [$avatarLabel] Resolving image_url...\n")
+                put("image_url", resolveImageToDataUrlOrKeep(avatarImg))
+
+                if (audioUrl.isNullOrBlank()) {
+                    throw IllegalArgumentException("Audio URL (audio_url) is required for $avatarLabel.")
+                }
+                onLog("> [$avatarLabel] Resolving audio_url...\n")
+                put("audio_url", resolveAudioToDataUrlOrKeep(audioUrl))
+
+                put("prompt", prompt.trim().ifBlank { "." })
+            } else if (isKlingO1Reference) {
                 put("enable_safety_checker", enableSafetyChecker)
                 if (prompt.isBlank()) {
                     throw IllegalArgumentException("Prompt is required for $o1RefLabel.")
@@ -786,6 +813,24 @@ class FalKlingQueueClient {
             }
         }
         return imageUrl
+    }
+
+    private fun resolveAudioToDataUrlOrKeep(audioUrl: String): String {
+        if (audioUrl.startsWith("content://") || audioUrl.startsWith("file://")) {
+            try {
+                val context = AppContextProvider.context
+                val uri = Uri.parse(audioUrl)
+                val mimeType = context.contentResolver.getType(uri) ?: "audio/mpeg"
+                context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    val bytes = inputStream.readBytes()
+                    val base64Str = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    return "data:$mimeType;base64,$base64Str"
+                }
+            } catch (e: Exception) {
+                Log.e(tag, "Failed to resolve audio uri to Base64 data", e)
+            }
+        }
+        return audioUrl
     }
 
     /**
