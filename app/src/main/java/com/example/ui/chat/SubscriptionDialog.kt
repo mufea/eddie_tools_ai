@@ -151,7 +151,7 @@ fun SubscriptionFlowDialog(
                             Spacer(modifier = Modifier.height(12.dp))
 
                             Text(
-                                text = "With Eddie Pro, you have unlocked all PRO-badged flagship AI models (GPT Image, Flux Pro, Ideogram, Veo 3/3.1, Kling Pro/4K, Seedance 2.0, Eleven Music v2.5), Pro styles, multi-variation rendering, HD/4K resolutions, and extended durations, plus monthly bonus tokens.",
+                                text = "With Eddie Pro, you have unlocked all PRO-badged flagship AI models (GPT Image, Flux Pro, Ideogram, Veo 3/3.1, Kling Pro/4K, Seedance 2.0, Eleven Music v2.5), Pro styles, multi-variation rendering, HD/4K resolutions, and extended durations, plus monthly bonus credits.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -187,7 +187,7 @@ fun SubscriptionFlowDialog(
                             .fillMaxWidth()
                             .padding(bottom = 14.dp)
                     ) {
-                        Text("Or Individual Token Top Up (5 Packages)")
+                        Text("Or Individual Credit Top Up (5 Packages)")
                     }
 
                     // Subscription Flow Scheme
@@ -211,7 +211,7 @@ fun SubscriptionFlowDialog(
                             planName = "Weekly",
                             price = "$0.99",
                             period = "/ week",
-                            description = "7 days access to all PRO-badged AI models, Pro styles, HD ratios & +250 bonus tokens.",
+                            description = "7 days access to all PRO-badged AI models, Pro styles, HD ratios & +250 bonus credits.",
                             isSelected = selectedPlan == "Weekly",
                             onSelect = { selectedPlan = "Weekly" }
                         )
@@ -219,7 +219,7 @@ fun SubscriptionFlowDialog(
                             planName = "Monthly",
                             price = "$3.99",
                             period = "/ month",
-                            description = "Most popular. Unlocks all PRO models (Veo 3.1, Kling 4K, Flux Pro, Music v2.5), 1080p/4K & +1,200 tokens.",
+                            description = "Most popular. Unlocks all PRO models (Veo 3.1, Kling 4K, Flux Pro, Music v2.5), 1080p/4K & +1,200 credits.",
                             badge = "POPULAR",
                             isSelected = selectedPlan == "Monthly",
                             onSelect = { selectedPlan = "Monthly" }
@@ -228,7 +228,7 @@ fun SubscriptionFlowDialog(
                             planName = "Yearly",
                             price = "$24.99",
                             period = "/ year",
-                            description = "Best value. Full year of all PRO models, 4K rendering, Pro audio/image controls & +7,500 bonus tokens.",
+                            description = "Best value. Full year of all PRO models, 4K rendering, Pro audio/image controls & +7,500 bonus credits.",
                             badge = "SAVER 50%",
                             isSelected = selectedPlan == "Yearly",
                             onSelect = { selectedPlan = "Yearly" }

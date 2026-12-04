@@ -345,6 +345,14 @@ class ChatRepository {
                                                         "cost_250_words",
                                                         "cost250",
                                                         "cost_250",
+                                                        "creditCostPer250Words",
+                                                        "credit_cost_per_250_words",
+                                                        "creditsPer250Words",
+                                                        "credits_per_250_words",
+                                                        "creditPrice",
+                                                        "credit_price",
+                                                        "creditCost",
+                                                        "credit_cost",
                                                         "tokenCostPer250Words",
                                                         "token_cost_per_250_words",
                                                         "tokensPer250Words",
@@ -396,6 +404,8 @@ class ChatRepository {
                                             "cost_250_words",
                                             "cost250",
                                             "cost_250",
+                                            "creditCost",
+                                            "creditPrice",
                                             "tokenCost",
                                             "tokenPrice",
                                             "cost",
@@ -464,7 +474,7 @@ class ChatRepository {
     private fun parseTopUpPackageObject(obj: JSONObject, index: Int): TopUpPackage? {
         val id = obj.optString("id", "pack_${index + 1}").trim().ifBlank { "pack_${index + 1}" }
         val directName = obj.optString("name", obj.optString("title", "")).trim()
-        val directTokens = obj.optInt("tokens", obj.optInt("amount", 0))
+        val directTokens = obj.optInt("credits", obj.optInt("tokens", obj.optInt("amount", 0)))
         val directPrice = obj.optString("price", obj.optString("priceLabel", "")).trim()
         val directDesc = obj.optString("description", obj.optString("desc", "")).trim()
         val directBadge = obj.optString("badge", "").trim().takeIf {
@@ -476,7 +486,7 @@ class ChatRepository {
                 name = directName,
                 tokens = directTokens,
                 price = directPrice,
-                description = directDesc.ifBlank { "+$directTokens tokens for chat & AI studio" },
+                description = directDesc.ifBlank { "+$directTokens credits for chat & AI studio" },
                 badge = directBadge
             )
         }
@@ -489,7 +499,7 @@ class ChatRepository {
                 val pName = parts[0]
                 val pTokens = parts[1].filter { it.isDigit() }.toIntOrNull() ?: 0
                 val pPrice = parts[2]
-                val pDesc = parts.getOrNull(3).orEmpty().ifBlank { "+$pTokens tokens for chat & AI studio" }
+                val pDesc = parts.getOrNull(3).orEmpty().ifBlank { "+$pTokens credits for chat & AI studio" }
                 val pBadge = parts.getOrNull(4)?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
                 if (pName.isNotBlank() && pTokens > 0 && pPrice.isNotBlank()) {
                     return TopUpPackage(
@@ -1165,7 +1175,7 @@ class ChatRepository {
 
             val actualModelName = when (model.trim().lowercase()) {
                 "sora 2", "sora-2" -> "sora-2"
-                "sora 2 pro", "sora-2-pro", "sora 2 (25 tokens)", "sora 2 pro (125 tokens)" -> "sora-2-pro"
+                "sora 2 pro", "sora-2-pro", "sora 2 (25 tokens)", "sora 2 pro (125 tokens)", "sora 2 (25 credits)", "sora 2 pro (125 credits)" -> "sora-2-pro"
                 else -> model.trim()
             }
 
@@ -2051,6 +2061,10 @@ class ChatRepository {
         hunyuanInferenceSteps: Int = 28,
         hunyuanFrames: Int = 121,
         referenceImageUrls: List<String> = emptyList(),
+        seedanceCodec: String = "auto",
+        seedanceOutputFormat: String = "mp4",
+        seedanceReturnLastFrame: Boolean = false,
+        seedanceDraft: Boolean = false,
         customBaseUrl: String? = null,
         onLogMessage: (String) -> Unit = {}
     ): String {
@@ -2111,6 +2125,8 @@ class ChatRepository {
                     "fal-ai/kling-video/v1/pro/ai-avatar", "kling avatar v1 pro" -> "fal-ai/kling-video/v1/pro/ai-avatar"
                     "sora 2" -> "fal-ai/sora-2"
                     "sora 2 pro" -> "fal-ai/sora-2-pro"
+                    "bytedance/seedance-2.5/flash/text-to-video" -> "bytedance/seedance-2.5/flash/text-to-video"
+                    "bytedance/seedance-2.5/us/text-to-video" -> "bytedance/seedance-2.5/us/text-to-video"
                     else -> {
                         if (model.contains("/")) "fal-ai/$model" else "fal-ai/veo3.1/lite"
                     }
@@ -2497,26 +2513,58 @@ class ChatRepository {
                         }
                     }
                 } else if (isByteDance) {
+                    val modelLower = actualModel.lowercase()
+                    val isSeedance25FlashModel = modelLower.contains("seedance-2.5/flash")
+                    val isSeedance25UsModel = modelLower.contains("seedance-2.5/us")
+                    val isSeedance25Model = isSeedance25FlashModel || isSeedance25UsModel
                     put("prompt", prompt)
-                    
-                    val resVal = if (resolution.isNotBlank()) resolution else "720p"
+
+                    val resVal = if (isSeedance25FlashModel) {
+                        if (resolution.equals("480p", ignoreCase = true)) "480p" else "720p"
+                    } else if (isSeedance25UsModel) {
+                        when (resolution.lowercase().trim()) {
+                            "480p", "720p", "1080p", "4k" -> resolution.lowercase().trim()
+                            else -> "720p"
+                        }
+                    } else if (resolution.isNotBlank()) {
+                        resolution
+                    } else {
+                        "720p"
+                    }
                     put("resolution", resVal)
-                    
-                    val durClean = duration.replace("s", "").replace(" seconds", "").trim()
-                    val durVal = if (durClean == "auto" || durClean.toIntOrNull() in 4..15) {
+                    if (isSeedance25UsModel) {
+                        put("draft", seedanceDraft)
+                    }
+
+                    val maxSeedanceDuration = if (isSeedance25Model) 30 else 15
+                    val durClean = duration.lowercase().replace("seconds", "").replace("s", "").trim()
+                    val durVal = if (durClean == "auto" || durClean.toIntOrNull() in 4..maxSeedanceDuration) {
                         durClean
                     } else {
                         "auto"
                     }
                     put("duration", durVal)
-                    
+
                     val aspectVal = if (aspectRatio.isBlank()) "auto" else aspectRatio
                     put("aspect_ratio", aspectVal)
-                    
+
                     put("generate_audio", generateAudio)
                     put("bitrate_mode", bitrateMode)
+                    if (isSeedance25Model) {
+                        val codecVal = when (seedanceCodec.trim()) {
+                            "H264", "H265", "auto" -> seedanceCodec.trim()
+                            else -> "auto"
+                        }
+                        val formatVal = when (seedanceOutputFormat.lowercase().trim()) {
+                            "mp4", "mov" -> seedanceOutputFormat.lowercase().trim()
+                            else -> "mp4"
+                        }
+                        put("codec", codecVal)
+                        put("output_format", formatVal)
+                        put("return_last_frame", seedanceReturnLastFrame)
+                    }
                     put("end_user_id", endUserId)
-                    
+
                     if (isImageToVideo) {
                         onLogMessage("> Resolving reference image to web-compatible format...\n")
                         val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl!!)
@@ -2690,6 +2738,18 @@ class ChatRepository {
                             }
                             val resultJson = JSONObject(resultBody)
                             
+                            val draftId = resultJson.optString("draft_id")
+                            if (draftId.isNotBlank()) {
+                                onLogMessage("> Draft preview generated! draft_id: $draftId (valid for 14 days)\n")
+                            }
+                            val lastFrameObj = resultJson.optJSONObject("last_frame")
+                            val lastFrameUrl = lastFrameObj?.optString("url")
+                                ?.ifBlank { resultJson.optString("last_frame_url") }
+                                ?: resultJson.optString("last_frame_url")
+                            if (lastFrameUrl.isNotBlank()) {
+                                onLogMessage("> Last frame image returned: $lastFrameUrl\n")
+                            }
+
                             // Let's locate the generated video URL
                             val videoObj = resultJson.optJSONObject("video")
                             if (videoObj != null) {

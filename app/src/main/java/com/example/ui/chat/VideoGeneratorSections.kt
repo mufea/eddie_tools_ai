@@ -564,11 +564,22 @@ fun VideoShotTypeSelector(
 
 @Composable
 fun VideoBytedanceParametersCard(
+    isSeedance25Flash: Boolean = false,
+    isSeedance25Us: Boolean = false,
     selectedBitrateMode: String,
     onSelectBitrateMode: (String) -> Unit,
+    draftMode: Boolean = false,
+    onDraftModeChange: (Boolean) -> Unit = {},
+    selectedCodec: String = "auto",
+    onSelectCodec: (String) -> Unit = {},
+    selectedOutputFormat: String = "mp4",
+    onSelectOutputFormat: (String) -> Unit = {},
+    returnLastFrame: Boolean = false,
+    onReturnLastFrameChange: (Boolean) -> Unit = {},
     endUserIdText: String,
     onEndUserIdChange: (String) -> Unit
 ) {
+    val isSeedance25 = isSeedance25Flash || isSeedance25Us
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -584,10 +595,53 @@ fun VideoBytedanceParametersCard(
                 modifier = Modifier.size(20.dp)
             )
             Text(
-                text = "ByteDance Seedance 2.0 Parameters",
+                text = when {
+                    isSeedance25Us -> "ByteDance Seedance 2.5 US Parameters"
+                    isSeedance25Flash -> "ByteDance Seedance 2.5 Flash Parameters"
+                    else -> "ByteDance Seedance 2.0 Parameters"
+                },
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary
             )
+        }
+
+        if (isSeedance25Us) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onDraftModeChange(!draftMode) },
+                shape = RoundedCornerShape(12.dp),
+                color = if (draftMode) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                border = BorderStroke(
+                    width = if (draftMode) 1.5.dp else 1.dp,
+                    color = if (draftMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Draft Preview Mode (480p)",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Generate a draft preview at 480p, overriding resolution. Returns a draft_id for completing the draft at 1080p or 4k within 14 days.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = draftMode,
+                        onCheckedChange = onDraftModeChange
+                    )
+                }
+            }
         }
 
         Column {
@@ -633,6 +687,136 @@ fun VideoBytedanceParametersCard(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        if (isSeedance25) {
+            Column {
+                Text(
+                    text = "Codec",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Text(
+                    text = "'auto' uses the default video codec; US backend output is kept unchanged. 'H264' and 'H265' select H.264 and H.265 respectively.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val codecs = listOf("auto", "H264", "H265")
+                    codecs.forEach { codec ->
+                        val isSelected = selectedCodec == codec
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onSelectCodec(codec) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = if (codec == "auto") "Auto" else codec,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column {
+                Text(
+                    text = "Output Format",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Text(
+                    text = "'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val formats = listOf("mp4", "mov")
+                    formats.forEach { fmt ->
+                        val isSelected = selectedOutputFormat == fmt
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onSelectOutputFormat(fmt) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = fmt.uppercase(),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onReturnLastFrameChange(!returnLastFrame) },
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Return Last Frame",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "If enabled, also return the last frame of the generated video as an image.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = returnLastFrame,
+                        onCheckedChange = onReturnLastFrameChange
+                    )
                 }
             }
         }

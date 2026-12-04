@@ -282,7 +282,7 @@ fun StudioDebugConsole(
                             color = Color(0xFF58A6FF)
                         )
                         Text(
-                            text = "> Waiting for AI generation request...\n> Every API connection step, parameter negotiation, token status, and render response will be logged here in real time.",
+                            text = "> Waiting for AI generation request...\n> Every API connection step, parameter negotiation, credit status, and render response will be logged here in real time.",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.sp,
                             color = Color(0xFF8B949E),
