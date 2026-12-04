@@ -138,7 +138,7 @@ fun IdeogramV2ParametersCard(
                         shape = ThemedDropdownDefaults.AnchorShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .testTag("ideogram_v2_aspect_dropdown")
                     )
                     ExposedDropdownMenu(

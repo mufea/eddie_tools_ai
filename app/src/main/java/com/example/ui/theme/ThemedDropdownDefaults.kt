@@ -46,11 +46,10 @@ object ThemedDropdownDefaults {
         )
     }
 
+    const val POPUP_EXIT_SETTLE_MS = 160L
+
     @Composable
-    fun shadowElevation(): Dp {
-        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        return if (isDark) 8.dp else 10.dp
-    }
+    fun shadowElevation(): Dp = 0.dp
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable

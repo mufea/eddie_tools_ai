@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.ThemedDropdownDefaults
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private data class VoiceProviderOption(
     val id: String,
@@ -176,6 +178,7 @@ fun EddieConversationalVoiceView(
     val listState = rememberLazyListState()
     var providerDropdownExpanded by remember { mutableStateOf(false) }
     var modelDropdownExpanded by remember { mutableStateOf(false) }
+    val menuScope = rememberCoroutineScope()
 
     val activeProvider = remember(uiState.selectedVoiceProvider) {
         when (uiState.selectedVoiceProvider.trim().lowercase()) {
@@ -321,7 +324,10 @@ fun EddieConversationalVoiceView(
                                 },
                                 onClick = {
                                     providerDropdownExpanded = false
-                                    onProviderChange(option.id)
+                                    menuScope.launch {
+                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                        onProviderChange(option.id)
+                                    }
                                 }
                             )
                         }

@@ -200,6 +200,33 @@ data class AvatarStudioVideo(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+data class SocialCampaignSnapshot(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val idea: String,
+    val tone: String,
+    val goal: String,
+    val audience: String,
+    val outputLanguage: String,
+    val linkedInPost: String,
+    val twitterPost: String,
+    val instagramPost: String,
+    val tikTokPost: String,
+    val linkedInImageUrl: String,
+    val twitterImageUrl: String,
+    val instagramImageUrl: String,
+    val tikTokImageUrl: String,
+    val linkedInImagePrompt: String,
+    val twitterImagePrompt: String,
+    val instagramImagePrompt: String,
+    val tikTokImagePrompt: String,
+    val linkedInBestTime: String,
+    val twitterBestTime: String,
+    val instagramBestTime: String,
+    val tikTokBestTime: String,
+    val hookTip: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 data class ChatUiState(
     val sessions: List<ChatSession> = emptyList(),
     val currentSessionId: String = "",
@@ -348,15 +375,32 @@ data class ChatUiState(
     // 7. Cross-Platform Social Media Content state
     val socialIdea: String = "",
     val socialTone: String = "Professional",
+    val socialGoal: String = "Awareness & Reach",
+    val socialAudience: String = "",
+    val socialOutputLanguage: String = "Auto",
+    val socialIncludeHashtags: Boolean = true,
+    val socialIncludeEmojis: Boolean = true,
+    val socialSelectedPlatforms: Set<String> = setOf("LinkedIn", "Twitter", "Instagram", "TikTok"),
     val socialLinkedInPost: String = "",
     val socialTwitterPost: String = "",
     val socialInstagramPost: String = "",
+    val socialTikTokPost: String = "",
     val socialLinkedInImageUrl: String = "",
     val socialTwitterImageUrl: String = "",
     val socialInstagramImageUrl: String = "",
+    val socialTikTokImageUrl: String = "",
     val socialLinkedInImagePrompt: String = "",
     val socialTwitterImagePrompt: String = "",
     val socialInstagramImagePrompt: String = "",
+    val socialTikTokImagePrompt: String = "",
+    val socialLinkedInBestTime: String = "",
+    val socialTwitterBestTime: String = "",
+    val socialInstagramBestTime: String = "",
+    val socialTikTokBestTime: String = "",
+    val socialHookTip: String = "",
+    val socialGeneratingImageForPlatform: String? = null,
+    val socialRefiningPlatform: String? = null,
+    val socialRecentCampaigns: List<SocialCampaignSnapshot> = emptyList(),
     val socialIsLoading: Boolean = false,
 
     // 9. Socratic AI Math Tutor state
@@ -6011,7 +6055,7 @@ class ChatViewModel(
     fun solveMathProblem(problemTextFallback: String = "", customLoadPresetJson: String = "") {
         val bitmap = _uiState.value.mathSelectedBitmap
         if (bitmap == null && problemTextFallback.isBlank() && customLoadPresetJson.isBlank()) {
-            _uiState.update { it.copy(mathError = "Please capture/select an image or enter a mathematical problem first!") }
+            _uiState.update { it.copy(mathError = "Please capture/select an image or enter an academic problem first!") }
             return
         }
 
@@ -6019,7 +6063,7 @@ class ChatViewModel(
             _uiState.update { it.copy(
                 mathIsLoading = true,
                 mathError = "",
-                mathProblemOverview = "Analyzing mathematical constraints...",
+                mathProblemOverview = "Analyzing problem & academic context...",
                 mathSteps = emptyList(),
                 mathCurrentStepIndex = 0,
                 mathConceptExplanation = "",
@@ -6064,21 +6108,21 @@ class ChatViewModel(
             val urlsMap = getActiveUrlsMap()
             val studentLevel = _uiState.value.mathStudentLevel
 
+            val langName = com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode).aiInstructionName
             val systemInstruction = """
-                You are a highly compassionate, patient Socratic Tutor (specializing in Math, Physics, and Chemistry).
+                You are a highly compassionate, expert Academic Socratic Tutor covering Mathematics, Statistics, Physics, Chemistry, Biology, Medicine, Computer Science, Economics, Accounting, Business, Law, History, Literature, Psychology, Philosophy, Geography, and Languages.
                 Analyze the study problem provided in the photo or text.
-                We want to support a Socratic learning journey. Do NOT just give the final answer.
-                Deconstruct the solution into clear, manageable steps.
-                For each step, provide a patient, conversational explanation tailored for a student at the "$studentLevel" level.
+                Support a Socratic learning journey in $langName (unless the question clearly uses another language, in which case match the question's language). Do NOT just jump straight to the final answer.
+                Deconstruct the solution into clear, manageable steps tailored for a student at the "$studentLevel" level.
                 Provide your response strictly in standard JSON format containing these exact properties:
-                - problemOverview: (String) summary of the calculus, algebra, physics, or chemistry problem
-                - steps: (Array of Objects) representing the sequential path to solve it. Each object must contain:
+                - problemOverview: (String) concise summary of the academic problem, context, and what is being asked
+                - steps: (Array of Objects) representing the sequential reasoning path to solve or analyze it. Each object must contain:
                   - stepIndex: (Int) starting from 1
-                  - stepTitle: (String) brief title of this step action (e.g. "Factor the Quadratic Equation")
-                  - mathematicalExpression: (String) the algebraic formula or expression resulting at this step
-                  - intuitiveExplanation: (String) a caring, encouraging explanation of the logic, avoiding jargon where possible
-                  - conceptKey: (String) the primary rule or conceptual tool used (e.g., "Chain Rule", "Product Rule", "U-Substitution")
-                Ensure you provide between 3 and 6 steps to completely solve the problem. Return ONLY valid JSON format.
+                  - stepTitle: (String) brief title of this step action (e.g. "Identify Supply & Demand Shifts" or "Apply the Chain Rule")
+                  - mathematicalExpression: (String) key formula, equation, pseudocode, timeline, thesis statement, or structured takeaway for this step
+                  - intuitiveExplanation: (String) a clear, encouraging explanation of the reasoning and logic
+                  - conceptKey: (String) the primary principle, theorem, theory, or framework used (e.g., "Chain Rule", "Price Elasticity", "Natural Selection", "Big-O Analysis", "Syllogism")
+                Provide between 3 and 6 steps to completely resolve the problem. Return ONLY valid JSON format.
             """.trimIndent()
 
             val prompt = if (problemTextFallback.isNotBlank()) {
@@ -6205,10 +6249,10 @@ class ChatViewModel(
             val queryToSend = if (customQuery.isBlank()) "Why did we do that?" else customQuery
 
             val prompt = """
-                We are in a Socratic tutoring session (Math, Physics, or Chemistry). 
+                We are in an Academic Solver Socratic tutoring session.
                 Active Problem: "${_uiState.value.mathProblemOverview}"
                 We are looking at Step ${index + 1}: "${activeStep.stepTitle}"
-                Step Output Formula: `$currentStepExpress`
+                Step Key Expression / Framework: `$currentStepExpress`
                 Step Primary Concept: `$currentStepConcept`
                 What we explained so far on this step: "$currentStepExplain"
 
@@ -6756,52 +6800,133 @@ class ChatViewModel(
     // ==========================================
     // CROSS-PLATFORM SOCIAL MEDIA CONTENT GENERATOR
     // ==========================================
-    fun generateSocialMediaContent(idea: String, tone: String) {
-        if (idea.trim().isBlank()) return
-        
+    fun generateSocialMediaContent(
+        idea: String,
+        tone: String,
+        goal: String = "Awareness & Reach",
+        audience: String = "",
+        outputLanguage: String = "Auto",
+        includeHashtags: Boolean = true,
+        includeEmojis: Boolean = true,
+        selectedPlatforms: Set<String> = setOf("LinkedIn", "Twitter", "Instagram", "TikTok")
+    ) {
+        val trimmedIdea = idea.trim()
+        if (trimmedIdea.isBlank()) return
+
+        val resolvedLanguageInstruction = when (outputLanguage) {
+            "English" -> "English"
+            "Bahasa Indonesia" -> "Indonesian (Bahasa Indonesia)"
+            else -> com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode).aiInstructionName
+        }
+
+        val activePlatforms = if (selectedPlatforms.isEmpty()) {
+            setOf("LinkedIn", "Twitter", "Instagram", "TikTok")
+        } else {
+            selectedPlatforms
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(
                 socialIsLoading = true,
-                socialIdea = idea,
+                socialIdea = trimmedIdea,
                 socialTone = tone,
+                socialGoal = goal,
+                socialAudience = audience.trim(),
+                socialOutputLanguage = outputLanguage,
+                socialIncludeHashtags = includeHashtags,
+                socialIncludeEmojis = includeEmojis,
+                socialSelectedPlatforms = activePlatforms,
                 socialLinkedInPost = "",
                 socialTwitterPost = "",
                 socialInstagramPost = "",
+                socialTikTokPost = "",
                 socialLinkedInImageUrl = "",
                 socialTwitterImageUrl = "",
                 socialInstagramImageUrl = "",
+                socialTikTokImageUrl = "",
                 socialLinkedInImagePrompt = "",
                 socialTwitterImagePrompt = "",
-                socialInstagramImagePrompt = ""
+                socialInstagramImagePrompt = "",
+                socialTikTokImagePrompt = "",
+                socialLinkedInBestTime = "",
+                socialTwitterBestTime = "",
+                socialInstagramBestTime = "",
+                socialTikTokBestTime = "",
+                socialHookTip = ""
             ) }
-            
+
+            val hashtagDirective = if (includeHashtags) {
+                "Include targeted, niche-relevant hashtags for each platform."
+            } else {
+                "Do NOT include any #hashtags in the post bodies."
+            }
+            val emojiDirective = if (includeEmojis) {
+                "Use tasteful, expressive emojis to improve scannability and hook impact."
+            } else {
+                "Do NOT use emojis; keep typography clean and text-only."
+            }
+            val audienceDirective = if (audience.isNotBlank()) {
+                "Target Audience: ${audience.trim()}."
+            } else {
+                "Target Audience: General modern digital audience & creators."
+            }
+
             val systemText = """
-                You are a professional cross-platform social media expert.
-                Analyze the provided idea and tone, then simultaneously draft three posts:
-                1. LinkedIn: Professional, long-form, highly structured markdown, clear paragraph spaces, and bullet points.
-                2. Twitter/X: Incredibly punchy, short, under 280 characters, carrying 1-2 powerful hashtags.
-                3. Instagram: Interactive, visually appealing caption, carrying 5-10 relevant hashtags.
-                
-                You must also suggest 2-3 precise search keywords (like "technology, futuristic, cyber") that describe the topic to display contextually relevant, beautiful imagery.
-                
-                You MUST return your response as a valid JSON object strictly conforming to this scheme:
+                You are an elite cross-platform social media strategist and viral copywriter.
+                Write all social post captions in $resolvedLanguageInstruction.
+                Campaign Goal: $goal.
+                Tone & Style: $tone.
+                $audienceDirective
+                $hashtagDirective
+                $emojiDirective
+
+                Simultaneously craft high-converting native drafts for:
+                1. LinkedIn: Thoughtful hook in line 1, clean spacing, scannable bullet insights, engaging closing question. Avoid raw markdown asterisks like ** if possible; use clean plain text/bullets.
+                2. Twitter/X: Ultra-punchy, conversational or insightful, strictly under 275 characters total.
+                3. Instagram: Scroll-stopping opening line, storytelling/value caption formatted for mobile, and save/share CTA.
+                4. TikTok / Reels: Short-form vertical video script formatted clearly with [HOOK 0-3s], [VALUE / STORY 3-20s], [CTA], plus a concise caption.
+
+                Also output:
+                - Rich English image generation prompts tailored to each platform's visual aesthetic (1.91:1 LinkedIn, 16:9 X, 4:5 Instagram, 9:16 TikTok cover).
+                - Best posting time recommendation per platform (short label, e.g., "Tue–Thu • 08:30 AM").
+                - One crisp actionable growth/hook tip in $resolvedLanguageInstruction.
+
+                Return ONLY a valid raw JSON object (no markdown fences) with these exact keys:
                 {
-                   "linkedin": "The LinkedIn post content here...",
-                   "twitter": "The Twitter/X post content here...",
-                   "instagram": "The Instagram post content here...",
-                   "keywords": "comma-separated keywords describing the topic",
-                   "image_prompt_linkedin": "Descriptive visual design prompt for LinkedIn image",
-                   "image_prompt_twitter": "Descriptive visual design prompt for Twitter/X image",
-                   "image_prompt_instagram": "Descriptive visual design prompt for Instagram image"
+                  "linkedin": "...",
+                  "twitter": "...",
+                  "instagram": "...",
+                  "tiktok": "...",
+                  "image_prompt_linkedin": "...",
+                  "image_prompt_twitter": "...",
+                  "image_prompt_instagram": "...",
+                  "image_prompt_tiktok": "...",
+                  "best_time_linkedin": "...",
+                  "best_time_twitter": "...",
+                  "best_time_instagram": "...",
+                  "best_time_tiktok": "...",
+                  "hook_tip": "..."
                 }
-                Ensure you only output the raw JSON object, without enclosing it in markdown code block wrappers (like ```json), so it can be parsed immediately.
             """.trimIndent()
-            
-            val prompt = "Generate social media posts for this core idea: \"$idea\" with a \"$tone\" tone."
-            
+
+            val prompt = "Create a multi-platform campaign for: \"$trimmedIdea\" (Goal: $goal, Tone: $tone, Platforms: ${activePlatforms.joinToString(", ")})."
             val keysMap = mapOf("OpenAI" to _uiState.value.openaiApiKey)
             val urlsMap = mapOf("OpenAI" to _uiState.value.openaiBaseUrl)
-            
+
+            var linkedinText = ""
+            var twitterText = ""
+            var instagramText = ""
+            var tiktokText = ""
+            var promptLinkedIn = ""
+            var promptTwitter = ""
+            var promptInstagram = ""
+            var promptTikTok = ""
+            var bestTimeLinkedIn = "Tue–Thu • 08:30"
+            var bestTimeTwitter = "Daily • 12:00 / 18:00"
+            var bestTimeInstagram = "Wed & Fri • 19:00"
+            var bestTimeTikTok = "Daily • 19:30–21:00"
+            var hookTip = ""
+
             try {
                 val output = repository.sendSimpleRequest(
                     prompt = prompt,
@@ -6811,7 +6936,7 @@ class ChatViewModel(
                     providerKeys = keysMap,
                     providerUrls = urlsMap
                 )
-                
+
                 var rawText = output.trim()
                 if (rawText.startsWith("```json")) {
                     rawText = rawText.substringAfter("```json")
@@ -6822,111 +6947,324 @@ class ChatViewModel(
                     rawText = rawText.substringBeforeLast("```")
                 }
                 rawText = rawText.trim()
-                
-                var linkedinText = ""
-                var twitterText = ""
-                var instagramText = ""
-                var searchKeywords = ""
-                var promptLinkedIn = ""
-                var promptTwitter = ""
-                var promptInstagram = ""
-                
+
+                val jsonStart = rawText.indexOf('{')
+                val jsonEnd = rawText.lastIndexOf('}')
+                if (jsonStart >= 0 && jsonEnd > jsonStart) {
+                    rawText = rawText.substring(jsonStart, jsonEnd + 1)
+                }
+
                 try {
                     val json = org.json.JSONObject(rawText)
                     linkedinText = json.optString("linkedin", "")
                     twitterText = json.optString("twitter", "")
                     instagramText = json.optString("instagram", "")
-                    searchKeywords = json.optString("keywords", "")
+                    tiktokText = json.optString("tiktok", "")
                     promptLinkedIn = json.optString("image_prompt_linkedin", "")
                     promptTwitter = json.optString("image_prompt_twitter", "")
                     promptInstagram = json.optString("image_prompt_instagram", "")
-                } catch (e: Exception) {
-                    // Fallback word-based parsing if JSON output is unstructured
-                    linkedinText = if (output.contains("linkedin", ignoreCase = true)) {
-                        output.substringAfter("linkedin", "").substringBefore("twitter", "").trim()
-                    } else {
-                        output
+                    promptTikTok = json.optString("image_prompt_tiktok", "")
+                    bestTimeLinkedIn = json.optString("best_time_linkedin", bestTimeLinkedIn).ifBlank { bestTimeLinkedIn }
+                    bestTimeTwitter = json.optString("best_time_twitter", bestTimeTwitter).ifBlank { bestTimeTwitter }
+                    bestTimeInstagram = json.optString("best_time_instagram", bestTimeInstagram).ifBlank { bestTimeInstagram }
+                    bestTimeTikTok = json.optString("best_time_tiktok", bestTimeTikTok).ifBlank { bestTimeTikTok }
+                    hookTip = json.optString("hook_tip", "")
+                } catch (_: Exception) {
+                    if (output.isNotBlank()) {
+                        linkedinText = output.trim()
                     }
-                    twitterText = if (output.contains("twitter", ignoreCase = true)) {
-                        output.substringAfter("twitter", "").substringBefore("instagram", "").trim()
-                    } else {
-                        "Stay updated on: $idea! #smart #news"
-                    }
-                    instagramText = if (output.contains("instagram", ignoreCase = true)) {
-                        output.substringAfter("instagram", "").trim()
-                    } else {
-                        "Amazing perspective on: $idea. Swipe left! #aesthetic"
-                    }
-                    searchKeywords = idea.split(" ").take(3).joinToString(",")
                 }
-                
-                // If parsing yielded empty strings, generate high-quality fallback content
-                if (linkedinText.isBlank()) {
-                    linkedinText = "**LinkedIn Draft on: $idea** ($tone Tone)\n\n" +
-                            "I'm thrilled to share some insights on this transformational topic. We need to look deep into $idea.\n\n" +
-                            "**Key Takeaways:**\n" +
-                            "• Industry benchmarks are shifting\n" +
-                            "• Leadership demands adaptability\n" +
-                            "• Implementation is where projects win\n\n" +
-                            "Join the conversation below! What's your perspective? #LinkedIn #Growth"
+            } catch (_: Exception) {
+                // Fall back to structured local campaign templates below
+            }
+
+            val isId = resolvedLanguageInstruction.contains("Indonesian", ignoreCase = true)
+            val tagsSuffix = if (includeHashtags) {
+                if (isId) "\n\n#Kreator #StrategiKonten #Pertumbuhan #Inspirasi" else "\n\n#CreatorEconomy #Growth #Strategy #Insights"
+            } else ""
+
+            if (linkedinText.isBlank()) {
+                linkedinText = if (isId) {
+                    "Banyak tim melewatkan hal terpenting saat membahas $trimmedIdea.\n\n" +
+                        "Setelah menguji pendekatan $goal dengan gaya $tone, berikut 3 poin kunci yang paling berdampak:\n" +
+                        "• Fokus pada masalah nyata audiens sebelum menawarkan fitur\n" +
+                        "• Bangun eksekusi bertahap agar hasil konsisten setiap minggu\n" +
+                        "• Ukur retensi dan percakapan, bukan sekadar impresi\n\n" +
+                        "Bagaimana pendekatan tim Anda terhadap $trimmedIdea saat ini?$tagsSuffix"
+                } else {
+                    "Most creators overlook the real leverage behind $trimmedIdea.\n\n" +
+                        "When optimizing for $goal in a $tone voice, three shifts make the biggest difference:\n" +
+                        "• Lead with a concrete pain point in the first two lines\n" +
+                        "• Turn complex workflows into repeatable weekly habits\n" +
+                        "• Measure saves and meaningful replies over vanity reach\n\n" +
+                        "What's your take on $trimmedIdea right now?$tagsSuffix"
                 }
-                if (twitterText.isBlank()) {
-                    twitterText = "**Twitter/X Draft on: $idea** ($tone Tone)\n\n" +
-                            "Let's be clear: $idea is completely changing the landscape. Those who move fast will win. Thoughts? #Marketing"
+            }
+            if (twitterText.isBlank()) {
+                twitterText = if (isId) {
+                    "Realitanya tentang $trimmedIdea: eksekusi konsisten selalu mengalahkan rencana sempurna. Mulai kecil, uji cepat, dan dengarkan audiens.$tagsSuffix"
+                } else {
+                    "Unpopular truth about $trimmedIdea: fast execution beats overthinking every time. Ship small, measure retention, iterate daily.$tagsSuffix"
+                }.take(275)
+            }
+            if (instagramText.isBlank()) {
+                instagramText = if (isId) {
+                    "Simpan postingan ini sebelum mulai membangun $trimmedIdea ✨\n\n" +
+                        "Seringkali kita fokus pada hasil akhir, padahal detail kecil di awal yang menentukan daya tarik audiens:\n" +
+                        "1. Hook visual yang jelas dalam 2 detik pertama\n" +
+                        "2. Cerita yang relevan dengan keseharian target audiens\n" +
+                        "3. Ajakan bertindak yang ringan namun spesifik\n\n" +
+                        "Bagikan ke teman tim kamu yang butuh ide ini!$tagsSuffix"
+                } else {
+                    "Save this before your next post on $trimmedIdea ✨\n\n" +
+                        "Great campaigns aren't loud—they're unmistakable. Focus on:\n" +
+                        "1. A scroll-stopping visual hook in the first 2 seconds\n" +
+                        "2. One clear takeaway your audience can apply today\n" +
+                        "3. A natural save/share trigger at the end\n\n" +
+                        "Send this to someone building right now!$tagsSuffix"
                 }
-                if (instagramText.isBlank()) {
-                    instagramText = "**Instagram Draft on: $idea** ($tone Tone)\n\n" +
-                            "Elevate your perspective of $idea. Every detail matters when building for the long-term.\n\n" +
-                            "• Design & Strategy\n" +
-                            "• Growth & Resilience\n\n" +
-                            "#Instagram #Aesthetic #Inspiration #Explore"
+            }
+            if (tiktokText.isBlank()) {
+                tiktokText = if (isId) {
+                    "[HOOK 0-3s]\n\"Stop scroll kalau kamu masih bingung soal $trimmedIdea!\"\n\n" +
+                        "[ISI 3-20s]\nTunjukkan 3 langkah cepat: (1) Masalah utama yang sering terjadi, (2) Cara praktis mengatasinya hari ini, (3) Contoh hasil nyatanya.\n\n" +
+                        "[CTA]\n\"Komen 'MAU' kalau ingin template lengkapnya & save video ini!\"$tagsSuffix"
+                } else {
+                    "[HOOK 0-3s]\n\"Here's what nobody tells you about $trimmedIdea.\"\n\n" +
+                        "[BODY 3-20s]\nShow the before-and-after contrast in 3 fast cuts: (1) Common mistake, (2) Smarter shift, (3) Tangible payoff.\n\n" +
+                        "[CTA]\n\"Save this for later and comment your biggest takeaway below!\"$tagsSuffix"
                 }
-                
-                val cleanKeywords = searchKeywords.replace(" ", "").trim()
-                
-                _uiState.update { it.copy(
+            }
+
+            if (promptLinkedIn.isBlank()) {
+                promptLinkedIn = "Clean editorial photography representing $trimmedIdea, modern workspace aesthetic, soft natural lighting, high contrast, ultra crisp composition"
+            }
+            if (promptTwitter.isBlank()) {
+                promptTwitter = "Bold minimalist tech editorial graphic illustrating $trimmedIdea, crisp geometric lighting, modern studio photography"
+            }
+            if (promptInstagram.isBlank()) {
+                promptInstagram = "Aesthetic lifestyle editorial photography for $trimmedIdea, warm color grading, magazine cover lighting, shallow depth of field"
+            }
+            if (promptTikTok.isBlank()) {
+                promptTikTok = "Dynamic vertical creator studio scene showcasing $trimmedIdea, vibrant rim lighting, cinematic portrait composition"
+            }
+            if (hookTip.isBlank()) {
+                hookTip = if (isId) {
+                    "Tip Hook: Buka kalimat pertama dengan kontras atau pertanyaan spesifik agar pembaca berhenti menggulir."
+                } else {
+                    "Hook Tip: Open with a sharp contrast or curiosity gap in the very first line to maximize scroll-stop rate."
+                }
+            }
+
+            val snapshot = SocialCampaignSnapshot(
+                idea = trimmedIdea,
+                tone = tone,
+                goal = goal,
+                audience = audience.trim(),
+                outputLanguage = outputLanguage,
+                linkedInPost = linkedinText,
+                twitterPost = twitterText,
+                instagramPost = instagramText,
+                tikTokPost = tiktokText,
+                linkedInImageUrl = "",
+                twitterImageUrl = "",
+                instagramImageUrl = "",
+                tikTokImageUrl = "",
+                linkedInImagePrompt = promptLinkedIn,
+                twitterImagePrompt = promptTwitter,
+                instagramImagePrompt = promptInstagram,
+                tikTokImagePrompt = promptTikTok,
+                linkedInBestTime = bestTimeLinkedIn,
+                twitterBestTime = bestTimeTwitter,
+                instagramBestTime = bestTimeInstagram,
+                tikTokBestTime = bestTimeTikTok,
+                hookTip = hookTip
+            )
+
+            _uiState.update { state ->
+                val updatedHistory = (listOf(snapshot) + state.socialRecentCampaigns
+                    .filterNot { it.idea.equals(trimmedIdea, ignoreCase = true) && it.tone == tone })
+                    .take(6)
+                state.copy(
                     socialIsLoading = false,
                     socialLinkedInPost = linkedinText,
                     socialTwitterPost = twitterText,
                     socialInstagramPost = instagramText,
-                    socialLinkedInImageUrl = "https://images.unsplash.com/featured/1200x630/?${cleanKeywords.ifBlank { "business" }},professional",
-                    socialTwitterImageUrl = "https://images.unsplash.com/featured/1200x675/?${cleanKeywords.ifBlank { "technology" }},growth",
-                    socialInstagramImageUrl = "https://images.unsplash.com/featured/1080x1350/?${cleanKeywords.ifBlank { "lifestyle" }},minimalist",
-                    socialLinkedInImagePrompt = promptLinkedIn.ifBlank { "Professional office context showing $idea" },
-                    socialTwitterImagePrompt = promptTwitter.ifBlank { "Fast tech graphic representing $idea" },
-                    socialInstagramImagePrompt = promptInstagram.ifBlank { "Aesthetically pleasing visual matching $idea" }
-                ) }
-                
-            } catch (e: Exception) {
-                // Return high-quality, professional fallback content template on exception
-                val fallbackKeywords = idea.split(" ").take(2).joinToString(",") { it.replace(Regex("[^a-zA-Z0-9]"), "") }
-                _uiState.update { it.copy(
-                    socialIsLoading = false,
-                    socialLinkedInPost = "**LinkedIn Draft on: $idea** ($tone Tone)\n\n" +
-                            "I've been reflecting heavily on the implications of $idea in our current industry landscape.\n\n" +
-                            "**Top 3 Actionable Strategies:**\n" +
-                            "1. **Framework Alignment**: Adapt modern structures early to prevent downstream architectural debt.\n" +
-                            "2. **Skill Density**: Focus on cross-functional training to amplify individual output.\n" +
-                            "3. **Strategic Patience**: Balance short-term rapid prototyping with long-term security.\n\n" +
-                            "How is your team responding to this? Let's discuss in the comments below! #Leadership #Efficiency",
-                    socialTwitterPost = "**Twitter/X Draft on: $idea** ($tone Tone)\n\n" +
-                            "The reality is simple: $idea is no longer optional. It's a strategic imperative.\n\n" +
-                            "Keep iterating. Keep refining. #GrowthMindset #Innovation",
-                    socialInstagramPost = "**Instagram Draft on: $idea** ($tone Tone)\n\n" +
-                            "Finding inspiration in the details of $idea. Every journey begins with a single bold concept.\n\n" +
-                            "• Craftsmanship\n" +
-                            "• Innovation\n" +
-                            "• Excellence\n\n" +
-                            "#Mindset #Aesthetic #CreativeLife #Studio #Excellence",
-                    socialLinkedInImageUrl = "https://images.unsplash.com/featured/1200x630/?${fallbackKeywords.ifBlank { "office" }},professional",
-                    socialTwitterImageUrl = "https://images.unsplash.com/featured/1200x675/?${fallbackKeywords.ifBlank { "growth" }},news",
-                    socialInstagramImageUrl = "https://images.unsplash.com/featured/1080x1350/?${fallbackKeywords.ifBlank { "creative" }},nature",
-                    socialLinkedInImagePrompt = "Professional corporate illustration of $idea",
-                    socialTwitterImagePrompt = "Clean vector graphic depicting $idea",
-                    socialInstagramImagePrompt = "Aesthetic flatlay photography for $idea"
-                ) }
+                    socialTikTokPost = tiktokText,
+                    socialLinkedInImagePrompt = promptLinkedIn,
+                    socialTwitterImagePrompt = promptTwitter,
+                    socialInstagramImagePrompt = promptInstagram,
+                    socialTikTokImagePrompt = promptTikTok,
+                    socialLinkedInBestTime = bestTimeLinkedIn,
+                    socialTwitterBestTime = bestTimeTwitter,
+                    socialInstagramBestTime = bestTimeInstagram,
+                    socialTikTokBestTime = bestTimeTikTok,
+                    socialHookTip = hookTip,
+                    socialRecentCampaigns = updatedHistory
+                )
             }
         }
+    }
+
+    fun updateSocialDraft(platformKey: String, newText: String) {
+        _uiState.update { state ->
+            when (platformKey) {
+                "LinkedIn" -> state.copy(socialLinkedInPost = newText)
+                "Twitter" -> state.copy(socialTwitterPost = newText)
+                "Instagram" -> state.copy(socialInstagramPost = newText)
+                "TikTok" -> state.copy(socialTikTokPost = newText)
+                else -> state
+            }
+        }
+    }
+
+    fun refineSocialDraft(platformKey: String, instruction: String) {
+        val currentState = _uiState.value
+        val currentDraft = when (platformKey) {
+            "LinkedIn" -> currentState.socialLinkedInPost
+            "Twitter" -> currentState.socialTwitterPost
+            "Instagram" -> currentState.socialInstagramPost
+            "TikTok" -> currentState.socialTikTokPost
+            else -> ""
+        }
+        if (currentDraft.isBlank() || currentState.socialRefiningPlatform != null) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(socialRefiningPlatform = platformKey) }
+            try {
+                val systemPrompt = """
+                    You are a senior social media editor.
+                    Rewrite ONLY the provided $platformKey draft following this instruction: "$instruction".
+                    Keep the same language as the draft unless asked to translate.
+                    ${if (platformKey == "Twitter") "Strictly keep the rewritten post under 275 characters." else ""}
+                    Return ONLY the final rewritten post text with no quotes or extra commentary.
+                """.trimIndent()
+                val refined = repository.sendSimpleRequest(
+                    prompt = currentDraft,
+                    systemText = systemPrompt,
+                    provider = "OpenAI",
+                    model = "gpt-4o-mini",
+                    providerKeys = mapOf("OpenAI" to currentState.openaiApiKey),
+                    providerUrls = mapOf("OpenAI" to currentState.openaiBaseUrl)
+                ).trim()
+
+                if (refined.isNotBlank() && !refined.startsWith("Failed", ignoreCase = true)) {
+                    updateSocialDraft(platformKey, refined)
+                }
+            } catch (_: Exception) {
+                // Keep existing draft safely on failure
+            } finally {
+                _uiState.update { it.copy(socialRefiningPlatform = null) }
+            }
+        }
+    }
+
+    fun generateSocialPlatformImage(
+        platformKey: String,
+        onTopUpRequired: () -> Unit
+    ) {
+        val currentState = _uiState.value
+        if (currentState.socialGeneratingImageForPlatform != null) return
+
+        val visualCost = 0.75
+        if (currentState.userTokens < visualCost) {
+            onTopUpRequired()
+            return
+        }
+
+        val prompt = when (platformKey) {
+            "LinkedIn" -> currentState.socialLinkedInImagePrompt
+            "Twitter" -> currentState.socialTwitterImagePrompt
+            "Instagram" -> currentState.socialInstagramImagePrompt
+            "TikTok" -> currentState.socialTikTokImagePrompt
+            else -> ""
+        }.ifBlank { "High quality editorial visual for ${currentState.socialIdea}" }
+
+        val fluxSize = when (platformKey) {
+            "LinkedIn", "Twitter" -> "landscape_16_9"
+            "Instagram" -> "portrait_4_3"
+            "TikTok" -> "portrait_16_9"
+            else -> "square_hd"
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(socialGeneratingImageForPlatform = platformKey) }
+            try {
+                val generatedUrl = repository.generateFalImage(
+                    prompt = prompt,
+                    endpointUrl = "fal-ai/flux/schnell",
+                    aspectRatio = fluxSize,
+                    fluxSchnellInput = com.example.data.FluxSchnellInput(
+                        imageSize = fluxSize,
+                        numImages = 1,
+                        numInferenceSteps = 4
+                    ),
+                    customBaseUrl = currentState.proxyBaseUrl
+                )
+                if (generatedUrl.isNotBlank()) {
+                    val savedPathOrUrl = saveBase64ImageToFileIfNeeded(generatedUrl)
+                    val nextTokens = (_uiState.value.userTokens - visualCost).coerceAtLeast(0.0)
+                    _uiState.update { state ->
+                        val updated = when (platformKey) {
+                            "LinkedIn" -> state.copy(socialLinkedInImageUrl = savedPathOrUrl)
+                            "Twitter" -> state.copy(socialTwitterImageUrl = savedPathOrUrl)
+                            "Instagram" -> state.copy(socialInstagramImageUrl = savedPathOrUrl)
+                            "TikTok" -> state.copy(socialTikTokImageUrl = savedPathOrUrl)
+                            else -> state
+                        }
+                        updated.copy(userTokens = nextTokens)
+                    }
+                    saveTokensToPrefs(nextTokens)
+                    logTokenUsage(
+                        featureType = "Social Studio Visual",
+                        detail = "$platformKey Artwork | Flux Schnell",
+                        tokenCost = visualCost
+                    )
+                    val imageEntity = com.example.data.db.GeneratedImageEntity(
+                        id = UUID.randomUUID().toString(),
+                        prompt = "$platformKey Social Visual: $prompt",
+                        imageUrl = savedPathOrUrl,
+                        style = "Social Studio",
+                        aspectRatio = fluxSize,
+                        timestamp = System.currentTimeMillis(),
+                        userEmail = activeUserScopeKey,
+                        model = "fal-ai/flux/schnell"
+                    )
+                    chatDao.insertGeneratedImage(imageEntity)
+                }
+            } catch (_: Exception) {
+                // Keep existing state; 0 credits charged on failure
+            } finally {
+                _uiState.update { it.copy(socialGeneratingImageForPlatform = null) }
+            }
+        }
+    }
+
+    fun restoreSocialCampaign(snapshot: SocialCampaignSnapshot) {
+        _uiState.update { it.copy(
+            socialIdea = snapshot.idea,
+            socialTone = snapshot.tone,
+            socialGoal = snapshot.goal,
+            socialAudience = snapshot.audience,
+            socialOutputLanguage = snapshot.outputLanguage,
+            socialLinkedInPost = snapshot.linkedInPost,
+            socialTwitterPost = snapshot.twitterPost,
+            socialInstagramPost = snapshot.instagramPost,
+            socialTikTokPost = snapshot.tikTokPost,
+            socialLinkedInImageUrl = snapshot.linkedInImageUrl,
+            socialTwitterImageUrl = snapshot.twitterImageUrl,
+            socialInstagramImageUrl = snapshot.instagramImageUrl,
+            socialTikTokImageUrl = snapshot.tikTokImageUrl,
+            socialLinkedInImagePrompt = snapshot.linkedInImagePrompt,
+            socialTwitterImagePrompt = snapshot.twitterImagePrompt,
+            socialInstagramImagePrompt = snapshot.instagramImagePrompt,
+            socialTikTokImagePrompt = snapshot.tikTokImagePrompt,
+            socialLinkedInBestTime = snapshot.linkedInBestTime,
+            socialTwitterBestTime = snapshot.twitterBestTime,
+            socialInstagramBestTime = snapshot.instagramBestTime,
+            socialTikTokBestTime = snapshot.tikTokBestTime,
+            socialHookTip = snapshot.hookTip
+        ) }
     }
 
     fun clearSocialMediaContent() {
@@ -6934,12 +7272,20 @@ class ChatViewModel(
             socialLinkedInPost = "",
             socialTwitterPost = "",
             socialInstagramPost = "",
+            socialTikTokPost = "",
             socialLinkedInImageUrl = "",
             socialTwitterImageUrl = "",
             socialInstagramImageUrl = "",
+            socialTikTokImageUrl = "",
             socialLinkedInImagePrompt = "",
             socialTwitterImagePrompt = "",
             socialInstagramImagePrompt = "",
+            socialTikTokImagePrompt = "",
+            socialLinkedInBestTime = "",
+            socialTwitterBestTime = "",
+            socialInstagramBestTime = "",
+            socialTikTokBestTime = "",
+            socialHookTip = "",
             socialIdea = ""
         ) }
     }

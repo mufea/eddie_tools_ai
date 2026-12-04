@@ -36,6 +36,8 @@ import java.io.InputStream
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.ThemedDropdownDefaults
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private data class VisionProviderOption(
     val id: String,
@@ -95,6 +97,7 @@ fun EddieVisionAnalyzerView(
     var modelDropdownExpanded by remember { mutableStateOf(false) }
     val isKeyboardVisible = WindowInsets.isImeVisible
     val scrollState = rememberScrollState()
+    val menuScope = rememberCoroutineScope()
 
     val activeProvider = remember(uiState.selectedVisionProvider) {
         when (uiState.selectedVisionProvider.trim().lowercase()) {
@@ -277,7 +280,10 @@ fun EddieVisionAnalyzerView(
                                         },
                                         onClick = {
                                             providerDropdownExpanded = false
-                                            onProviderChange(option.id)
+                                            menuScope.launch {
+                                                delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                                onProviderChange(option.id)
+                                            }
                                         }
                                     )
                                 }

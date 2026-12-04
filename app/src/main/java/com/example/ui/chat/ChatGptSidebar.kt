@@ -81,7 +81,8 @@ fun ChatGptSidebar(
     onOpenHelp: () -> Unit,
     onOpenAuth: () -> Unit,
     onSignOut: () -> Unit,
-    onCloseDrawer: () -> Unit
+    onCloseDrawer: () -> Unit,
+    isDrawerOpen: Boolean = true
 ) {
     val strings = LocalAppStrings.current
     val activeLanguage = LocalAppLanguage.current
@@ -94,11 +95,17 @@ fun ChatGptSidebar(
     fun dismissAccountMenuThen(closeDrawer: Boolean = true, action: () -> Unit) {
         showAccountMenu = false
         menuScope.launch {
-            delay(90)
+            delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
             if (closeDrawer) {
                 onCloseDrawer()
             }
             action()
+        }
+    }
+
+    LaunchedEffect(isDrawerOpen) {
+        if (!isDrawerOpen && showAccountMenu) {
+            showAccountMenu = false
         }
     }
 
@@ -651,6 +658,7 @@ fun ChatGptSidebar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 QuickDrawerChip(Icons.Default.AddCircle, strings.topUp, weight = 1f) {
+                    showAccountMenu = false
                     onOpenTopUp(); onCloseDrawer()
                 }
                 QuickDrawerChip(
@@ -660,15 +668,19 @@ fun ChatGptSidebar(
                     selected = activeTab == "token_history",
                     modifier = Modifier.testTag("sidebar_token_history_chip")
                 ) {
+                    showAccountMenu = false
                     onSelectTab("token_history"); onCloseDrawer()
                 }
                 QuickDrawerChip(Icons.Default.Star, strings.skin, weight = 0.85f) {
+                    showAccountMenu = false
                     onOpenThemeDialog(); onCloseDrawer()
                 }
                 QuickDrawerChip(Icons.Default.Info, strings.memory, weight = 1f) {
+                    showAccountMenu = false
                     onOpenMemories(); onCloseDrawer()
                 }
                 QuickDrawerChip(Icons.Default.FavoriteBorder, strings.savedTab, weight = 0.9f) {
+                    showAccountMenu = false
                     onOpenBookmarks(); onCloseDrawer()
                 }
             }
@@ -683,6 +695,7 @@ fun ChatGptSidebar(
                 Surface(
                     onClick = {
                         if (user == null) {
+                            showAccountMenu = false
                             onOpenAuth()
                             onCloseDrawer()
                         } else {
