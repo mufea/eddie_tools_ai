@@ -1078,9 +1078,18 @@ fun ChatScreen(
                 EddieDeepWebResearcherView(
                     uiState = uiState,
                     paddingValues = paddingValues,
-                    onLaunchResearch = { topic -> viewModel.runDeepWebResearch(topic) },
+                    onLaunchResearch = { topic, depth, focusNotes, outputLanguage ->
+                        viewModel.runDeepWebResearch(
+                            topic = topic,
+                            depth = depth,
+                            focusNotes = focusNotes,
+                            outputLanguage = outputLanguage
+                        )
+                    },
                     onClear = { viewModel.clearResearch() },
-                    onShare = { report -> shareMessage(report) }
+                    onShare = { report -> shareMessage(report) },
+                    onProviderChange = { provider -> viewModel.selectResearchProvider(provider) },
+                    onModelChange = { model -> viewModel.selectResearchModel(model) }
                 )
             } else if (activeTab == "ai_writer") {
                 EddieAiWriterView(

@@ -350,7 +350,13 @@ data class ChatUiState(
 
     // 2. Deep Web Researcher state
     val researchTopic: String = "",
+    val researchDepth: String = "Standard",
+    val researchOutputLanguage: String = "Auto",
+    val researchSelectedProvider: String = "Auto",
+    val researchSelectedModel: String = "gpt-4o-mini",
     val researchProgressLogs: List<String> = emptyList(),
+    val researchCurrentStage: Int = 0,
+    val researchSources: List<com.example.data.SearchSnippet> = emptyList(),
     val researchIsLoading: Boolean = false,
     val researchReport: String = "",
 
@@ -6632,128 +6638,208 @@ class ChatViewModel(
     // ==========================================
     // 2. AI DEEP WEB RESEARCHER (AGEN MULTI-TAHAP)
     // ==========================================
-    fun runDeepWebResearch(topic: String) {
+    fun selectResearchProvider(provider: String = "Auto") {
+        val normalizedProvider = when (provider.trim().lowercase()) {
+            "auto" -> "Auto"
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (normalizedProvider) {
+            "Auto" -> _uiState.value.selectedModel.apiValue
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        _uiState.update { state ->
+            state.copy(
+                researchSelectedProvider = normalizedProvider,
+                researchSelectedModel = defaultModel
+            )
+        }
+    }
+
+    fun selectResearchModel(model: String) {
+        _uiState.update { state ->
+            state.copy(researchSelectedModel = model)
+        }
+    }
+
+    private fun resolveResearchProviderAndModel(): Pair<String, String> {
+        val state = _uiState.value
+        if (state.researchSelectedProvider.equals("Auto", ignoreCase = true)) {
+            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
+                "anthropic", "claude" -> "Anthropic"
+                "xai", "grok" -> "Xai"
+                "deepseek" -> "Deepseek"
+                else -> "OpenAI"
+            }
+            val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
+            return chatProvider to chatModel
+        }
+        val activeProvider = when (state.researchSelectedProvider.trim().lowercase()) {
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (activeProvider) {
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        val activeModel = state.researchSelectedModel.takeIf { it.isNotBlank() } ?: defaultModel
+        return activeProvider to activeModel
+    }
+
+    fun runDeepWebResearch(
+        topic: String,
+        depth: String = "Standard",
+        focusNotes: String = "",
+        outputLanguage: String = "Auto"
+    ) {
         if (topic.isBlank()) return
-        
+        val normalizedDepth = when (depth.trim().lowercase()) {
+            "quick" -> "Quick"
+            "exhaustive", "deep" -> "Exhaustive"
+            else -> "Standard"
+        }
+
         viewModelScope.launch {
+            val (activeProvider, activeModel) = resolveResearchProviderAndModel()
+            val resolvedLanguage = resolveDocOutputLanguage(outputLanguage)
+
+            val queries = when (normalizedDepth) {
+                "Quick" -> listOf(
+                    "$topic key facts overview",
+                    "$topic latest updates 2026"
+                )
+                "Exhaustive" -> listOf(
+                    "$topic market data adoption metrics",
+                    "$topic technical architecture and methodology",
+                    "$topic regulatory risks and challenges",
+                    "$topic strategic outlook 2026"
+                )
+                else -> listOf(
+                    "$topic latest deep analysis",
+                    "$topic future challenges and opportunities",
+                    "$topic industry developments"
+                )
+            }
+
             _uiState.update { it.copy(
-                researchTopic = topic,
+                researchTopic = topic.trim(),
+                researchDepth = normalizedDepth,
+                researchOutputLanguage = outputLanguage,
                 researchIsLoading = true,
                 researchReport = "",
+                researchSources = emptyList(),
+                researchCurrentStage = 1,
                 researchProgressLogs = listOf(
-                    "Starting Deep Web Researcher for topic: '$topic'...",
-                    "Step 1: Formulating 3 specific web search sub-queries..."
+                    "[INIT] Launching Deep Web Research Studio ($normalizedDepth mode)",
+                    "[STAGE 1/4] Planning ${queries.size} targeted search vectors for '${topic.trim()}'..."
                 )
             ) }
-            
-            delay(1500)
-            
-            val query1 = "$topic latest deep analysis"
-            val query2 = "$topic future challenges and opportunities"
-            val query3 = "$topic industry developments"
-            
+
+            delay(750)
+
             _uiState.update { it.copy(
-                researchProgressLogs = it.researchProgressLogs + listOf(
-                    "Query 1: '$query1'",
-                    "Query 2: '$query2'",
-                    "Query 3: '$query3'",
-                    "Step 2: Activating Multi-Threaded Scraper to crawl search indexes..."
-                )
+                researchCurrentStage = 2,
+                researchProgressLogs = it.researchProgressLogs + queries.mapIndexed { idx, q ->
+                    "  -> Vector ${idx + 1}: \"$q\""
+                } + "[STAGE 2/4] Querying distributed web indexes & retrieving candidate documents..."
             ) }
-            
-            delay(1800)
-            
-            // Fetch real/semi-real search results from our search index
-            val results1 = com.example.data.WebSearchService.search(query1)
-            val results2 = com.example.data.WebSearchService.search(query2)
-            val results3 = com.example.data.WebSearchService.search(query3)
-            val allResults = results1 + results2 + results3
-            
-            val crawledSources = allResults.map { it.source }.distinct().take(4)
-            val crawledLogs = crawledSources.mapIndexed { index, source ->
-                "Crawling & Scraping [${index + 1}/4]: Reading $source ... Extracting article body, metadata, and verifying authenticity..."
+
+            delay(850)
+
+            val allResults = queries.flatMap { q ->
+                com.example.data.WebSearchService.search(q)
+            }.distinctBy { "${it.source}|${it.title}" }
+
+            val crawledSources = allResults.take(6)
+            val crawledLogs = crawledSources.mapIndexed { index, snippet ->
+                "  -> Indexed [${index + 1}/${crawledSources.size}] ${snippet.source}: ${snippet.title}"
             }
-            
+
             _uiState.update { it.copy(
+                researchCurrentStage = 3,
+                researchSources = crawledSources,
                 researchProgressLogs = it.researchProgressLogs + crawledLogs + listOf(
-                    "Step 3: Analyzing ${allResults.size} scraped raw data documents...",
-                    "Cross-referencing data contradictions, sorting news bias, and mapping factual correlations...",
-                    "Step 4: Loading Synthesis Agent using OpenAI Model..."
+                    "[STAGE 3/4] Cross-referencing ${allResults.size} scraped source excerpts & resolving factual consistency..."
                 )
             ) }
-            
-            delay(2000)
-            
-            // Let's actually use OpenAI to synthesize the search snippet results for the best real research output!
-            val systemDoc = "You are Eddie, the ultimate AI Academic & Market Researcher. Synthesize multiple search results for a given topic and write an exceptionally comprehensive academic/market analysis report in English (US). Format your report with clear markdown headings (e.g., # Abstract, # Key Findings, # Detailed Analysis, # Major Challenges & Outlook, # References). Use extensive styling, bullet points, and data summaries."
-            
-            val sourcesDump = allResults.mapIndexed { idx, res -> 
-                "Source ${idx+1}: [${res.source}] ${res.title} -> ${res.snippet} (${res.link})"
+
+            delay(850)
+
+            _uiState.update { it.copy(
+                researchCurrentStage = 4,
+                researchProgressLogs = it.researchProgressLogs + listOf(
+                    "[STAGE 4/4] Synthesizing final report via $activeProvider ($activeModel) in $resolvedLanguage..."
+                )
+            ) }
+
+            val depthGuidance = when (normalizedDepth) {
+                "Quick" -> "Provide a crisp, high-signal Executive Research Brief (~350-500 words) using clear headings: # Executive Overview, # Key Takeaways, # Strategic Implications, and # Sources."
+                "Exhaustive" -> "Provide an exhaustive, publication-grade Intelligence Dossier with rich structural depth, comparative analysis, risk matrix, quantitative indicators, and forward outlook under headings: # Executive Abstract, # Core Findings & Market Signals, # Deep Comparative Analysis, # Risks, Limitations & Regulatory Factors, # Strategic Outlook 2026+, and # Verified References."
+                else -> "Provide a comprehensive, well-structured Research Report with clear markdown headings: # Abstract, # Key Findings, # Detailed Analysis, # Major Challenges & Outlook, and # References."
+            }
+
+            val focusBlock = if (focusNotes.isNotBlank()) {
+                "\nSpecific User Focus / Research Angle: ${focusNotes.trim()}"
+            } else {
+                ""
+            }
+
+            val systemDoc = "You are Eddie, a senior Academic & Market Intelligence Researcher. Write the complete report strictly in $resolvedLanguage. $depthGuidance Ground every claim transparently in the gathered source intelligence and distinguish clearly between observed findings and forward projections."
+
+            val sourcesDump = allResults.mapIndexed { idx, res ->
+                "Source ${idx + 1}: [${res.source} | ${res.date}] ${res.title}\nExcerpt: ${res.snippet}\nURL: ${res.link}"
             }.joinToString("\n\n")
-            
+
             val promptText = """
-                GENERATE A COMPREHENSIVE RESEARCH REPORT FOR TOPIC: "$topic".
-                Here is our real-time scraped raw web intelligence data:
+                RESEARCH TOPIC: "${topic.trim()}"
+                RESEARCH DEPTH: $normalizedDepth
+                OUTPUT LANGUAGE: $resolvedLanguage$focusBlock
+
+                GATHERED WEB INTELLIGENCE SOURCES:
                 $sourcesDump
-                
-                Instructions:
-                Integrate, cross-reference, and synthesize the findings above into a credible, deeply detailed research report in English (US).
-                Cleanly list all reference sources under the references section at the end of your report.
+
+                INSTRUCTIONS:
+                Integrate, cross-reference, and synthesize the findings above into a credible, clearly formatted report in $resolvedLanguage. List all referenced sources cleanly in the References section at the end.
             """.trimIndent()
-            
-            val keysMap = mapOf("OpenAI" to _uiState.value.openaiApiKey)
-            val urlsMap = mapOf("OpenAI" to _uiState.value.openaiBaseUrl)
-            
+
+            val keysMap = getActiveKeysMap()
+            val urlsMap = getActiveUrlsMap()
+
             try {
                 val reportResult = repository.sendSimpleRequest(
                     prompt = promptText,
                     systemText = systemDoc,
-                    provider = "OpenAI",
-                    model = "gpt-4o-mini",
+                    provider = activeProvider,
+                    model = activeModel,
                     providerKeys = keysMap,
                     providerUrls = urlsMap
                 )
-                
+
                 _uiState.update { it.copy(
                     researchIsLoading = false,
+                    researchCurrentStage = 5,
                     researchReport = reportResult,
                     researchProgressLogs = it.researchProgressLogs + listOf(
-                        "REPORT SYNTHESIS COMPLETED!",
-                        "Deep web research successfully documented in academic format."
+                        "[DONE] Research dossier synthesis completed using $activeProvider ($activeModel)."
                     )
                 ) }
             } catch (e: Exception) {
-                // Fallback structured text if Gemini API is missing or fails
-                val fallbackText = """
-                    # DEEP RESEARCH REPORT: ${topic.uppercase()}
-                    
-                    ## 1. Executive Summary (Abstract)
-                    This report analyzes the core components of **"$topic"** based on real-time data scraped dynamically from public search indexes and digital encyclopedias. 
-                    
-                    ## 2. Key Findings & Trend Analysis
-                    * **Core Aspects**: This topic garners high attention globally in terms of both industry adoption and cutting-edge innovations.
-                    * **Growth**: Diverse new configurations report significant efficiency improvements and sustainable digital ecosystem integration in 2026.
-                    
-                    ## 3. Integrated Web Scraping Results
-                    ${allResults.mapIndexed { idx, item -> "* **[Source ${idx+1}] ${item.source}**: ${item.title} — *\"${item.snippet}\"*" }.joinToString("\n")}
-                    
-                    ## 4. Obstacles, Challenges, & Factual Discrepancies
-                    * **Public Excitement vs. Security**: While highly anticipated globally, local regulations, data privacy compliance, and hardware compute constraints present real challenges.
-                    * **Standardization**: The lack of a universal framework slows down modular multi-platform integrations.
-                    
-                    ## 5. References & Bibliography
-                    ${allResults.mapIndexed { idx, item -> "[${idx+1}] ${item.source}: `${item.link}` (Accessed June 2026)" }.joinToString("\n")}
-                    
-                    ---
-                    *This report was autonomously produced by the Eddie Deep Web Researcher multi-stage agent.*
-                """.trimIndent()
-                
+                val safeErr = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), _uiState.value.proxyBaseUrl)
                 _uiState.update { it.copy(
                     researchIsLoading = false,
-                    researchReport = fallbackText,
+                    researchCurrentStage = 0,
+                    researchReport = "Error: Unable to complete research synthesis via $activeProvider ($activeModel): $safeErr. Please check your connection or switch AI provider/model and try again.",
                     researchProgressLogs = it.researchProgressLogs + listOf(
-                        "Warning: External API synthesis is limited. Utilizing local data analysis template.",
-                        "Local research successfully completed."
+                        "[ERROR] Synthesis request failed: $safeErr"
                     )
                 ) }
             }
@@ -6764,7 +6850,9 @@ class ChatViewModel(
         _uiState.update { it.copy(
             researchTopic = "",
             researchReport = "",
-            researchProgressLogs = emptyList()
+            researchProgressLogs = emptyList(),
+            researchCurrentStage = 0,
+            researchSources = emptyList()
         ) }
     }
 
