@@ -529,16 +529,20 @@ fun EddieAiWriterView(
                         // Generative Actions
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             OutlinedButton(
                                 onClick = { selectedTemplate = null },
                                 shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(1f)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Back")
+                                Text("Back", maxLines = 1, softWrap = false)
                             }
 
                             Button(
@@ -555,11 +559,14 @@ fun EddieAiWriterView(
                                     onGenerate(finalPrompt, template.systemPrompt)
                                 },
                                 shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(2f)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Generate Text")
+                                Text("Generate Text", maxLines = 1, softWrap = false)
                             }
                         }
                     }

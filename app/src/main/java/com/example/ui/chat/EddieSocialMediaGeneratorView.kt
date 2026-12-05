@@ -151,7 +151,12 @@ fun EddieSocialMediaGeneratorView(
         listOf(
             "Auto" to (if (isIndonesian) "Otomatis" else "Auto"),
             "Bahasa Indonesia" to "Indonesia",
-            "English" to "English"
+            "English" to "English",
+            "Mandarin" to "Mandarin",
+            "Hindi" to "Hindi",
+            "Spanish" to "Spanish",
+            "Arabic" to (if (isIndonesian) "Arab" else "Arabic"),
+            "French" to "French"
         )
     }
 
@@ -1179,24 +1184,30 @@ fun EddieSocialMediaGeneratorView(
                             }
                         )
 
-                        Row(
+                        Text(
+                            text = if (isIndonesian) "Bahasa Output" else "Output Language",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             outputLanguageOptions.forEach { (key, label) ->
                                 val isSel = selectedOutputLanguage == key
                                 Surface(
                                     modifier = Modifier
-                                        .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
-                                        .clickable { selectedOutputLanguage = key },
+                                        .clickable { selectedOutputLanguage = key }
+                                        .testTag("social_language_${key.lowercase().replace(" ", "_")}"),
                                     shape = RoundedCornerShape(10.dp),
                                     color = if (isSel) MaterialTheme.colorScheme.secondaryContainer
                                     else MaterialTheme.colorScheme.surfaceContainerLow,
                                     border = BorderStroke(
-                                        1.dp,
-                                        if (isSel) MaterialTheme.colorScheme.primary
+                                        width = if (isSel) 1.5.dp else 1.dp,
+                                        color = if (isSel) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                                     )
                                 ) {
@@ -1207,10 +1218,7 @@ fun EddieSocialMediaGeneratorView(
                                         ),
                                         color = if (isSel) MaterialTheme.colorScheme.onSecondaryContainer
                                         else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier
-                                            .padding(vertical = 9.dp)
-                                            .fillMaxWidth(),
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                                     )
                                 }
                             }

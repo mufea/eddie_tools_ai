@@ -313,6 +313,10 @@ data class ChatUiState(
     val docSelectedUri: android.net.Uri? = null,
     val docSelectedName: String = "",
     val docContentText: String = "",
+    val docMetaInfo: String = "",
+    val docOutputLanguage: String = "Auto",
+    val docSelectedProvider: String = "Auto",
+    val docSelectedModel: String = "gpt-4o-mini",
     val docSummaryResult: String = "",
     val docIsLoading: Boolean = false,
     val docQaAnswer: String = "",
@@ -6363,17 +6367,88 @@ class ChatViewModel(
     }
 
     // 3. Document Intelligence
-    fun selectDocument(uri: android.net.Uri?, name: String, content: String) {
+    fun selectDocument(uri: android.net.Uri?, name: String, content: String, metaInfo: String = "") {
         _uiState.update { it.copy(
             docSelectedUri = uri,
             docSelectedName = name,
             docContentText = content,
+            docMetaInfo = metaInfo,
             docSummaryResult = "",
             docQaAnswer = ""
         )}
     }
+
+    private fun resolveDocOutputLanguage(outputLanguage: String): String {
+        return when (outputLanguage) {
+            "English" -> "English (US)"
+            "Bahasa Indonesia" -> "Indonesian (Bahasa Indonesia)"
+            "Mandarin" -> "Mandarin Chinese (简体中文)"
+            "Hindi" -> "Hindi (हिन्दी)"
+            "Spanish" -> "Spanish (Español)"
+            "Arabic", "Arab" -> "Arabic (العربية)"
+            "French" -> "French (Français)"
+            else -> com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode).aiInstructionName
+        }
+    }
     
-    fun summarizeDocument(style: String) {
+    fun selectDocProvider(provider: String = "Auto") {
+        val normalizedProvider = when (provider.trim().lowercase()) {
+            "auto" -> "Auto"
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (normalizedProvider) {
+            "Auto" -> _uiState.value.selectedModel.apiValue
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        _uiState.update { state ->
+            state.copy(
+                docSelectedProvider = normalizedProvider,
+                docSelectedModel = defaultModel
+            )
+        }
+    }
+
+    fun selectDocModel(model: String) {
+        _uiState.update { state ->
+            state.copy(docSelectedModel = model)
+        }
+    }
+
+    private fun resolveDocProviderAndModel(): Pair<String, String> {
+        val state = _uiState.value
+        if (state.docSelectedProvider.equals("Auto", ignoreCase = true)) {
+            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
+                "anthropic", "claude" -> "Anthropic"
+                "xai", "grok" -> "Xai"
+                "deepseek" -> "Deepseek"
+                else -> "OpenAI"
+            }
+            val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
+            return chatProvider to chatModel
+        }
+        val activeProvider = when (state.docSelectedProvider.trim().lowercase()) {
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (activeProvider) {
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        val activeModel = state.docSelectedModel.takeIf { it.isNotBlank() } ?: defaultModel
+        return activeProvider to activeModel
+    }
+
+    fun summarizeDocument(style: String, outputLanguage: String = "Auto") {
         val content = _uiState.value.docContentText
         if (content.isBlank()) {
             _uiState.update { it.copy(docSummaryResult = "Warning: No document content available for analysis. Make sure the file was read correctly or contains text.") }
@@ -6381,14 +6456,21 @@ class ChatViewModel(
         }
         
         viewModelScope.launch {
-            _uiState.update { it.copy(docIsLoading = true, docSummaryResult = "") }
+            _uiState.update { it.copy(
+                docIsLoading = true,
+                docOutputLanguage = outputLanguage,
+                docSummaryResult = ""
+            ) }
             
             val promptStyle = when (style) {
-                "bullet" -> "Key Bullet Points"
-                "concise" -> "Executive Summary"
-                "deep" -> "In-Depth & Comprehensive Analysis"
+                "bullet" -> "Key Takeaways & Structured Bullet Points (clear headline + concise scannable bullets)"
+                "concise" -> "Executive Brief (1-2 crisp paragraphs capturing the thesis, key facts, and conclusion)"
+                "deep" -> "In-Depth & Comprehensive Analysis (themes, supporting evidence, quantitative figures, and implications)"
+                "action" -> "Action Items & Decisions (next steps, action owners if stated, deadlines, and open risks)"
+                "study" -> "Study & Revision Notes (core definitions, key concepts, formulas/facts, and quick review points)"
                 else -> "Standard Summary"
             }
+            val resolvedLanguage = resolveDocOutputLanguage(outputLanguage)
             
             val maxDocChars = 30000
             val preparedContent = if (content.length > maxDocChars) {
@@ -6396,21 +6478,18 @@ class ChatViewModel(
             } else {
                 content
             }
-            val prompt = "Please summarize the following document content in English (US) using the style format: $promptStyle.\n\nDocument Content:\n$preparedContent"
+            val prompt = "Please summarize the following document content in $resolvedLanguage using the format: $promptStyle.\n\nDocument Content:\n$preparedContent"
             
-            val keysMap = mapOf(
-                "OpenAI" to _uiState.value.openaiApiKey
-            )
-            val urlsMap = mapOf(
-                "OpenAI" to _uiState.value.openaiBaseUrl
-            )
+            val (activeProvider, activeModel) = resolveDocProviderAndModel()
+            val keysMap = getActiveKeysMap()
+            val urlsMap = getActiveUrlsMap()
             
             try {
                 val result = repository.sendSimpleRequest(
                     prompt = prompt,
-                    systemText = "You are Eddie, a Document Intelligence expert and smart text analyst. Provide an accurate, informative, and well-structured summary matching the requested style in English (US).",
-                    provider = "OpenAI",
-                    model = "gpt-4o-mini",
+                    systemText = "You are Eddie, a senior Document Intelligence analyst. Write the summary strictly in $resolvedLanguage, matching the requested format ($promptStyle) with high factual accuracy based solely on the provided document.",
+                    provider = activeProvider,
+                    model = activeModel,
                     providerKeys = keysMap,
                     providerUrls = urlsMap
                 )
@@ -6429,7 +6508,7 @@ class ChatViewModel(
         }
     }
     
-    fun askDocumentQuestion(question: String) {
+    fun askDocumentQuestion(question: String, outputLanguage: String = "Auto") {
         val content = _uiState.value.docContentText
         if (content.isBlank()) {
             _uiState.update { it.copy(docQaAnswer = "Warning: Please load a document file first.") }
@@ -6438,8 +6517,17 @@ class ChatViewModel(
         if (question.isBlank()) return
         
         viewModelScope.launch {
-            _uiState.update { it.copy(docQaIsLoading = true, docQaAnswer = "") }
+            _uiState.update { it.copy(
+                docQaIsLoading = true,
+                docOutputLanguage = outputLanguage,
+                docQaAnswer = ""
+            ) }
             
+            val resolvedLanguage = if (outputLanguage == "Auto") {
+                "the same language as the user's question (or ${com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode).aiInstructionName} if ambiguous)"
+            } else {
+                resolveDocOutputLanguage(outputLanguage)
+            }
             val maxDocChars = 30000
             val preparedContent = if (content.length > maxDocChars) {
                 content.take(maxDocChars) + "\n\n[Note: Document content truncated at $maxDocChars of ${content.length} total characters.]"
@@ -6448,19 +6536,16 @@ class ChatViewModel(
             }
             val prompt = "Based on the following document content, please answer the user's question accurately, objectively, and honestly based on the data in the document.\nQuestion: $question\n\nDocument Content:\n$preparedContent"
             
-            val keysMap = mapOf(
-                "OpenAI" to _uiState.value.openaiApiKey
-            )
-            val urlsMap = mapOf(
-                "OpenAI" to _uiState.value.openaiBaseUrl
-            )
+            val (activeProvider, activeModel) = resolveDocProviderAndModel()
+            val keysMap = getActiveKeysMap()
+            val urlsMap = getActiveUrlsMap()
             
             try {
                 val result = repository.sendSimpleRequest(
                     prompt = prompt,
-                    systemText = "You are Eddie, an interactive document Q&A assistant. Answer in a friendly, detailed, and accurate manner in English (US), referring only to the provided document content.",
-                    provider = "OpenAI",
-                    model = "gpt-4o-mini",
+                    systemText = "You are Eddie, an interactive document Q&A analyst. Answer clearly and accurately in $resolvedLanguage, referring strictly to the provided document content. If a detail is missing from the document, state that explicitly.",
+                    provider = activeProvider,
+                    model = activeModel,
                     providerKeys = keysMap,
                     providerUrls = urlsMap
                 )
@@ -6888,6 +6973,11 @@ class ChatViewModel(
         val resolvedLanguageInstruction = when (outputLanguage) {
             "English" -> "English"
             "Bahasa Indonesia" -> "Indonesian (Bahasa Indonesia)"
+            "Mandarin" -> "Mandarin Chinese (简体中文)"
+            "Hindi" -> "Hindi (हिन्दी)"
+            "Spanish" -> "Spanish (Español)"
+            "Arabic", "Arab" -> "Arabic (العربية)"
+            "French" -> "French (Français)"
             else -> com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode).aiInstructionName
         }
 

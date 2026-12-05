@@ -1035,17 +1035,19 @@ fun ChatScreen(
                 EddieDocumentIntelligenceView(
                     uiState = uiState,
                     paddingValues = paddingValues,
-                    onDocumentLoaded = { uri, name, content ->
-                        viewModel.selectDocument(uri, name, content)
+                    onDocumentLoaded = { uri, name, content, metaInfo ->
+                        viewModel.selectDocument(uri, name, content, metaInfo)
                     },
-                    onSummarizeClick = { style ->
-                        viewModel.summarizeDocument(style)
+                    onSummarizeClick = { style, outputLanguage ->
+                        viewModel.summarizeDocument(style, outputLanguage)
                     },
-                    onAskQuestionClick = { q ->
-                        viewModel.askDocumentQuestion(q)
+                    onAskQuestionClick = { q, outputLanguage ->
+                        viewModel.askDocumentQuestion(q, outputLanguage)
                     },
                     onCopyText = { text -> copyToClipboard(text) },
-                    onShareText = { text -> shareMessage(text) }
+                    onShareText = { text -> shareMessage(text) },
+                    onProviderChange = { provider -> viewModel.selectDocProvider(provider) },
+                    onModelChange = { model -> viewModel.selectDocModel(model) }
                 )
             } else if (activeTab == "math_tutor") {
                 EddieMathScienceSolverView(
@@ -1430,7 +1432,7 @@ fun ChatScreen(
                         )
                         Text(
                             text = "• Chat Assistant: Natural conversations with speech input, real-time audio playback, and multi-model intelligence.\n" +
-                                   "• AI Document & PDF Analyzer: In-depth document inspection, multi-page summarization, and key insight extraction.\n" +
+                                   "• Document Intelligence Studio: In-depth document inspection (PDF, DOCX, XLSX, PPTX, TXT), multi-mode summarization, and grounded Q&A.\n" +
                                    "• AI Vision Analyzer: Visual question answering, image inspection, and optical intelligence.\n" +
                                    "• Creative Studio: Image Studio, Video Studio, Code Studio, Music Studio, Copywriter, and Social Studio.",
                             style = MaterialTheme.typography.bodySmall,
