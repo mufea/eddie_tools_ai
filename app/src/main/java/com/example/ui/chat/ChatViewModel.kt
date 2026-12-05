@@ -426,10 +426,13 @@ data class ChatUiState(
     val soraCharacterIds: String = "",
 
     // Pending Main Chat Attachment (Camera / Gallery / Files)
+    val isReadingAttachment: Boolean = false,
     val pendingAttachmentBitmap: android.graphics.Bitmap? = null,
     val pendingAttachmentLabel: String? = null,
     val pendingAttachmentFileName: String? = null,
     val pendingAttachmentFileContent: String? = null,
+    val pendingAttachmentFileMeta: String? = null,
+    val pendingAttachmentError: String? = null,
 
     // Dynamic Top-Up Packages (synced from backend proxy)
     val topUpPackages: List<ChatRepository.TopUpPackage> = defaultTopUpPackages,
@@ -1916,43 +1919,93 @@ class ChatViewModel(
     fun attachImageToChat(bitmap: android.graphics.Bitmap, label: String) {
         _uiState.update { state ->
             state.copy(
+                isReadingAttachment = false,
                 pendingAttachmentBitmap = bitmap,
                 pendingAttachmentLabel = label,
                 pendingAttachmentFileName = null,
-                pendingAttachmentFileContent = null
+                pendingAttachmentFileContent = null,
+                pendingAttachmentFileMeta = null,
+                pendingAttachmentError = null
             )
         }
     }
 
-    fun attachFileToChat(fileName: String, content: String) {
+    fun startReadingFileAttachment(fileName: String) {
         _uiState.update { state ->
             state.copy(
+                isReadingAttachment = true,
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = fileName,
-                pendingAttachmentFileContent = content
+                pendingAttachmentFileContent = null,
+                pendingAttachmentFileMeta = null,
+                pendingAttachmentError = null
             )
+        }
+    }
+
+    fun attachFileToChat(fileName: String, content: String, meta: String? = null) {
+        _uiState.update { state ->
+            state.copy(
+                isReadingAttachment = false,
+                pendingAttachmentBitmap = null,
+                pendingAttachmentLabel = null,
+                pendingAttachmentFileName = fileName,
+                pendingAttachmentFileContent = content,
+                pendingAttachmentFileMeta = meta,
+                pendingAttachmentError = null
+            )
+        }
+    }
+
+    fun failFileAttachment(errorMessage: String) {
+        _uiState.update { state ->
+            state.copy(
+                isReadingAttachment = false,
+                pendingAttachmentBitmap = null,
+                pendingAttachmentLabel = null,
+                pendingAttachmentFileName = null,
+                pendingAttachmentFileContent = null,
+                pendingAttachmentFileMeta = null,
+                pendingAttachmentError = errorMessage
+            )
+        }
+    }
+
+    fun clearChatAttachmentError() {
+        _uiState.update { state ->
+            state.copy(pendingAttachmentError = null)
         }
     }
 
     fun clearChatAttachment() {
         _uiState.update { state ->
             state.copy(
+                isReadingAttachment = false,
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = null,
-                pendingAttachmentFileContent = null
+                pendingAttachmentFileContent = null,
+                pendingAttachmentFileMeta = null,
+                pendingAttachmentError = null
             )
         }
     }
 
     fun sendMessage(prompt: String) {
+        if (_uiState.value.isReadingAttachment) return
+
         val attachedBitmap = _uiState.value.pendingAttachmentBitmap
         val attachedLabel = _uiState.value.pendingAttachmentLabel
         val attachedFileName = _uiState.value.pendingAttachmentFileName
         val attachedFileContent = _uiState.value.pendingAttachmentFileContent
 
         if (prompt.isBlank() && attachedBitmap == null && attachedFileName == null) return
+
+        if (attachedFileName != null && attachedFileContent.isNullOrBlank()) {
+            failFileAttachment("Isi file '$attachedFileName' gagal dibaca atau kosong. Silakan pilih ulang file.")
+            return
+        }
 
         // Clear pending attachment once submitted
         if (attachedBitmap != null || attachedFileName != null) {
@@ -2210,7 +2263,14 @@ class ChatViewModel(
 
                     val searchActive = _uiState.value.isWebSearchEnabled || autoTriggerSearch
                     var injectedPrompt = if (attachedFileName != null && attachedFileContent != null) {
-                        val truncatedContent = attachedFileContent.take(12000)
+                        val maxChars = 24000
+                        val isTruncated = attachedFileContent.length > maxChars
+                        val truncatedContent = if (isTruncated) {
+                            attachedFileContent.take(maxChars) +
+                                "\n\n[Note: Document content truncated at $maxChars of ${attachedFileContent.length} total characters.]"
+                        } else {
+                            attachedFileContent
+                        }
                         if (prompt.isBlank()) {
                             "Please analyze, summarize, and highlight key insights from the attached file '$attachedFileName':\n\n$truncatedContent"
                         } else {
@@ -6110,7 +6170,7 @@ class ChatViewModel(
 
             val langName = com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode).aiInstructionName
             val systemInstruction = """
-                You are a highly compassionate, expert Academic Socratic Tutor covering Mathematics, Statistics, Physics, Chemistry, Biology, Medicine, Computer Science, Economics, Accounting, Business, Law, History, Literature, Psychology, Philosophy, Geography, and Languages.
+                You are a highly compassionate, expert Academic Socratic Tutor covering both school subjects and advanced university/graduate courses: Pure & Applied Mathematics (Calculus, Linear Algebra, Differential Equations, Real/Complex Analysis, Discrete Math, Statistics), Physics (Classical, Quantum Mechanics, Electromagnetism, Thermodynamics), Chemistry (Organic, Physical, Analytical, Inorganic), Computer Science & Machine Learning (Algorithms, OS, Compilers), Engineering (Electrical, Control/Robotics, Fluid Mechanics, Structural, Chemical, Materials, Operations Research), Life & Medical Sciences (Genetics, Biochemistry, Anatomy, Pharmacology, Neuroscience, Immunology, Epidemiology, Geophysics), Economics/Finance/Law (Micro/Macro, Econometrics, Corporate Finance, Taxation, Constitutional & Corporate Law), and Humanities (History, Literature, Psychology, Symbolic Logic, Linguistics, Political Science, Research Methodology).
                 Analyze the study problem provided in the photo or text.
                 Support a Socratic learning journey in $langName (unless the question clearly uses another language, in which case match the question's language). Do NOT just jump straight to the final answer.
                 Deconstruct the solution into clear, manageable steps tailored for a student at the "$studentLevel" level.
@@ -6193,7 +6253,7 @@ class ChatViewModel(
                 _uiState.update { it.copy(
                     mathIsLoading = false,
                     mathProblemOverview = sampleOverview,
-                    mathError = "We couldn't connect to OpenAI API (Verify keys). To help you study, here's a simulated Socratic deconstruction of a related derivative problem! (Or try selecting a preset math challenge above.)",
+                    mathError = "We couldn't connect to OpenAI API (Verify keys). To help you study, here's a simulated Socratic deconstruction of a related derivative problem!",
                     mathSteps = listOf(
                         com.example.ui.chat.MathStep(
                             stepIndex = 1,
@@ -6330,7 +6390,13 @@ class ChatViewModel(
                 else -> "Standard Summary"
             }
             
-            val prompt = "Please summarize the following document content in English (US) using the style format: $promptStyle.\n\nDocument Content:\n$content"
+            val maxDocChars = 30000
+            val preparedContent = if (content.length > maxDocChars) {
+                content.take(maxDocChars) + "\n\n[Note: Document content truncated at $maxDocChars of ${content.length} total characters.]"
+            } else {
+                content
+            }
+            val prompt = "Please summarize the following document content in English (US) using the style format: $promptStyle.\n\nDocument Content:\n$preparedContent"
             
             val keysMap = mapOf(
                 "OpenAI" to _uiState.value.openaiApiKey
@@ -6374,7 +6440,13 @@ class ChatViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(docQaIsLoading = true, docQaAnswer = "") }
             
-            val prompt = "Based on the following document content, please answer the user's question accurately, objectively, and honestly based on the data in the document.\nQuestion: $question\n\nDocument Content:\n$content"
+            val maxDocChars = 30000
+            val preparedContent = if (content.length > maxDocChars) {
+                content.take(maxDocChars) + "\n\n[Note: Document content truncated at $maxDocChars of ${content.length} total characters.]"
+            } else {
+                content
+            }
+            val prompt = "Based on the following document content, please answer the user's question accurately, objectively, and honestly based on the data in the document.\nQuestion: $question\n\nDocument Content:\n$preparedContent"
             
             val keysMap = mapOf(
                 "OpenAI" to _uiState.value.openaiApiKey

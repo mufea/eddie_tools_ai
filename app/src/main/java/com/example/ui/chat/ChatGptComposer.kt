@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -49,7 +50,11 @@ fun ChatGptComposer(
     attachedImageBitmap: Bitmap? = null,
     attachedImageLabel: String? = null,
     attachedFileName: String? = null,
+    attachedFileMeta: String? = null,
+    isReadingAttachment: Boolean = false,
+    attachmentError: String? = null,
     onClearAttachment: () -> Unit = {},
+    onClearAttachmentError: () -> Unit = {},
     onCameraClick: () -> Unit = {},
     onGalleryClick: () -> Unit = {},
     onFilesClick: () -> Unit = {}
@@ -91,8 +96,61 @@ fun ChatGptComposer(
             .imePadding()
             .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 12.dp)
     ) {
+        // File attachment read error banner
+        AnimatedVisibility(visible = !attachmentError.isNullOrBlank()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .testTag("attachment_error_banner"),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = strings.fileReadFailed,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.fileReadFailed,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Text(
+                            text = attachmentError.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                    IconButton(
+                        onClick = onClearAttachmentError,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("clear_attachment_error_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = strings.close,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // Pending attachment preview (Camera / Gallery / Files)
-        AnimatedVisibility(visible = attachedImageBitmap != null || attachedFileName != null) {
+        AnimatedVisibility(visible = attachedImageBitmap != null || attachedFileName != null || isReadingAttachment) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -131,7 +189,7 @@ fun ChatGptComposer(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    } else if (attachedFileName != null) {
+                    } else if (isReadingAttachment || attachedFileName != null) {
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -139,23 +197,37 @@ fun ChatGptComposer(
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
-                            ChatGptFileIcon(
-                                tint = MaterialTheme.colorScheme.primary,
-                                size = 22.dp
-                            )
+                            if (isReadingAttachment) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                ChatGptFileIcon(
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    size = 22.dp
+                                )
+                            }
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = attachedFileName,
+                                text = attachedFileName ?: strings.files,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = strings.fileAttached,
+                                text = if (isReadingAttachment) {
+                                    strings.readingFile
+                                } else {
+                                    attachedFileMeta ?: strings.fileAttached
+                                },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -433,7 +505,9 @@ fun ChatGptComposer(
                 }
 
                 // Far-right Voice Wave (Deep Teal Squircle) / Send Arrow Squircle
-                val canSend = inputText.isNotBlank() || attachedImageBitmap != null || attachedFileName != null
+                val hasTextOrAttachment = inputText.isNotBlank() || attachedImageBitmap != null || attachedFileName != null
+                val canSend = !isReadingAttachment && hasTextOrAttachment
+                val busyAction = isLoading || isReadingAttachment
                 Box(
                     modifier = Modifier
                         .padding(start = 2.dp, end = 2.dp)
@@ -441,12 +515,12 @@ fun ChatGptComposer(
                         .clip(RoundedCornerShape(12.dp))
                         .background(
                             when {
-                                isLoading -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                busyAction -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
                                 canSend -> MaterialTheme.colorScheme.primary
                                 else -> profEddieAccent
                             }
                         )
-                        .clickable(enabled = !isLoading) {
+                        .clickable(enabled = !busyAction) {
                             if (canSend) {
                                 onSend()
                             } else {
@@ -456,7 +530,7 @@ fun ChatGptComposer(
                         .testTag(if (canSend) "send_message_button" else "voice_mode_button"),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isLoading) {
+                    if (busyAction) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,

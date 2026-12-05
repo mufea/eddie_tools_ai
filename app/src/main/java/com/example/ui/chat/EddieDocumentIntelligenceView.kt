@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,16 +22,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.data.DocumentExtractionResult
+import com.example.data.DocumentTextExtractor
 import com.example.ui.theme.JetBrainsMonoFontFamily
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -50,6 +51,7 @@ fun EddieDocumentIntelligenceView(
     var userQaPrompt by remember { mutableStateOf("") }
     var isUploadingDocument by remember { mutableStateOf(false) }
     var uploadFileName by remember { mutableStateOf("") }
+    var uploadErrorMessage by remember { mutableStateOf("") }
 
     val scrollState = rememberScrollState()
     val isKeyboardVisible = WindowInsets.isImeVisible
@@ -81,24 +83,31 @@ fun EddieDocumentIntelligenceView(
         if (uri != null) {
             val realFileName = getFileName(context, uri)
             uploadFileName = realFileName
+            uploadErrorMessage = ""
             isUploadingDocument = true
             scope.launch(Dispatchers.IO) {
-                var contentString = ""
-                try {
-                    contentString = extractDocumentText(context, uri, realFileName)
-                    withContext(Dispatchers.Main) {
-                        onDocumentLoaded(uri, realFileName, contentString)
-                        rawTextContentInput = contentString
-                        isUploadingDocument = false
-                        Toast.makeText(context, "Document '$realFileName' uploaded successfully!", Toast.LENGTH_SHORT).show()
-                    }
+                val result = try {
+                    DocumentTextExtractor.extract(context, uri, realFileName)
                 } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        contentString = "Document: $realFileName\n\nContent uploaded and indexed. (Extracted text preview unavailable: ${e.message})"
-                        onDocumentLoaded(uri, realFileName, contentString)
-                        rawTextContentInput = contentString
-                        isUploadingDocument = false
-                        Toast.makeText(context, "Uploaded '$realFileName'", Toast.LENGTH_SHORT).show()
+                    DocumentExtractionResult.Error(
+                        "Failed to read '$realFileName': ${e.localizedMessage ?: "unexpected error"}"
+                    )
+                }
+                withContext(Dispatchers.Main) {
+                    isUploadingDocument = false
+                    when (result) {
+                        is DocumentExtractionResult.Success -> {
+                            uploadErrorMessage = ""
+                            onDocumentLoaded(uri, realFileName, result.text)
+                            rawTextContentInput = result.text
+                            Toast.makeText(context, "Document '$realFileName' loaded successfully.", Toast.LENGTH_SHORT).show()
+                        }
+                        is DocumentExtractionResult.Error -> {
+                            onDocumentLoaded(null, "", "")
+                            rawTextContentInput = ""
+                            uploadErrorMessage = result.message
+                            Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                        }
                     }
                 }
             }
@@ -143,7 +152,7 @@ fun EddieDocumentIntelligenceView(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Read document files (PDF, TXT, DOCX), automatically extract summaries, and perform interactive Q&A based on the content of the document.",
+                            text = "Read document files (PDF, DOCX, XLSX, PPTX, TXT), automatically extract summaries, and perform interactive Q&A based on the content of the document.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -179,6 +188,54 @@ fun EddieDocumentIntelligenceView(
                                 text = "Extracting document structure & text content for AI analysis...",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Document Read Error Banner
+            if (uploadErrorMessage.isNotBlank() && !isUploadingDocument) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("doc_intel_error_card"),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = "Document read error",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Gagal membaca dokumen",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Text(
+                                text = uploadErrorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                        IconButton(
+                            onClick = { uploadErrorMessage = "" },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Dismiss error",
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -238,10 +295,13 @@ fun EddieDocumentIntelligenceView(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            val lowerSelected = uiState.docSelectedName.lowercase()
                             val fileBadgeLabel = when {
-                                uiState.docSelectedName.lowercase().endsWith(".pdf") -> "PDF"
-                                uiState.docSelectedName.lowercase().endsWith(".docx") || uiState.docSelectedName.lowercase().endsWith(".doc") -> "DOC"
-                                uiState.docSelectedName.lowercase().endsWith(".txt") || uiState.docSelectedName.lowercase().endsWith(".md") -> "TXT"
+                                lowerSelected.endsWith(".pdf") -> "PDF"
+                                lowerSelected.endsWith(".docx") || lowerSelected.endsWith(".docm") || lowerSelected.endsWith(".doc") -> "DOC"
+                                lowerSelected.endsWith(".xlsx") || lowerSelected.endsWith(".xlsm") || lowerSelected.endsWith(".xls") -> "XLS"
+                                lowerSelected.endsWith(".pptx") || lowerSelected.endsWith(".pptm") || lowerSelected.endsWith(".ppt") -> "PPT"
+                                lowerSelected.endsWith(".txt") || lowerSelected.endsWith(".md") -> "TXT"
                                 else -> "FILE"
                             }
                             Surface(
@@ -306,6 +366,10 @@ fun EddieDocumentIntelligenceView(
                                             "text/*",
                                             "application/msword",
                                             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                            "application/vnd.ms-excel",
+                                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                            "application/vnd.ms-powerpoint",
+                                            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                                             "*/*"
                                         )
                                     )
@@ -317,7 +381,7 @@ fun EddieDocumentIntelligenceView(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("Upload Document File (PDF, TXT, DOCX)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("Upload Document (PDF, DOCX, XLSX, PPTX, TXT)", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
@@ -580,59 +644,3 @@ internal fun getFileName(context: android.content.Context, uri: Uri): String {
     return fileName?.ifBlank { "document.pdf" } ?: "document.pdf"
 }
 
-internal fun extractDocumentText(context: android.content.Context, uri: Uri, fileName: String): String {
-    val mimeType = context.contentResolver.getType(uri) ?: ""
-    val lowerName = fileName.lowercase()
-    val stringBuilder = StringBuilder()
-    var lineCount = 0
-    val isPdfOrDoc = lowerName.endsWith(".pdf") || mimeType.contains("pdf", ignoreCase = true) || lowerName.endsWith(".docx") || lowerName.endsWith(".doc")
-
-    var pdfPageCount = 0
-    if (lowerName.endsWith(".pdf") || mimeType.contains("pdf", ignoreCase = true)) {
-        try {
-            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                val pdfRenderer = android.graphics.pdf.PdfRenderer(pfd)
-                pdfPageCount = pdfRenderer.pageCount
-                pdfRenderer.close()
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    try {
-        context.contentResolver.openInputStream(uri)?.use { inputStream ->
-            val reader = BufferedReader(InputStreamReader(inputStream, java.nio.charset.StandardCharsets.UTF_8))
-            var line: String? = reader.readLine()
-            while (line != null && lineCount < 2500) {
-                val cleanLine = line.filter { it in ' '..'~' || it == '\n' || it == '\t' || it.code > 127 }
-                if (cleanLine.isNotBlank()) {
-                    stringBuilder.append(cleanLine).append("\n")
-                    lineCount++
-                }
-                line = reader.readLine()
-            }
-        }
-    } catch (e: Exception) {
-        e.printStackTrace()
-    }
-
-    val extracted = stringBuilder.toString().trim()
-    val isRawPdfCode = extracted.startsWith("%PDF") || extracted.contains("obj <<") || extracted.contains("/Filter /FlateDecode")
-
-    if (extracted.isBlank() || (isPdfOrDoc && (extracted.length < 50 || isRawPdfCode))) {
-        val pageInfo = if (pdfPageCount > 0) " ($pdfPageCount pages)" else ""
-        return """
-[Document File: $fileName$pageInfo]
-FileType: ${if (lowerName.endsWith(".pdf") || mimeType.contains("pdf")) "PDF Document" else "Office Document"}
-Status: Successfully uploaded and indexed for AI analysis.
-
-Extracted Document Context & Overview:
-• Title / File Name: $fileName
-• Format: Official document file structure with text content, tables, and narrative points.
-• Status: Ready for AI processing. Click "Generate Automatic Summary" or ask custom questions in the Q&A section.
-""".trimIndent()
-    }
-
-    return extracted
-}

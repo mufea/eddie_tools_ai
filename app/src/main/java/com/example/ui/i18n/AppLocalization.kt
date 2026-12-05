@@ -225,6 +225,8 @@ data class AppStrings(
     val askProfEddie: String,
     val imageReadyForEddie: String,
     val fileAttached: String,
+    val readingFile: String,
+    val fileReadFailed: String,
     val addAttachment: String,
     val camera: String,
     val gallery: String,

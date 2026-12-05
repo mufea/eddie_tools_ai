@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -61,46 +63,108 @@ fun EddieMathScienceSolverView(
     var manualInputProblem by remember { mutableStateOf("") }
     var customQuestionInput by remember { mutableStateOf("") }
     var selectedFaculty by remember { mutableStateOf("All") }
+    var subjectDropdownExpanded by remember { mutableStateOf(false) }
     var selectedSubject by remember { mutableStateOf("Mathematics & Calculus") }
-
-    val facultyCategories = remember(isIndonesian) {
-        listOf(
-            "All" to (if (isIndonesian) "Semua (18)" else "All (18)"),
-            "STEM" to "STEM",
-            "Life" to (if (isIndonesian) "Hayati & Bumi" else "Life & Earth"),
-            "Econ" to (if (isIndonesian) "Ekonomi & Hukum" else "Business & Law"),
-            "Hum" to (if (isIndonesian) "Humaniora & Bahasa" else "Humanities")
-        )
-    }
 
     val subjectsByFaculty = remember {
         listOf(
+            // STEM — Pure Math, Physics, Chemistry & Computer Science (16)
             "Mathematics & Calculus" to "STEM",
             "Algebra & Geometry" to "STEM",
+            "Linear Algebra & Differential Equations" to "STEM",
+            "Real & Complex Analysis" to "STEM",
+            "Discrete Math & Number Theory" to "STEM",
             "Statistics & Probability" to "STEM",
             "Physics & Mechanics" to "STEM",
+            "Quantum Mechanics & Relativity" to "STEM",
+            "Electromagnetism & Optics" to "STEM",
+            "Thermodynamics & Statistical Physics" to "STEM",
             "Chemistry" to "STEM",
+            "Organic & Physical Chemistry" to "STEM",
+            "Analytical & Inorganic Chemistry" to "STEM",
             "Computer Science & Algorithms" to "STEM",
+            "Data Structures & Machine Learning" to "STEM",
+            "Operating Systems & Compilers" to "STEM",
+
+            // Engineering — Hard University Engineering Disciplines (7)
+            "Electrical Circuits & Signal Processing" to "Eng",
+            "Control Systems & Robotics" to "Eng",
+            "Thermodynamics & Fluid Mechanics" to "Eng",
+            "Civil & Structural Engineering" to "Eng",
+            "Chemical & Process Engineering" to "Eng",
+            "Materials Science & Metallurgy" to "Eng",
+            "Operations Research & Optimization" to "Eng",
+
+            // Life & Health Sciences (9)
             "Biology & Genetics" to "Life",
-            "Earth Science & Geography" to "Life",
+            "Biochemistry & Molecular Biology" to "Life",
             "Medicine & Anatomy" to "Life",
+            "Pharmacology & Pathophysiology" to "Life",
+            "Neuroscience & Physiology" to "Life",
+            "Microbiology & Immunology" to "Life",
+            "Epidemiology & Biostatistics" to "Life",
+            "Earth Science & Geography" to "Life",
+            "Geology & Geophysics" to "Life",
+
+            // Economics, Finance & Law (9)
             "Economics (Micro & Macro)" to "Econ",
+            "Econometrics & Quantitative Methods" to "Econ",
             "Accounting & Finance" to "Econ",
+            "Corporate Finance & Derivatives" to "Econ",
+            "Taxation & Auditing" to "Econ",
             "Business & Management" to "Econ",
             "Law & Civics" to "Econ",
+            "Constitutional & International Law" to "Econ",
+            "Contract & Corporate Law" to "Econ",
+
+            // Humanities, Logic & Social Sciences (9)
             "History & World Affairs" to "Hum",
             "Literature & Essay Analysis" to "Hum",
             "Psychology & Sociology" to "Hum",
             "Philosophy & Logic" to "Hum",
-            "Foreign Languages & Grammar" to "Hum"
+            "Formal Symbolic Logic & Epistemology" to "Hum",
+            "Political Science & International Relations" to "Hum",
+            "Linguistics & Phonetics" to "Hum",
+            "Foreign Languages & Grammar" to "Hum",
+            "Research Methodology & Academic Writing" to "Hum"
         )
     }
 
-    val displayedSubjects = remember(selectedFaculty) {
+    val facultyCategories = remember(isIndonesian, subjectsByFaculty) {
+        val totalCount = subjectsByFaculty.size
+        val stemCount = subjectsByFaculty.count { it.second == "STEM" }
+        val engCount = subjectsByFaculty.count { it.second == "Eng" }
+        val lifeCount = subjectsByFaculty.count { it.second == "Life" }
+        val econCount = subjectsByFaculty.count { it.second == "Econ" }
+        val humCount = subjectsByFaculty.count { it.second == "Hum" }
+        listOf(
+            "All" to (if (isIndonesian) "Semua ($totalCount)" else "All ($totalCount)"),
+            "STEM" to "STEM ($stemCount)",
+            "Eng" to (if (isIndonesian) "Teknik ($engCount)" else "Engineering ($engCount)"),
+            "Life" to (if (isIndonesian) "Hayati & Medis ($lifeCount)" else "Life & Med ($lifeCount)"),
+            "Econ" to (if (isIndonesian) "Ekonomi & Hukum ($econCount)" else "Econ & Law ($econCount)"),
+            "Hum" to (if (isIndonesian) "Humaniora ($humCount)" else "Humanities ($humCount)")
+        )
+    }
+
+    val displayedSubjects = remember(selectedFaculty, subjectsByFaculty) {
         if (selectedFaculty == "All") {
-            subjectsByFaculty.map { it.first }
+            subjectsByFaculty
         } else {
-            subjectsByFaculty.filter { it.second == selectedFaculty }.map { it.first }
+            subjectsByFaculty.filter { it.second == selectedFaculty }
+        }
+    }
+
+    val facultyDisplayName: (String) -> String = remember(isIndonesian) {
+        { code ->
+            when (code) {
+                "STEM" -> "STEM"
+                "Eng" -> if (isIndonesian) "Teknik" else "Engineering"
+                "Life" -> if (isIndonesian) "Hayati & Medis" else "Life & Med"
+                "Econ" -> if (isIndonesian) "Ekonomi & Hukum" else "Econ & Law"
+                "Hum" -> if (isIndonesian) "Humaniora" else "Humanities"
+                else -> code
+            }
         }
     }
 
@@ -142,20 +206,6 @@ fun EddieMathScienceSolverView(
             onImageSelected(null, bitmap)
         }
     }
-
-    // Study challenge presets spanning all academic faculties
-    val challengePresets = listOf(
-        Triple("Calculus Derivative", "Find the derivative of f(x) = x · sin(x²)", "Mathematics & Calculus"),
-        Triple("Physics Projectile", "A projectile is launched at 30° with v0 = 20 m/s. Calculate max height and flight time (g = 9.8 m/s²).", "Physics & Mechanics"),
-        Triple("Chemistry Equilibrium", "Calculate the pH of 0.15 M acetic acid solution (CH₃COOH) with Ka = 1.8 × 10⁻⁵.", "Chemistry"),
-        Triple("Genetics Cross (Punnett)", "In pea plants, tall (T) is dominant over short (t). Predict phenotype & genotype ratios of Tt × Tt.", "Biology & Genetics"),
-        Triple("Algorithm Complexity", "Analyze time & space complexity (Big-O) of Merge Sort vs Quick Sort in average and worst cases.", "Computer Science & Algorithms"),
-        Triple("Price Elasticity", "When price rises from $10 to $12, quantity demanded drops from 500 to 420 units. Calculate price elasticity of demand.", "Economics (Micro & Macro)"),
-        Triple("Break-Even Point", "A company has fixed costs of $24,000, selling price $40/unit, and variable cost $25/unit. Find break-even units & revenue.", "Accounting & Finance"),
-        Triple("Conditional Probability", "A factory has two machines A (60% output, 2% defect) and B (40% output, 5% defect). Given a defective item, find P(from B).", "Statistics & Probability"),
-        Triple("Industrial Revolution", "Compare the economic and social causes of the First vs Second Industrial Revolution.", "History & World Affairs"),
-        Triple("Formal Logic Validity", "Evaluate the validity of: All A are B; Some C are A; therefore Some C are B.", "Philosophy & Logic")
-    )
 
     Column(
         modifier = Modifier
@@ -225,9 +275,9 @@ fun EddieMathScienceSolverView(
                         }
                         Text(
                             text = if (isIndonesian) {
-                                "Pemecah soal langkah demi langkah & tutor Socratic untuk Matematika, Sains, Komputer, Ekonomi, Hukum, dan Humaniora."
+                                "Pemecah soal langkah demi langkah & tutor Socratic untuk Matematika, Teknik, Fisika Kuantum, Medis, Ekonometrika, Hukum, dan Humaniora."
                             } else {
-                                "Step-by-step problem solver & Socratic tutor across STEM, Life Sciences, Business, Economics, Law, and Humanities."
+                                "Step-by-step problem solver & Socratic tutor across STEM, Engineering, Medicine, Econometrics, Law, and Humanities."
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -243,14 +293,17 @@ fun EddieMathScienceSolverView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isIndonesian) "1. Pilih Mata Pelajaran" else "1. Choose Academic Subject",
+                    text = if (isIndonesian) "1. Pilih Mata Pelajaran / Kuliah" else "1. Choose Academic Subject / Course",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     text = selectedSubject,
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 180.dp)
                 )
             }
 
@@ -285,23 +338,90 @@ fun EddieMathScienceSolverView(
                 }
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ExposedDropdownMenuBox(
+                expanded = subjectDropdownExpanded,
+                onExpandedChange = { subjectDropdownExpanded = !subjectDropdownExpanded },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                displayedSubjects.forEach { subj ->
-                    val isSelected = selectedSubject == subj
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedSubject = subj },
-                        modifier = Modifier.testTag("math_subject_chip_$subj"),
-                        label = { Text(subj, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                OutlinedTextField(
+                    value = selectedSubject,
+                    onValueChange = {},
+                    readOnly = true,
+                    singleLine = true,
+                    label = {
+                        Text(
+                            if (isIndonesian) {
+                                "Mata Pelajaran / Mata Kuliah (${displayedSubjects.size})"
+                            } else {
+                                "Academic Subject / Course (${displayedSubjects.size})"
+                            }
                         )
-                    )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.List,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = subjectDropdownExpanded)
+                    },
+                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                    shape = ThemedDropdownDefaults.AnchorShape,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                        .testTag("academic_subject_dropdown")
+                )
+                ExposedDropdownMenu(
+                    expanded = subjectDropdownExpanded,
+                    onDismissRequest = { subjectDropdownExpanded = false },
+                    shape = ThemedDropdownDefaults.MenuShape,
+                    containerColor = ThemedDropdownDefaults.containerColor(),
+                    tonalElevation = 0.dp,
+                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                    border = ThemedDropdownDefaults.border(),
+                    modifier = Modifier.heightIn(max = 360.dp)
+                ) {
+                    displayedSubjects.forEach { (subj, facCode) ->
+                        val isSelected = selectedSubject == subj
+                        DropdownMenuItem(
+                            modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                .testTag("math_subject_chip_$subj"),
+                            colors = ThemedDropdownDefaults.itemColors(isSelected),
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = subj,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = facultyDisplayName(facCode),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            onClick = {
+                                selectedSubject = subj
+                                subjectDropdownExpanded = false
+                            }
+                        )
+                    }
                 }
             }
 
@@ -426,72 +546,6 @@ fun EddieMathScienceSolverView(
                         maxLines = 5,
                         shape = RoundedCornerShape(8.dp)
                     )
-
-                    // Challenge Presets Dropdown
-                    var presetsDropdownExpanded by remember { mutableStateOf(false) }
-                    val matchedPreset = challengePresets.firstOrNull { it.second == manualInputProblem }
-                    ExposedDropdownMenuBox(
-                        expanded = presetsDropdownExpanded,
-                        onExpandedChange = { presetsDropdownExpanded = !presetsDropdownExpanded },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        OutlinedTextField(
-                            value = matchedPreset?.let { "${it.first} (${it.third})" } ?: "Select a practice problem...",
-                            onValueChange = {},
-                            readOnly = true,
-                            singleLine = true,
-                            label = { Text("Quick Presets / Practice Problems") },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = presetsDropdownExpanded)
-                            },
-                            colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                            shape = ThemedDropdownDefaults.AnchorShape,
-                            textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                                .testTag("math_presets_dropdown")
-                        )
-                        ExposedDropdownMenu(
-                            expanded = presetsDropdownExpanded,
-                            onDismissRequest = { presetsDropdownExpanded = false },
-                            shape = ThemedDropdownDefaults.MenuShape,
-                            containerColor = ThemedDropdownDefaults.containerColor(),
-                            tonalElevation = 0.dp,
-                            shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                            border = ThemedDropdownDefaults.border()
-                        ) {
-                            challengePresets.forEach { (title, problem, subj) ->
-                                val isSelected = manualInputProblem == problem
-                                DropdownMenuItem(
-                                    modifier = ThemedDropdownDefaults.itemModifier(isSelected),
-                                    colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                    text = {
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                text = "$title • $subj",
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                                                ),
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = problem,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        manualInputProblem = problem
-                                        selectedSubject = subj
-                                        presetsDropdownExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
 
                     // Solve Button
                     Button(

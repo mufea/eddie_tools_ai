@@ -357,14 +357,32 @@ fun ChatScreen(
     ) { uri: Uri? ->
         if (uri != null) {
             val fileName = getFileName(context, uri)
+            viewModel.startReadingFileAttachment(fileName)
             scope.launch(Dispatchers.IO) {
-                val extracted = try {
-                    extractDocumentText(context, uri, fileName)
+                val result = try {
+                    com.example.data.DocumentTextExtractor.extract(context, uri, fileName)
                 } catch (e: Exception) {
-                    "Attached file: $fileName"
+                    com.example.data.DocumentExtractionResult.Error(
+                        "Gagal membaca '$fileName': ${e.localizedMessage ?: "kesalahan tidak terduga"}"
+                    )
                 }
                 withContext(Dispatchers.Main) {
-                    viewModel.attachFileToChat(fileName, extracted)
+                    when (result) {
+                        is com.example.data.DocumentExtractionResult.Success -> {
+                            val unitLabel = when (result.fileTypeLabel) {
+                                "XLSX" -> "sheet"
+                                "PPTX" -> "slide"
+                                else -> "hal"
+                            }
+                            val pagePart = result.pageCount?.let { "$it $unitLabel • " } ?: ""
+                            val meta = "${result.fileTypeLabel} • $pagePart${result.wordCount} kata"
+                            viewModel.attachFileToChat(fileName, result.text, meta)
+                        }
+                        is com.example.data.DocumentExtractionResult.Error -> {
+                            viewModel.failFileAttachment(result.message)
+                            Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                        }
+                    }
                 }
             }
         }
@@ -730,7 +748,11 @@ fun ChatScreen(
                         attachedImageBitmap = uiState.pendingAttachmentBitmap,
                         attachedImageLabel = uiState.pendingAttachmentLabel,
                         attachedFileName = uiState.pendingAttachmentFileName,
+                        attachedFileMeta = uiState.pendingAttachmentFileMeta,
+                        isReadingAttachment = uiState.isReadingAttachment,
+                        attachmentError = uiState.pendingAttachmentError,
                         onClearAttachment = { viewModel.clearChatAttachment() },
+                        onClearAttachmentError = { viewModel.clearChatAttachmentError() },
                         onCameraClick = {
                             try {
                                 chatCameraLauncher.launch(null)
@@ -744,16 +766,24 @@ fun ChatScreen(
                             )
                         },
                         onFilesClick = {
-                            chatFilesLauncher.launch(
-                                arrayOf(
-                                    "application/pdf",
-                                    "text/*",
-                                    "application/json",
-                                    "application/msword",
-                                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                    "*/*"
+                            try {
+                                chatFilesLauncher.launch(
+                                    arrayOf(
+                                        "application/pdf",
+                                        "text/*",
+                                        "application/json",
+                                        "application/msword",
+                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                        "application/vnd.ms-excel",
+                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                        "application/vnd.ms-powerpoint",
+                                        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                        "*/*"
+                                    )
                                 )
-                            )
+                            } catch (e: Exception) {
+                                viewModel.failFileAttachment("Tidak dapat membuka pemilih file di perangkat ini.")
+                            }
                         }
                     )
                 }
