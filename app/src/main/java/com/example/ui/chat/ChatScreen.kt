@@ -6836,6 +6836,7 @@ fun EddieVideoGeneratorView(
     var seedanceOutputFormat by remember { mutableStateOf("mp4") }
     var seedanceReturnLastFrame by remember { mutableStateOf(false) }
     var seedanceDraft by remember { mutableStateOf(false) }
+    var seedanceEndImageUrl by remember { mutableStateOf("") }
     var endUserIdText by remember { mutableStateOf("aistudio-user-default") }
     var pixverseMultiClip by remember { mutableStateOf(false) }
 
@@ -6878,7 +6879,7 @@ fun EddieVideoGeneratorView(
     }
     val isSeedance20Fast = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         uiState.selectedVideoProvider == "Bytedance" &&
-            uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/fast/text-to-video")
+            uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/fast")
     }
     val isSeedance20Us = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         uiState.selectedVideoProvider == "Bytedance" &&
@@ -6935,7 +6936,7 @@ fun EddieVideoGeneratorView(
             selectedAudioOption = "On"
             if (uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.5/flash") ||
                 uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.5/us") ||
-                uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/fast/text-to-video") ||
+                uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/fast") ||
                 uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/us/text-to-video")
             ) {
                 selectedResolution = "720p"
@@ -6946,6 +6947,7 @@ fun EddieVideoGeneratorView(
                 seedanceOutputFormat = "mp4"
                 seedanceReturnLastFrame = false
                 seedanceDraft = false
+                seedanceEndImageUrl = ""
             }
         } else if (uiState.selectedVideoProvider == "PixVerse") {
             negativePromptText = ""
@@ -7269,15 +7271,17 @@ fun EddieVideoGeneratorView(
             val isHappyHorseRefUpload = uiState.selectedVideoProvider == "Alibaba" && (isHappyHorse11RefUpload || mLowerUpload.contains("happy-horse/reference-to-video"))
             val isHappyHorseI2V = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse") && !isHappyHorseRefUpload
             val isHappyHorse11I2V = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse/v1.1/image-to-video")
+            val isSeedance25FlashI2VUpload = uiState.selectedVideoProvider == "Bytedance" &&
+                (mLowerUpload.contains("seedance-2.5/flash/image-to-video") || mLowerUpload.contains("seedance-2.0/fast/image-to-video"))
             val maxBytes = when {
                 isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload -> 50 * 1024 * 1024L
-                isKlingV4Upload -> 30 * 1024 * 1024L
+                isKlingV4Upload || isSeedance25FlashI2VUpload -> 30 * 1024 * 1024L
                 isHappyHorse11I2V || isHappyHorse11RefUpload -> 20 * 1024 * 1024L
                 else -> 10 * 1024 * 1024L
             }
             val maxMbLabel = when {
                 isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload -> "50MB"
-                isKlingV4Upload -> "30MB"
+                isKlingV4Upload || isSeedance25FlashI2VUpload -> "30MB"
                 isHappyHorse11I2V || isHappyHorse11RefUpload -> "20MB"
                 else -> "10MB"
             }
@@ -7290,11 +7294,19 @@ fun EddieVideoGeneratorView(
             val mimeType = context.contentResolver.getType(uri)?.lowercase() ?: ""
             val path = uri.path?.lowercase() ?: ""
             val hasValidMime = when {
+                isSeedance25FlashI2VUpload -> mimeType in setOf(
+                    "image/jpeg", "image/jpg", "image/png", "image/webp",
+                    "image/bmp", "image/x-ms-bmp", "image/tiff", "image/gif",
+                    "image/heic", "image/heif"
+                )
                 isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
                 isHappyHorseI2V -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/bmp", "image/x-ms-bmp", "image/webp")
                 else -> mimeType == "image/jpeg" || mimeType == "image/jpg" || mimeType == "image/png"
             }
             val hasValidExtension = when {
+                isSeedance25FlashI2VUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
+                    path.endsWith(".webp") || path.endsWith(".bmp") || path.endsWith(".tif") ||
+                    path.endsWith(".tiff") || path.endsWith(".gif") || path.endsWith(".heic") || path.endsWith(".heif")
                 isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".webp")
                 isHappyHorseI2V -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".bmp") || path.endsWith(".webp")
                 else -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png")
@@ -7302,6 +7314,7 @@ fun EddieVideoGeneratorView(
 
             if (!hasValidMime && !hasValidExtension) {
                 val allowedText = when {
+                    isSeedance25FlashI2VUpload -> "JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, or HEIF"
                     isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> "JPEG, JPG, PNG, or WEBP"
                     isHappyHorseI2V -> "JPEG, JPG, PNG, BMP, or WEBP"
                     else -> "JPEG and PNG (.jpg, .png)"
@@ -7405,6 +7418,9 @@ fun EddieVideoGeneratorView(
                     klingV4UploadTarget = "start"
                 } else if ((isKlingV4Upload || isKlingO1Upload || isKlingO3RefUpload) && (klingV4UploadTarget == "end" || klingV4UploadTarget == "o3ref_end")) {
                     klingEndImageUrl = newCustomImage.imageUrl
+                    klingV4UploadTarget = "start"
+                } else if (isSeedance25FlashI2VUpload && klingV4UploadTarget == "bytedance_end") {
+                    seedanceEndImageUrl = newCustomImage.imageUrl
                     klingV4UploadTarget = "start"
                 } else {
                     selectedImageId = newCustomImage.id
@@ -7594,15 +7610,19 @@ fun EddieVideoGeneratorView(
                 "9:16" to true to "Shorts/TikTok"
             )
         } else if (uiState.selectedVideoProvider == "Bytedance") {
-            listOf(
-                "auto" to false to "Auto",
-                "21:9" to false to "Cinematic",
-                "16:9" to false to "Landscape",
-                "4:3" to false to "Classic TV",
-                "1:1" to false to "Square",
-                "3:4" to false to "Portrait",
-                "9:16" to true to "Vertical"
-            )
+            if (modelLower.contains("seedance-2.5/flash/image-to-video")) {
+                listOf("auto" to false to "Auto (Image-to-Video)")
+            } else {
+                listOf(
+                    "auto" to false to "Auto",
+                    "21:9" to false to "Cinematic",
+                    "16:9" to false to "Landscape",
+                    "4:3" to false to "Classic TV",
+                    "1:1" to false to "Square",
+                    "3:4" to false to "Portrait",
+                    "9:16" to true to "Vertical"
+                )
+            }
         } else if (uiState.selectedVideoProvider == "PixVerse") {
             if (uiState.selectedVideoModel == "fal-ai/pixverse/v5.5/text-to-video" || uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/text-to-video") {
                 listOf(
@@ -8859,7 +8879,7 @@ fun EddieVideoGeneratorView(
                 // Provider Selection (ExposedDropdownMenuBox)
                 val providers = when (uiState.selectedVideoMode) {
                     "Text to Video" -> listOf("Veo", "FalAI", "Alibaba", "Kling", "Bytedance", "PixVerse", "Minimax")
-                    else -> listOf("Veo", "FalAI", "Alibaba", "Kling", "PixVerse", "Xai", "Minimax") // Image to Video
+                    else -> listOf("Veo", "FalAI", "Alibaba", "Kling", "Bytedance", "PixVerse", "Xai", "Minimax") // Image to Video
                 }
                 var videoProviderDropdownExpanded by remember { mutableStateOf(false) }
                 var videoModelDropdownExpanded by remember { mutableStateOf(false) }
@@ -9097,8 +9117,8 @@ fun EddieVideoGeneratorView(
                                 Triple("Kling V4 Flash", "kling/v4/flash/image-to-video", 150.0)
                             )
                             "Bytedance" -> listOf(
-                                Triple("Seedance 2.0 Standard", "fal-ai/bytedance/seedance-2.0/image-to-video", 500.0),
-                                Triple("Seedance 2.0 Fast", "fal-ai/bytedance/seedance-2.0/image-to-video/fast", 250.0)
+                                Triple("Bytedance 2.5 Flash", "bytedance/seedance-2.5/flash/image-to-video", 200.0),
+                                Triple("Seedance 2.0 Fast", "bytedance/seedance-2.0/fast/image-to-video", 350.0)
                             )
                             "PixVerse" -> listOf(
                                 Triple("Pixverse v6", "fal-ai/pixverse/v6/image-to-video", 150.0),
@@ -9415,10 +9435,10 @@ fun EddieVideoGeneratorView(
                         when (uiState.selectedVideoModel.lowercase().trim()) {
                             "bytedance/seedance-2.5/us/text-to-video" -> "Seedance 2.5 US (Text-to-Video): High-quality US-endpoint ByteDance model supporting 480p–4K, 480p Draft preview (returns draft_id for 14-day upgrade), 4–30s durations, native audio, bitrate, codec (H264/H265), MP4/MOV output, and last-frame return."
                             "bytedance/seedance-2.5/flash/text-to-video" -> "Seedance 2.5 Flash (Text-to-Video): Fast ByteDance text-to-video model supporting 4–30s durations, native audio, bitrate, codec (H264/H265), output format (MP4/MOV), and last-frame return."
+                            "bytedance/seedance-2.5/flash/image-to-video" -> "Bytedance 2.5 Flash (Image-to-Video): Animate starting and optional ending frames into 480p/720p video (4–30s or auto) with synchronized audio, bitrate mode, codec (auto/H264/H265), MP4/MOV output, and last-frame return."
                             "bytedance/seedance-2.0/fast/text-to-video" -> "Seedance 2.0 Fast (Text-to-Video): Fast ByteDance text-to-video model supporting 480p/720p, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
                             "bytedance/seedance-2.0/us/text-to-video" -> "Seedance 2.0 US (Text-to-Video): US-endpoint ByteDance model supporting 480p–4K, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
-                            "fal-ai/bytedance/seedance-2.0/image-to-video" -> "Seedance 2.0 (Image-to-Video): ByteDance's most advanced image-to-video model. Animate still images into cinematic video with synchronized audio, start and end frame control."
-                            "fal-ai/bytedance/seedance-2.0/image-to-video/fast" -> "Seedance 2.0 Fast (Image-to-Video): Fast-tier animation of still images into cinematic video using ByteDance's SOTA model."
+                            "bytedance/seedance-2.0/fast/image-to-video" -> "Seedance 2.0 Fast (Image-to-Video): Fast ByteDance image-to-video model supporting starting & optional ending frames, 480p/720p, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
                             else -> "Seedance 2.0: ByteDance's next generation AI video generation model."
                         }
                     }
@@ -10336,6 +10356,13 @@ fun EddieVideoGeneratorView(
                 isSeedance25Us = isSeedance25Us,
                 isSeedance20Fast = isSeedance20Fast,
                 isSeedance20Us = isSeedance20Us,
+                showEndImageUrl = (isSeedance25Flash || isSeedance20Fast) && uiState.selectedVideoMode == "Image to Video",
+                endImageUrl = seedanceEndImageUrl,
+                onEndImageUrlChange = { seedanceEndImageUrl = it },
+                onUploadEndImage = {
+                    klingV4UploadTarget = "bytedance_end"
+                    galleryLauncher.launch("image/*")
+                },
                 selectedBitrateMode = selectedBitrateMode,
                 onSelectBitrateMode = { selectedBitrateMode = it },
                 draftMode = seedanceDraft,
@@ -10716,6 +10743,8 @@ fun EddieVideoGeneratorView(
             prompt.isNotBlank() && selectedReferenceImageIds.isNotEmpty()
         } else if (isAlibabaHappyHorseI2V) {
             selectedImageId.isNotBlank()
+        } else if ((isSeedance25Flash || isSeedance20Fast) && uiState.selectedVideoMode == "Image to Video") {
+            prompt.isNotBlank() && selectedImageId.isNotBlank()
         } else {
             prompt.isNotBlank()
         }
@@ -10778,6 +10807,8 @@ fun EddieVideoGeneratorView(
                     minimaxEndImageUrl
                 } else if (isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime/image-to-video")) && alibabaEndImageUrl.isNotBlank()) {
                     alibabaEndImageUrl
+                } else if ((isSeedance25Flash || isSeedance20Fast) && uiState.selectedVideoMode == "Image to Video" && seedanceEndImageUrl.isNotBlank()) {
+                    seedanceEndImageUrl
                 } else {
                     null
                 }

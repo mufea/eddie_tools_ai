@@ -2127,8 +2127,10 @@ class ChatRepository {
                     "sora 2" -> "fal-ai/sora-2"
                     "sora 2 pro" -> "fal-ai/sora-2-pro"
                     "bytedance/seedance-2.5/flash/text-to-video" -> "bytedance/seedance-2.5/flash/text-to-video"
+                    "bytedance/seedance-2.5/flash/image-to-video" -> "bytedance/seedance-2.5/flash/image-to-video"
                     "bytedance/seedance-2.5/us/text-to-video" -> "bytedance/seedance-2.5/us/text-to-video"
                     "bytedance/seedance-2.0/fast/text-to-video" -> "bytedance/seedance-2.0/fast/text-to-video"
+                    "bytedance/seedance-2.0/fast/image-to-video" -> "bytedance/seedance-2.0/fast/image-to-video"
                     "bytedance/seedance-2.0/us/text-to-video" -> "bytedance/seedance-2.0/us/text-to-video"
                     else -> {
                         if (model.contains("/")) "fal-ai/$model" else "fal-ai/veo3.1/lite"
@@ -2520,11 +2522,11 @@ class ChatRepository {
                     val isSeedance25FlashModel = modelLower.contains("seedance-2.5/flash")
                     val isSeedance25UsModel = modelLower.contains("seedance-2.5/us")
                     val isSeedance25Model = isSeedance25FlashModel || isSeedance25UsModel
-                    val isSeedance20FastT2VModel = modelLower.contains("seedance-2.0/fast/text-to-video")
+                    val isSeedance20FastModel = modelLower.contains("seedance-2.0/fast")
                     val isSeedance20UsT2VModel = modelLower.contains("seedance-2.0/us/text-to-video")
                     put("prompt", prompt)
 
-                    val resVal = if (isSeedance25FlashModel || isSeedance20FastT2VModel) {
+                    val resVal = if (isSeedance25FlashModel || isSeedance20FastModel) {
                         if (resolution.equals("480p", ignoreCase = true)) "480p" else "720p"
                     } else if (isSeedance25UsModel || isSeedance20UsT2VModel) {
                         when (resolution.lowercase().trim()) {
@@ -2550,7 +2552,9 @@ class ChatRepository {
                     }
                     put("duration", durVal)
 
-                    val aspectVal = if (isSeedance20FastT2VModel || isSeedance20UsT2VModel) {
+                    val aspectVal = if (isImageToVideo && isSeedance25FlashModel) {
+                        "auto"
+                    } else if (isSeedance20FastModel || isSeedance20UsT2VModel) {
                         when (aspectRatio.lowercase().trim()) {
                             "auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16" -> aspectRatio.lowercase().trim()
                             else -> "auto"
@@ -2565,7 +2569,7 @@ class ChatRepository {
                     put("generate_audio", generateAudio)
                     val bitrateVal = if (bitrateMode.equals("high", ignoreCase = true)) "high" else "standard"
                     put("bitrate_mode", bitrateVal)
-                    if (isSeedance25Model || isSeedance20FastT2VModel || isSeedance20UsT2VModel) {
+                    if (isSeedance25Model || isSeedance20FastModel || isSeedance20UsT2VModel) {
                         val codecVal = when (seedanceCodec.trim()) {
                             "H264", "H265", "auto" -> seedanceCodec.trim()
                             else -> "auto"
@@ -2583,10 +2587,19 @@ class ChatRepository {
                     put("end_user_id", endUserId)
 
                     if (isImageToVideo) {
+                        if (imageUrl.isNullOrBlank()) {
+                            throw Exception("Starting frame image (image_url) is required for Image-to-Video. Please select or upload a reference image.")
+                        }
                         onLogMessage("> Resolving reference image to web-compatible format...\n")
-                        val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl!!)
+                        val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl)
                         onLogMessage("> Image size/format resolved successfully! Binding to payload.\n")
                         put("image_url", resolvedImg)
+                        if (!endImageUrl.isNullOrBlank()) {
+                            onLogMessage("> Resolving ending frame image to web-compatible format...\n")
+                            val resolvedEndImg = resolveImageToDataUrlOrKeep(endImageUrl)
+                            onLogMessage("> Ending frame image resolved successfully! Binding to payload as end_image_url.\n")
+                            put("end_image_url", resolvedEndImg)
+                        }
                     }
                 } else if (isPixVerse) {
                     if (actualModel.contains("/v6/") || actualModel == "fal-ai/pixverse/v5.5/text-to-video" || actualModel == "fal-ai/pixverse/v5.6/image-to-video" || actualModel == "fal-ai/pixverse/v5.6/text-to-video" || actualModel == "fal-ai/pixverse/c1/image-to-video") {

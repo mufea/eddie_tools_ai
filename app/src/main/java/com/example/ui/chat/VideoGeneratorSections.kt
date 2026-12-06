@@ -86,6 +86,7 @@ fun VideoReferenceImagePickerCard(
                     text = when {
                         isHappyHorseRefSelection -> "Select Reference Images (${selectedReferenceImageIds.size}/9):"
                         mLowerSel.contains("ai-avatar") -> "Select Avatar Image (image_url):"
+                        mLowerSel.contains("seedance-2.5/flash/image-to-video") || mLowerSel.contains("seedance-2.0/fast/image-to-video") -> "Select Starting Frame Image (image_url):"
                         isKlingO1 -> "Select Start Image (First Frame · @Image1):"
                         isKlingV4 || isKlingV4Flash -> "Select Start Image (First Frame):"
                         else -> "Select Reference Image:"
@@ -99,6 +100,8 @@ fun VideoReferenceImagePickerCard(
                 text = when {
                     mLowerSel.contains("ai-avatar") ->
                         "The image to use as your avatar. Accepts: JPEG, JPG, PNG, WEBP."
+                    mLowerSel.contains("seedance-2.5/flash/image-to-video") || mLowerSel.contains("seedance-2.0/fast/image-to-video") ->
+                        "The starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB."
                     isKlingO1 ->
                         "Accepts: JPEG, JPG, PNG, WEBP up to 50MB, min 300×300px, ratio 0.40–2.50"
                     isKlingV4Flash ->
@@ -568,6 +571,10 @@ fun VideoBytedanceParametersCard(
     isSeedance25Us: Boolean = false,
     isSeedance20Fast: Boolean = false,
     isSeedance20Us: Boolean = false,
+    showEndImageUrl: Boolean = false,
+    endImageUrl: String = "",
+    onEndImageUrlChange: (String) -> Unit = {},
+    onUploadEndImage: () -> Unit = {},
     selectedBitrateMode: String,
     onSelectBitrateMode: (String) -> Unit,
     draftMode: Boolean = false,
@@ -608,6 +615,53 @@ fun VideoBytedanceParametersCard(
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary
             )
+        }
+
+        if (showEndImageUrl) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Ending Frame Image (end_image_url · Optional)",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "When provided, the generated video will transition from the starting image to this ending image. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = endImageUrl,
+                        onValueChange = onEndImageUrlChange,
+                        modifier = Modifier.weight(1f),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        placeholder = { Text("https://example.com/end-frame.png", style = MaterialTheme.typography.bodyMedium) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                        )
+                    )
+                    OutlinedButton(
+                        onClick = onUploadEndImage,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.height(54.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Upload End Frame Image",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Upload")
+                    }
+                }
+            }
         }
 
         if (isSeedance25Us) {
