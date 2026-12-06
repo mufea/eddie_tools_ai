@@ -278,6 +278,8 @@ data class ChatUiState(
     val codeSelectedLanguage: String = "Kotlin",
     val codeSelectedTask: String = "Code Generation",
     val codeTargetLanguage: String = "Python",
+    val codeSelectedProvider: String = "Auto",
+    val codeSelectedModel: String = "gpt-4o-mini",
     val codeOutput: String = "",
     val codeIsLoading: Boolean = false,
     val codeFreeQueriesLeft: Int = 3,
@@ -5361,6 +5363,63 @@ class ChatViewModel(
         _uiState.update { state -> state.copy(codeOutput = "") }
     }
 
+    fun selectCodeProvider(provider: String = "Auto") {
+        val normalizedProvider = when (provider.trim().lowercase()) {
+            "auto" -> "Auto"
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (normalizedProvider) {
+            "Auto" -> _uiState.value.selectedModel.apiValue
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        _uiState.update { state ->
+            state.copy(
+                codeSelectedProvider = normalizedProvider,
+                codeSelectedModel = defaultModel
+            )
+        }
+    }
+
+    fun selectCodeModel(model: String) {
+        _uiState.update { state ->
+            state.copy(codeSelectedModel = model)
+        }
+    }
+
+    private fun resolveCodeProviderAndModel(): Pair<String, String> {
+        val state = _uiState.value
+        if (state.codeSelectedProvider.equals("Auto", ignoreCase = true)) {
+            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
+                "anthropic", "claude" -> "Anthropic"
+                "xai", "grok" -> "Xai"
+                "deepseek" -> "Deepseek"
+                else -> "OpenAI"
+            }
+            val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
+            return chatProvider to chatModel
+        }
+        val activeProvider = when (state.codeSelectedProvider.trim().lowercase()) {
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (activeProvider) {
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        val activeModel = state.codeSelectedModel.takeIf { it.isNotBlank() } ?: defaultModel
+        return activeProvider to activeModel
+    }
+
     fun generateAiCode(
         language: String,
         task: String,
@@ -5435,15 +5494,16 @@ class ChatViewModel(
                 else -> input
             }
 
-            val keysMap = mapOf("OpenAI" to _uiState.value.openaiApiKey)
-            val urlsMap = mapOf("OpenAI" to _uiState.value.openaiBaseUrl)
+            val (activeProvider, activeModel) = resolveCodeProviderAndModel()
+            val keysMap = getActiveKeysMap()
+            val urlsMap = getActiveUrlsMap()
 
             try {
                 val response = repository.sendSimpleRequest(
                     prompt = customPrompt,
                     systemText = developerSystemInstruction,
-                    provider = "OpenAI",
-                    model = "gpt-4o-mini",
+                    provider = activeProvider,
+                    model = activeModel,
                     providerKeys = keysMap,
                     providerUrls = urlsMap
                 )

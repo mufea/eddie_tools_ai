@@ -945,7 +945,9 @@ fun ChatScreen(
                         Toast.makeText(context, "This language option or task requires an active Eddie Premium subscription!", Toast.LENGTH_LONG).show()
                     },
                     onCopyText = { codeText -> copyToClipboard(codeText) },
-                    onShareText = { codeText -> shareMessage(codeText) }
+                    onShareText = { codeText -> shareMessage(codeText) },
+                    onProviderChange = { provider -> viewModel.selectCodeProvider(provider) },
+                    onModelChange = { model -> viewModel.selectCodeModel(model) }
                 )
             } else if (activeTab == "music_gen") {
                 EddieMusicGeneratorView(
@@ -1442,8 +1444,8 @@ fun ChatScreen(
                         Text(
                             text = "• Chat Assistant: Natural conversations with speech input, real-time audio playback, and multi-model intelligence.\n" +
                                    "• Document Intelligence Studio: In-depth document inspection (PDF, DOCX, XLSX, PPTX, TXT), multi-mode summarization, and grounded Q&A.\n" +
-                                   "• AI Vision Analyzer: Visual question answering, image inspection, and optical intelligence.\n" +
-                                   "• Creative Studio: Image Studio, Video Studio, Code Studio, Music Studio, Copywriter, and Social Studio.",
+                                   "• Vision and Image Analyzer: Visual question answering, image inspection, and optical intelligence.\n" +
+                                   "• Creative Studio: Image Studio, Video Studio, Code Studio, Music Studio, Copywriter, and Social Campaign Studio.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

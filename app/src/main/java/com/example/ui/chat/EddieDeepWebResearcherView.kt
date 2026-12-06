@@ -344,24 +344,6 @@ fun EddieDeepWebResearcherView(
         )
     }
 
-    val quickTopicPresets = remember(isIndonesian) {
-        if (isIndonesian) {
-            listOf(
-                "Teknologi Baterai Solid-State 2026",
-                "Regulasi & Tata Kelola AI Global",
-                "Tren Pasar Saham & Infrastruktur AI",
-                "Ekonomi Digital & Fintech Asia Tenggara"
-            )
-        } else {
-            listOf(
-                "Solid-State Battery Technology 2026",
-                "Global AI Regulation & Policy",
-                "AI Infrastructure & Stock Market Outlook",
-                "Sustainable Smart-City Economics"
-            )
-        }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -731,47 +713,6 @@ fun EddieDeepWebResearcherView(
                                     unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
                                 )
                             )
-
-                            // Quick topic presets
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = if (isIndonesian) "Inspirasi Topik Cepat" else "Quick Topic Presets",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    quickTopicPresets.forEach { preset ->
-                                        val isSel = topicInput.equals(preset, ignoreCase = true)
-                                        Surface(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .clickable { topicInput = preset },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (isSel) MaterialTheme.colorScheme.primaryContainer
-                                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (isSel) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                                            )
-                                        ) {
-                                            Text(
-                                                text = preset,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium
-                                                ),
-                                                color = if (isSel) MaterialTheme.colorScheme.onPrimaryContainer
-                                                else MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
 
                             // Collapsible Focus / Specific Questions field
                             Surface(

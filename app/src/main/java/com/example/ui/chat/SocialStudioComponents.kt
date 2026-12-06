@@ -286,7 +286,7 @@ fun SocialHeroBanner(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Share,
-                                contentDescription = "Social Studio",
+                                contentDescription = "Social Campaign Studio",
                                 tint = primary,
                                 modifier = Modifier.size(21.dp)
                             )

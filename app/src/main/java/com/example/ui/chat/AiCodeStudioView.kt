@@ -1,28 +1,140 @@
 package com.example.ui.chat
 
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.DocumentExtractionResult
+import com.example.data.DocumentTextExtractor
 import com.example.ui.theme.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private data class CodeProviderOption(
+    val id: String,
+    val displayName: String,
+    val tagline: String
+)
+
+private data class CodeModelOption(
+    val displayName: String,
+    val modelId: String,
+    val subtitle: String
+)
+
+private val codeProviderOptions = listOf(
+    CodeProviderOption(
+        id = "Auto",
+        displayName = "Auto (Follow Main Chat)",
+        tagline = "Uses the model currently active in Main Chat"
+    ),
+    CodeProviderOption(
+        id = "OpenAI",
+        displayName = "OpenAI",
+        tagline = "GPT-4o mini, GPT-4o, GPT-4.1 & GPT-5"
+    ),
+    CodeProviderOption(
+        id = "Anthropic",
+        displayName = "Claude (Anthropic)",
+        tagline = "Deep architecture, refactoring & security audits"
+    ),
+    CodeProviderOption(
+        id = "Deepseek",
+        displayName = "DeepSeek",
+        tagline = "Fast, high-precision algorithmic & systems coding"
+    ),
+    CodeProviderOption(
+        id = "Xai",
+        displayName = "Grok (xAI)",
+        tagline = "Rapid debugging & multi-language synthesis"
+    )
+)
+
+private fun codeModelsForProvider(provider: String): List<CodeModelOption> {
+    return when (provider) {
+        "Anthropic" -> listOf(
+            CodeModelOption("Claude Sonnet 5", "claude-sonnet-5", "Balanced code architecture, review & debugging"),
+            CodeModelOption("Claude Opus 5", "claude-opus-5", "Deepest reasoning for complex refactoring & security")
+        )
+        "Deepseek" -> listOf(
+            CodeModelOption("DeepSeek Chat", "deepseek-chat", "Cost-efficient coding, algorithms & bug fixing")
+        )
+        "Xai" -> listOf(
+            CodeModelOption("Grok 4.3", "grok-4.3", "Fast code synthesis & multi-language conversion")
+        )
+        else -> listOf(
+            CodeModelOption("GPT-4o mini", "gpt-4o-mini", "Low-latency everyday coding & quick fixes"),
+            CodeModelOption("GPT-5", "gpt-5-2025-08-07", "Flagship reasoning for complex system design"),
+            CodeModelOption("GPT-5 mini", "gpt-5-mini-2025-08-07", "Next-gen fast coding & code review"),
+            CodeModelOption("GPT-5 nano", "gpt-5-nano", "Ultra-fast snippets & lightweight debugging"),
+            CodeModelOption("GPT-4o", "gpt-4o", "Balanced flagship clarity & architecture"),
+            CodeModelOption("GPT-4.1", "gpt-4.1", "High-precision refactoring & multi-file logic"),
+            CodeModelOption("GPT-4.1 mini", "gpt-4.1-mini", "Crisp, economical code generation")
+        )
+    }
+}
+
+private val codeLanguageExtensions: Map<String, List<String>> = linkedMapOf(
+    "Kotlin" to listOf("kt", "kts"),
+    "Python" to listOf("py", "pyw", "pyi"),
+    "Java" to listOf("java"),
+    "C" to listOf("c", "h"),
+    "PHP" to listOf("php", "phtml", "php5"),
+    "Pascal" to listOf("pas", "pp", "dpr", "inc", "lpr"),
+    "BASIC" to listOf("bas", "vb", "vbs"),
+    "Perl" to listOf("pl", "pm", "t"),
+    "Go" to listOf("go"),
+    "Rust" to listOf("rs"),
+    "C++" to listOf("cpp", "cc", "cxx", "hpp", "hh", "hxx", "h"),
+    "TypeScript" to listOf("ts", "tsx", "mts", "cts"),
+    "C#" to listOf("cs"),
+    "Swift" to listOf("swift"),
+    "JavaScript" to listOf("js", "jsx", "mjs", "cjs")
+)
+
+private val allAllowedCodeExtensions: Set<String> = codeLanguageExtensions.values.flatten().toSet()
+
+private fun resolveLanguageForCodeExtension(extension: String, currentLanguage: String): String? {
+    val ext = extension.lowercase()
+    if (ext !in allAllowedCodeExtensions) return null
+    if (ext == "h" && currentLanguage == "C++") return "C++"
+    return codeLanguageExtensions.entries.firstOrNull { ext in it.value }?.key
+}
+
+private fun primaryExtensionsSummary(): String {
+    return codeLanguageExtensions.values.joinToString(", ") { ".${it.first()}" }
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -33,13 +145,110 @@ fun EddieAiCodeStudioView(
     onClearOutput: () -> Unit,
     onSubscriptionRequired: () -> Unit,
     onCopyText: (String) -> Unit,
-    onShareText: (String) -> Unit
+    onShareText: (String) -> Unit,
+    onProviderChange: (String) -> Unit = {},
+    onModelChange: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val menuScope = rememberCoroutineScope()
+
     var selectedLanguage by remember { mutableStateOf("Kotlin") }
     var selectedTask by remember { mutableStateOf("Code Generation") }
     var targetLanguage by remember { mutableStateOf("Python") }
     var inputCodePrompt by remember { mutableStateOf("") }
-    
+    var uploadedFileName by remember { mutableStateOf("") }
+    var uploadedFileMeta by remember { mutableStateOf("") }
+    var uploadErrorMessage by remember { mutableStateOf("") }
+    var isReadingCodeFile by remember { mutableStateOf(false) }
+    var providerDropdownExpanded by remember { mutableStateOf(false) }
+    var modelDropdownExpanded by remember { mutableStateOf(false) }
+
+    val activeProvider = remember(uiState.codeSelectedProvider) {
+        when (uiState.codeSelectedProvider.trim().lowercase()) {
+            "auto" -> "Auto"
+            "anthropic", "claude" -> "Anthropic"
+            "deepseek" -> "Deepseek"
+            "xai", "grok" -> "Xai"
+            else -> "OpenAI"
+        }
+    }
+    val activeProviderOption = remember(activeProvider) {
+        codeProviderOptions.firstOrNull { it.id == activeProvider } ?: codeProviderOptions.first()
+    }
+    val availableModels = remember(activeProvider) {
+        if (activeProvider == "Auto") emptyList() else codeModelsForProvider(activeProvider)
+    }
+    val activeModelOption = remember(availableModels, uiState.codeSelectedModel) {
+        availableModels.firstOrNull { it.modelId == uiState.codeSelectedModel }
+            ?: availableModels.firstOrNull()
+    }
+    val resolvedLogoProvider = remember(activeProvider, uiState.selectedModel.provider) {
+        if (activeProvider == "Auto") uiState.selectedModel.provider else activeProvider
+    }
+    val activeEngineSummary = remember(activeProvider, activeModelOption, uiState.selectedModel) {
+        if (activeProvider == "Auto") {
+            "Auto • ${uiState.selectedModel.displayName} (${uiState.selectedModel.apiValue})"
+        } else {
+            val name = activeModelOption?.displayName ?: uiState.codeSelectedModel
+            val id = activeModelOption?.modelId ?: uiState.codeSelectedModel
+            "$name ($id)"
+        }
+    }
+
+    val codePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val realFileName = getFileName(context, uri)
+            val ext = realFileName.substringAfterLast('.', "").lowercase()
+            val matchedLanguage = resolveLanguageForCodeExtension(ext, selectedLanguage)
+            if (matchedLanguage == null) {
+                val extDisplay = if (ext.isNotBlank()) ".$ext" else "(no extension)"
+                val selectedExts = codeLanguageExtensions[selectedLanguage].orEmpty().joinToString(", ") { ".$it" }
+                uploadErrorMessage = "Unsupported file extension '$extDisplay'. Upload a code file matching Step 1 languages ($selectedLanguage: $selectedExts; all supported: ${primaryExtensionsSummary()})."
+                return@rememberLauncherForActivityResult
+            }
+
+            uploadErrorMessage = ""
+            isReadingCodeFile = true
+            scope.launch(Dispatchers.IO) {
+                val result = try {
+                    DocumentTextExtractor.extract(context, uri, realFileName)
+                } catch (e: Exception) {
+                    DocumentExtractionResult.Error(
+                        "Failed to read '$realFileName': ${e.localizedMessage ?: "unexpected error"}"
+                    )
+                }
+                withContext(Dispatchers.Main) {
+                    isReadingCodeFile = false
+                    when (result) {
+                        is DocumentExtractionResult.Success -> {
+                            selectedLanguage = matchedLanguage
+                            if (selectedTask == "Code Generation") {
+                                selectedTask = "Code Review & Bug Hunter"
+                            }
+                            inputCodePrompt = result.text
+                            uploadedFileName = realFileName
+                            val lineCount = result.text.lines().size
+                            uploadedFileMeta = "$matchedLanguage • $lineCount lines" +
+                                if (result.isTruncated) " • Capped at 100k chars" else ""
+                            uploadErrorMessage = ""
+                            Toast.makeText(
+                                context,
+                                "Loaded '$realFileName' ($matchedLanguage)",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        is DocumentExtractionResult.Error -> {
+                            uploadErrorMessage = result.message
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     val scrollState = rememberScrollState()
     val isKeyboardVisible = WindowInsets.isImeVisible
 
@@ -196,7 +405,7 @@ fun EddieAiCodeStudioView(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = if (uiState.isSubscribed) {
-                            "Unlimited Access Active! You have infinite quota to call OpenAI GPT-4o models for generating any language including Rust, Go, C++, and complex multi-language converters."
+                            "Unlimited Access Active! You have infinite quota across OpenAI, Claude, DeepSeek & Grok models for generating any language including Rust, Go, C++, and multi-language converters."
                         } else {
                             "AI Code Subscription Scheme: Free Account is limited to 3 queries / day for Kotlin, Python, and Java. Unlock Go, Rust, C++, Refactoring, & functional Language Converters with Eddie Premium subscription!"
                         },
@@ -204,6 +413,282 @@ fun EddieAiCodeStudioView(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 15.sp
                     )
+                }
+            }
+
+            // AI Provider & Model ID Selector Card
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "AI CODING ENGINE",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.9.sp
+                            ),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                ChatProviderLogo(
+                                    provider = resolvedLogoProvider,
+                                    size = 13.dp,
+                                    monochromeTint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = if (activeProvider == "Auto") {
+                                        "Main Chat (${uiState.selectedModel.apiValue})"
+                                    } else {
+                                        activeModelOption?.modelId ?: activeProvider
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontSize = 10.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    // AI Provider Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = providerDropdownExpanded,
+                        onExpandedChange = {
+                            if (!uiState.codeIsLoading) {
+                                providerDropdownExpanded = !providerDropdownExpanded
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = activeProviderOption.displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            enabled = !uiState.codeIsLoading,
+                            singleLine = true,
+                            label = { Text("AI Provider") },
+                            leadingIcon = {
+                                if (activeProvider == "Auto") {
+                                    Icon(
+                                        imageVector = Icons.Default.Star,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    ChatProviderLogo(
+                                        provider = activeProviderOption.id,
+                                        size = 18.dp,
+                                        monochromeTint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerDropdownExpanded)
+                            },
+                            colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                            shape = ThemedDropdownDefaults.AnchorShape,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = !uiState.codeIsLoading)
+                                .testTag("code_studio_provider_dropdown")
+                        )
+                        ExposedDropdownMenu(
+                            expanded = providerDropdownExpanded,
+                            onDismissRequest = { providerDropdownExpanded = false },
+                            shape = ThemedDropdownDefaults.MenuShape,
+                            containerColor = ThemedDropdownDefaults.containerColor(),
+                            tonalElevation = 0.dp,
+                            shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                            border = ThemedDropdownDefaults.border()
+                        ) {
+                            codeProviderOptions.forEach { option ->
+                                val isSelected = option.id == activeProviderOption.id
+                                DropdownMenuItem(
+                                    modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                        .testTag("code_studio_provider_option_${option.id.lowercase()}"),
+                                    colors = ThemedDropdownDefaults.itemColors(isSelected),
+                                    leadingIcon = {
+                                        if (option.id == "Auto") {
+                                            Icon(
+                                                imageVector = Icons.Default.Star,
+                                                contentDescription = null,
+                                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        } else {
+                                            ChatProviderLogo(
+                                                provider = option.id,
+                                                size = 18.dp,
+                                                monochromeTint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    },
+                                    text = {
+                                        Column {
+                                            Text(
+                                                text = option.displayName,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = if (option.id == "Auto") {
+                                                    "Active: ${uiState.selectedModel.displayName} (${uiState.selectedModel.apiValue})"
+                                                } else {
+                                                    option.tagline
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        providerDropdownExpanded = false
+                                        menuScope.launch {
+                                            delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
+                                            onProviderChange(option.id)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeProvider == "Auto") {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("code_studio_auto_model_banner"),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                ChatProviderLogo(
+                                    provider = uiState.selectedModel.provider,
+                                    size = 18.dp,
+                                    monochromeTint = MaterialTheme.colorScheme.primary
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Active Main Chat Model: ${uiState.selectedModel.displayName}",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${uiState.selectedModel.provider} • Model ID: ${uiState.selectedModel.apiValue}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    } else if (activeModelOption != null) {
+                        ExposedDropdownMenuBox(
+                            expanded = modelDropdownExpanded,
+                            onExpandedChange = {
+                                if (!uiState.codeIsLoading) {
+                                    modelDropdownExpanded = !modelDropdownExpanded
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedTextField(
+                                value = "${activeModelOption.displayName} (${activeModelOption.modelId})",
+                                onValueChange = {},
+                                readOnly = true,
+                                enabled = !uiState.codeIsLoading,
+                                singleLine = true,
+                                label = { Text("AI Model & Model ID") },
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
+                                },
+                                colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                                shape = ThemedDropdownDefaults.AnchorShape,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = !uiState.codeIsLoading)
+                                    .testTag("code_studio_model_dropdown")
+                            )
+                            ExposedDropdownMenu(
+                                expanded = modelDropdownExpanded,
+                                onDismissRequest = { modelDropdownExpanded = false },
+                                shape = ThemedDropdownDefaults.MenuShape,
+                                containerColor = ThemedDropdownDefaults.containerColor(),
+                                tonalElevation = 0.dp,
+                                shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                border = ThemedDropdownDefaults.border()
+                            ) {
+                                availableModels.forEach { modelOption ->
+                                    val isSelected = modelOption.modelId == activeModelOption.modelId
+                                    DropdownMenuItem(
+                                        modifier = ThemedDropdownDefaults.itemModifier(isSelected)
+                                            .testTag("code_studio_model_option_${modelOption.modelId}"),
+                                        colors = ThemedDropdownDefaults.itemColors(isSelected),
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = "${modelOption.displayName} • ${modelOption.modelId}",
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                    ),
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = modelOption.subtitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            modelDropdownExpanded = false
+                                            onModelChange(modelOption.modelId)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -401,10 +886,181 @@ fun EddieAiCodeStudioView(
             }
 
             Text(
-                text = "3. Enter Description or Code",
+                text = "3. Enter Description or Upload Code",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary
             )
+
+            // Upload Code File Card (extensions matched to Option #1 languages)
+            val selectedLangExtensions = codeLanguageExtensions[selectedLanguage]
+                .orEmpty()
+                .joinToString(", ") { ".$it" }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Upload Source Code File",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "$selectedLanguage: $selectedLangExtensions • Matches all Option 1 languages",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    codePickerLauncher.launch(arrayOf("text/*", "*/*"))
+                                } catch (e: Exception) {
+                                    uploadErrorMessage = "Could not open file picker: ${e.message}"
+                                }
+                            },
+                            enabled = !isReadingCodeFile && !uiState.codeIsLoading,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("code_studio_upload_button")
+                        ) {
+                            if (isReadingCodeFile) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Reading...", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Upload source code file",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Upload Code", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = uploadedFileName.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("code_studio_loaded_file_banner"),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = uploadedFileName,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = JetBrainsMonoFontFamily
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (uploadedFileMeta.isNotBlank()) {
+                                        Text(
+                                            text = uploadedFileMeta,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = {
+                                        uploadedFileName = ""
+                                        uploadedFileMeta = ""
+                                        inputCodePrompt = ""
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Clear uploaded code file",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = uploadErrorMessage.isNotBlank()) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("code_studio_upload_error"),
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Warning,
+                                    contentDescription = "Upload error",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = uploadErrorMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { uploadErrorMessage = "" },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Dismiss upload error",
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = inputCodePrompt,
@@ -414,7 +1070,8 @@ fun EddieAiCodeStudioView(
                     .heightIn(
                         min = if (isKeyboardVisible) 100.dp else 150.dp,
                         max = if (isKeyboardVisible) 180.dp else 300.dp
-                    ),
+                    )
+                    .testTag("code_studio_code_input"),
                 placeholder = {
                     Text(
                         text = inputLabelText,
@@ -525,9 +1182,9 @@ fun EddieAiCodeStudioView(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Model: OpenAI GPT-4o mini",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFFFB100),
+                                text = "Engine: $activeEngineSummary",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
