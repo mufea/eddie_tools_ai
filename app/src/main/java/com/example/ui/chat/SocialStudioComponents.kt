@@ -230,7 +230,9 @@ fun defaultSocialTemplates(): List<SocialCampaignTemplate> = listOf(
 fun SocialHeroBanner(
     isIndonesian: Boolean,
     formattedCredits: String,
-    draftReadyCount: Int
+    draftReadyCount: Int,
+    activeProvider: String = "",
+    activeModelLabel: String = ""
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
@@ -356,6 +358,33 @@ fun SocialHeroBanner(
                                     text = spec.shortName,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeModelLabel.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = primary.copy(alpha = 0.1f),
+                            border = BorderStroke(1.dp, primary.copy(alpha = 0.25f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                ChatProviderLogo(
+                                    provider = activeProvider.ifBlank { "OpenAI" },
+                                    size = 12.dp,
+                                    monochromeTint = primary
+                                )
+                                Text(
+                                    text = activeModelLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

@@ -887,6 +887,7 @@ class ChatRepository {
             val normalizedProvider = provider.lowercase().trim().ifBlank { "openai" }
             val customUrl = when (normalizedProvider) {
                 "anthropic", "claude" -> providerUrls["Anthropic"] ?: providerUrls["Claude"] ?: providerUrls["anthropic"] ?: providerUrls["claude"]
+                "deepseek" -> providerUrls["DeepSeek"] ?: providerUrls["Deepseek"] ?: providerUrls["deepseek"]
                 "xai", "grok" -> providerUrls["Xai"] ?: providerUrls["XAI"] ?: providerUrls["xai"]
                 else -> providerUrls["OpenAI"] ?: providerUrls["openai"]
             }?.trim()?.ifBlank { null }

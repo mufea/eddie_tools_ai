@@ -381,6 +381,8 @@ data class ChatUiState(
     val avatarStudioActiveVideo: AvatarStudioVideo? = null,
 
     // 6. AI Writer Copywriting state
+    val writerSelectedProvider: String = "Auto",
+    val writerSelectedModel: String = "gpt-4o-mini",
     val writerOutput: String = "",
     val writerIsLoading: Boolean = false,
 
@@ -413,11 +415,15 @@ data class ChatUiState(
     val socialGeneratingImageForPlatform: String? = null,
     val socialRefiningPlatform: String? = null,
     val socialRecentCampaigns: List<SocialCampaignSnapshot> = emptyList(),
+    val socialSelectedProvider: String = "Auto",
+    val socialSelectedModel: String = "gpt-4o-mini",
     val socialIsLoading: Boolean = false,
 
     // 9. Socratic AI Math Tutor state
     val mathSelectedBitmap: android.graphics.Bitmap? = null,
     val mathSelectedUri: android.net.Uri? = null,
+    val mathSelectedProvider: String = "Auto",
+    val mathSelectedModel: String = "gpt-4o-mini",
     val mathIsLoading: Boolean = false,
     val mathProblemOverview: String = "",
     val mathSteps: List<com.example.ui.chat.MathStep> = emptyList(),
@@ -471,6 +477,52 @@ data class ChatUiState(
     fun getFormattedConsumedTokens(): String {
         return getConsumedTokens().formatTokens()
     }
+}
+
+fun resolveActiveModelForTab(state: ChatUiState, activeTab: String): AiModel {
+    val (rawProvider, rawModel) = when (activeTab) {
+        "voice_ai" -> state.selectedVoiceProvider to state.selectedVoiceModel
+        "ai_code" -> state.codeSelectedProvider to state.codeSelectedModel
+        "ai_vision" -> state.selectedVisionProvider to state.selectedVisionModel
+        "doc_intelligence" -> state.docSelectedProvider to state.docSelectedModel
+        "math_tutor" -> state.mathSelectedProvider to state.mathSelectedModel
+        "web_researcher" -> state.researchSelectedProvider to state.researchSelectedModel
+        "ai_writer" -> state.writerSelectedProvider to state.writerSelectedModel
+        "social_gen" -> state.socialSelectedProvider to state.socialSelectedModel
+        else -> return state.selectedModel
+    }
+    if (rawProvider.equals("Auto", ignoreCase = true)) {
+        return state.selectedModel
+    }
+    val normalizedProvider = when (rawProvider.trim().lowercase()) {
+        "anthropic", "claude" -> "Anthropic"
+        "xai", "grok" -> "Xai"
+        "deepseek" -> "Deepseek"
+        else -> "OpenAI"
+    }
+    val matched = (state.availableModels + state.customModels).firstOrNull {
+        it.apiValue.equals(rawModel, ignoreCase = true)
+    }
+    if (matched != null) return matched
+    val fallbackDisplay = when (rawModel) {
+        "gpt-4o-mini" -> "GPT-4o mini"
+        "gpt-4o" -> "GPT-4o"
+        "gpt-4.1" -> "GPT-4.1"
+        "gpt-4.1-mini" -> "GPT-4.1 mini"
+        "gpt-4.1-nano" -> "GPT-4.1 nano"
+        "gpt-5-nano" -> "GPT-5 nano"
+        "claude-sonnet-5" -> "Claude Sonnet 5"
+        "claude-opus-5" -> "Claude Opus 5"
+        "deepseek-chat" -> "DeepSeek Chat"
+        "grok-4.3" -> "Grok 4.3"
+        else -> rawModel.ifBlank { state.selectedModel.displayName }
+    }
+    return AiModel(
+        displayName = fallbackDisplay,
+        apiValue = rawModel.ifBlank { state.selectedModel.apiValue },
+        subtitle = "$normalizedProvider ($rawModel)",
+        provider = normalizedProvider
+    )
 }
 
 class ChatViewModel(
@@ -1567,6 +1619,15 @@ class ChatViewModel(
         }
     }
 
+    private fun normalizeFeatureProvider(provider: String): String {
+        return when (provider.trim().lowercase()) {
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+    }
+
     fun selectModel(model: GeminiModel) {
         val prefs = AppContextProvider.context.getSharedPreferences("eddie_prefs", Context.MODE_PRIVATE)
         prefs.edit().putString("selected_chat_model_api", model.apiValue).apply()
@@ -1575,7 +1636,46 @@ class ChatViewModel(
         }
     }
 
-    fun addCustomModel(displayName: String, apiValue: String, provider: String = "OpenAI", subtitle: String = "") {
+    fun selectModelForFeature(activeTab: String, model: AiModel) {
+        val normalizedProvider = normalizeFeatureProvider(model.provider)
+        val modelId = model.apiValue.ifBlank { model.displayName }
+        when (activeTab) {
+            "chat" -> selectModel(model)
+            "voice_ai" -> _uiState.update {
+                it.copy(selectedVoiceProvider = normalizedProvider, selectedVoiceModel = modelId)
+            }
+            "ai_code" -> _uiState.update {
+                it.copy(codeSelectedProvider = normalizedProvider, codeSelectedModel = modelId)
+            }
+            "ai_vision" -> _uiState.update {
+                it.copy(selectedVisionProvider = normalizedProvider, selectedVisionModel = modelId)
+            }
+            "doc_intelligence" -> _uiState.update {
+                it.copy(docSelectedProvider = normalizedProvider, docSelectedModel = modelId)
+            }
+            "math_tutor" -> _uiState.update {
+                it.copy(mathSelectedProvider = normalizedProvider, mathSelectedModel = modelId)
+            }
+            "web_researcher" -> _uiState.update {
+                it.copy(researchSelectedProvider = normalizedProvider, researchSelectedModel = modelId)
+            }
+            "ai_writer" -> _uiState.update {
+                it.copy(writerSelectedProvider = normalizedProvider, writerSelectedModel = modelId)
+            }
+            "social_gen" -> _uiState.update {
+                it.copy(socialSelectedProvider = normalizedProvider, socialSelectedModel = modelId)
+            }
+            else -> selectModel(model)
+        }
+    }
+
+    fun addCustomModel(
+        displayName: String,
+        apiValue: String,
+        provider: String = "OpenAI",
+        subtitle: String = "",
+        targetTab: String = "chat"
+    ) {
         val newModel = AiModel(
             displayName = displayName.trim().ifBlank { apiValue.trim() },
             apiValue = apiValue.trim(),
@@ -1587,8 +1687,8 @@ class ChatViewModel(
         val current = _uiState.value.customModels
         val updated = current.filter { it.apiValue.lowercase() != newModel.apiValue.lowercase() } + newModel
         saveCustomModels(updated)
-        selectModel(newModel)
         _uiState.update { it.copy(customModels = updated) }
+        selectModelForFeature(targetTab, newModel)
     }
 
     fun deleteCustomModel(apiValue: String) {
@@ -6052,11 +6152,13 @@ class ChatViewModel(
     fun selectVisionProvider(provider: String = "OpenAI") {
         val normalizedProvider = when (provider.trim().lowercase()) {
             "anthropic", "claude" -> "Anthropic"
+            "deepseek" -> "Deepseek"
             "xai", "grok" -> "Xai"
             else -> "OpenAI"
         }
         val defaultModel = when (normalizedProvider) {
             "Anthropic" -> "claude-sonnet-5"
+            "Deepseek" -> "deepseek-chat"
             "Xai" -> "grok-4.3"
             else -> "gpt-4o-mini"
         }
@@ -6103,11 +6205,13 @@ class ChatViewModel(
             
             val activeProvider = when (_uiState.value.selectedVisionProvider.trim().lowercase()) {
                 "anthropic", "claude" -> "Anthropic"
+                "deepseek" -> "Deepseek"
                 "xai", "grok" -> "Xai"
                 else -> "OpenAI"
             }
             val defaultModel = when (activeProvider) {
                 "Anthropic" -> "claude-sonnet-5"
+                "Deepseek" -> "deepseek-chat"
                 "Xai" -> "grok-4.3"
                 else -> "gpt-4o-mini"
             }
@@ -6182,6 +6286,63 @@ class ChatViewModel(
         ) }
     }
 
+    fun selectMathProvider(provider: String = "Auto") {
+        val normalizedProvider = when (provider.trim().lowercase()) {
+            "auto" -> "Auto"
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (normalizedProvider) {
+            "Auto" -> _uiState.value.selectedModel.apiValue
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        _uiState.update { state ->
+            state.copy(
+                mathSelectedProvider = normalizedProvider,
+                mathSelectedModel = defaultModel
+            )
+        }
+    }
+
+    fun selectMathModel(model: String) {
+        _uiState.update { state ->
+            state.copy(mathSelectedModel = model)
+        }
+    }
+
+    private fun resolveMathProviderAndModel(): Pair<String, String> {
+        val state = _uiState.value
+        if (state.mathSelectedProvider.equals("Auto", ignoreCase = true)) {
+            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
+                "anthropic", "claude" -> "Anthropic"
+                "xai", "grok" -> "Xai"
+                "deepseek" -> "Deepseek"
+                else -> "OpenAI"
+            }
+            val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
+            return chatProvider to chatModel
+        }
+        val activeProvider = when (state.mathSelectedProvider.trim().lowercase()) {
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (activeProvider) {
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        val activeModel = state.mathSelectedModel.takeIf { it.isNotBlank() } ?: defaultModel
+        return activeProvider to activeModel
+    }
+
     fun solveMathProblem(problemTextFallback: String = "", customLoadPresetJson: String = "") {
         val bitmap = _uiState.value.mathSelectedBitmap
         if (bitmap == null && problemTextFallback.isBlank() && customLoadPresetJson.isBlank()) {
@@ -6232,8 +6393,7 @@ class ChatViewModel(
                 }
             }
 
-            val currentProvider = "OpenAI"
-            val currentModel = "gpt-4o-mini"
+            val (currentProvider, currentModel) = resolveMathProviderAndModel()
             val keysMap = getActiveKeysMap()
             val urlsMap = getActiveUrlsMap()
             val studentLevel = _uiState.value.mathStudentLevel
@@ -6323,7 +6483,7 @@ class ChatViewModel(
                 _uiState.update { it.copy(
                     mathIsLoading = false,
                     mathProblemOverview = sampleOverview,
-                    mathError = "We couldn't connect to OpenAI API (Verify keys). To help you study, here's a simulated Socratic deconstruction of a related derivative problem!",
+                    mathError = "We couldn't connect to $currentProvider API ($currentModel). To help you study, here's a simulated Socratic deconstruction of a related derivative problem!",
                     mathSteps = listOf(
                         com.example.ui.chat.MathStep(
                             stepIndex = 1,
@@ -6367,8 +6527,7 @@ class ChatViewModel(
                 mathConceptExplanation = ""
             ) }
 
-            val currentProvider = "OpenAI"
-            val currentModel = "gpt-4o-mini"
+            val (currentProvider, currentModel) = resolveMathProviderAndModel()
             val keysMap = getActiveKeysMap()
             val urlsMap = getActiveUrlsMap()
 
@@ -7022,6 +7181,63 @@ class ChatViewModel(
     // ==========================================
     // AI WRITER & COPYWRITING ASSISTANT
     // ==========================================
+    fun selectWriterProvider(provider: String = "Auto") {
+        val normalizedProvider = when (provider.trim().lowercase()) {
+            "auto" -> "Auto"
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (normalizedProvider) {
+            "Auto" -> _uiState.value.selectedModel.apiValue
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        _uiState.update { state ->
+            state.copy(
+                writerSelectedProvider = normalizedProvider,
+                writerSelectedModel = defaultModel
+            )
+        }
+    }
+
+    fun selectWriterModel(model: String) {
+        _uiState.update { state ->
+            state.copy(writerSelectedModel = model)
+        }
+    }
+
+    private fun resolveWriterProviderAndModel(): Pair<String, String> {
+        val state = _uiState.value
+        if (state.writerSelectedProvider.equals("Auto", ignoreCase = true)) {
+            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
+                "anthropic", "claude" -> "Anthropic"
+                "xai", "grok" -> "Xai"
+                "deepseek" -> "Deepseek"
+                else -> "OpenAI"
+            }
+            val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
+            return chatProvider to chatModel
+        }
+        val activeProvider = when (state.writerSelectedProvider.trim().lowercase()) {
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (activeProvider) {
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        val activeModel = state.writerSelectedModel.takeIf { it.isNotBlank() } ?: defaultModel
+        return activeProvider to activeModel
+    }
+
     fun generateAiWriterContent(prompt: String, systemPrompt: String) {
         if (prompt.isBlank()) return
         
@@ -7031,15 +7247,16 @@ class ChatViewModel(
                 writerOutput = ""
             ) }
             
-            val keysMap = mapOf("OpenAI" to _uiState.value.openaiApiKey)
-            val urlsMap = mapOf("OpenAI" to _uiState.value.openaiBaseUrl)
+            val (activeProvider, activeModel) = resolveWriterProviderAndModel()
+            val keysMap = getActiveKeysMap()
+            val urlsMap = getActiveUrlsMap()
             
             try {
                 val output = repository.sendSimpleRequest(
                     prompt = prompt,
                     systemText = systemPrompt,
-                    provider = "OpenAI",
-                    model = "gpt-4o-mini",
+                    provider = activeProvider,
+                    model = activeModel,
                     providerKeys = keysMap,
                     providerUrls = urlsMap
                 )
@@ -7105,6 +7322,63 @@ class ChatViewModel(
     // ==========================================
     // CROSS-PLATFORM SOCIAL MEDIA CONTENT GENERATOR
     // ==========================================
+    fun selectSocialProvider(provider: String = "Auto") {
+        val normalizedProvider = when (provider.trim().lowercase()) {
+            "auto" -> "Auto"
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (normalizedProvider) {
+            "Auto" -> _uiState.value.selectedModel.apiValue
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        _uiState.update { state ->
+            state.copy(
+                socialSelectedProvider = normalizedProvider,
+                socialSelectedModel = defaultModel
+            )
+        }
+    }
+
+    fun selectSocialModel(model: String) {
+        _uiState.update { state ->
+            state.copy(socialSelectedModel = model)
+        }
+    }
+
+    private fun resolveSocialProviderAndModel(): Pair<String, String> {
+        val state = _uiState.value
+        if (state.socialSelectedProvider.equals("Auto", ignoreCase = true)) {
+            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
+                "anthropic", "claude" -> "Anthropic"
+                "xai", "grok" -> "Xai"
+                "deepseek" -> "Deepseek"
+                else -> "OpenAI"
+            }
+            val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
+            return chatProvider to chatModel
+        }
+        val activeProvider = when (state.socialSelectedProvider.trim().lowercase()) {
+            "anthropic", "claude" -> "Anthropic"
+            "xai", "grok" -> "Xai"
+            "deepseek" -> "Deepseek"
+            else -> "OpenAI"
+        }
+        val defaultModel = when (activeProvider) {
+            "Anthropic" -> "claude-sonnet-5"
+            "Xai" -> "grok-4.3"
+            "Deepseek" -> "deepseek-chat"
+            else -> "gpt-4o-mini"
+        }
+        val activeModel = state.socialSelectedModel.takeIf { it.isNotBlank() } ?: defaultModel
+        return activeProvider to activeModel
+    }
+
     fun generateSocialMediaContent(
         idea: String,
         tone: String,
@@ -7220,8 +7494,9 @@ class ChatViewModel(
             """.trimIndent()
 
             val prompt = "Create a multi-platform campaign for: \"$trimmedIdea\" (Goal: $goal, Tone: $tone, Platforms: ${activePlatforms.joinToString(", ")})."
-            val keysMap = mapOf("OpenAI" to _uiState.value.openaiApiKey)
-            val urlsMap = mapOf("OpenAI" to _uiState.value.openaiBaseUrl)
+            val (activeProvider, activeModel) = resolveSocialProviderAndModel()
+            val keysMap = getActiveKeysMap()
+            val urlsMap = getActiveUrlsMap()
 
             var linkedinText = ""
             var twitterText = ""
@@ -7241,8 +7516,8 @@ class ChatViewModel(
                 val output = repository.sendSimpleRequest(
                     prompt = prompt,
                     systemText = systemText,
-                    provider = "OpenAI",
-                    model = "gpt-4o-mini",
+                    provider = activeProvider,
+                    model = activeModel,
                     providerKeys = keysMap,
                     providerUrls = urlsMap
                 )
@@ -7449,13 +7724,14 @@ class ChatViewModel(
                     ${if (platformKey == "Twitter") "Strictly keep the rewritten post under 275 characters." else ""}
                     Return ONLY the final rewritten post text with no quotes or extra commentary.
                 """.trimIndent()
+                val (activeProvider, activeModel) = resolveSocialProviderAndModel()
                 val refined = repository.sendSimpleRequest(
                     prompt = currentDraft,
                     systemText = systemPrompt,
-                    provider = "OpenAI",
-                    model = "gpt-4o-mini",
-                    providerKeys = mapOf("OpenAI" to currentState.openaiApiKey),
-                    providerUrls = mapOf("OpenAI" to currentState.openaiBaseUrl)
+                    provider = activeProvider,
+                    model = activeModel,
+                    providerKeys = getActiveKeysMap(),
+                    providerUrls = getActiveUrlsMap()
                 ).trim()
 
                 if (refined.isNotBlank() && !refined.startsWith("Failed", ignoreCase = true)) {

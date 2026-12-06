@@ -231,10 +231,21 @@ fun EddieSocialMediaGeneratorView(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. Atmospheric Hero Studio Header
+            val activeSocialAiModel = remember(
+                uiState.socialSelectedProvider,
+                uiState.socialSelectedModel,
+                uiState.selectedModel,
+                uiState.availableModels,
+                uiState.customModels
+            ) {
+                resolveActiveModelForTab(uiState, "social_gen")
+            }
             SocialHeroBanner(
                 isIndonesian = isIndonesian,
                 formattedCredits = uiState.getFormattedTokens(),
-                draftReadyCount = draftReadyCount
+                draftReadyCount = draftReadyCount,
+                activeProvider = activeSocialAiModel.provider,
+                activeModelLabel = activeSocialAiModel.apiValue
             )
 
             // 2. Quick-Start Campaign Starter Templates

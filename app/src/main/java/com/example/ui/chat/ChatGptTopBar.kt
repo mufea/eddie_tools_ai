@@ -81,8 +81,26 @@ fun ChatGptTopBar(
             }
         }
 
+        val tabTitle = when (activeTab) {
+            "image_gen" -> strings.imageStudio
+            "video_gen" -> strings.videoStudio
+            "ai_code" -> strings.codeStudio
+            "music_gen" -> strings.musicStudio
+            "voice_ai" -> strings.voiceMode
+            "ai_vision" -> strings.visionAnalyzer
+            "doc_intelligence" -> strings.docPdfShort
+            "math_tutor" -> strings.mathScienceShort
+            "web_researcher" -> strings.webResearcherShort
+            "ai_writer" -> strings.copywriterShort
+            "social_gen" -> strings.socialStudio
+            "token_history" -> strings.tokenHistory
+            else -> strings.profEddie
+        }
+
+        val usesTopBarModelSelector = activeTab !in setOf("image_gen", "video_gen", "music_gen", "token_history")
+
         // Center subtle model / active mode pill
-        if (activeTab == "chat") {
+        if (usesTopBarModelSelector) {
             var dropdownExpanded by remember { mutableStateOf(false) }
             val menuScope = rememberCoroutineScope()
 
@@ -101,7 +119,7 @@ fun ChatGptTopBar(
                 }
             }
 
-            DisposableEffect(Unit) {
+            DisposableEffect(activeTab) {
                 onDispose { dropdownExpanded = false }
             }
 
@@ -127,16 +145,32 @@ fun ChatGptTopBar(
                             size = 16.dp,
                             monochromeTint = MaterialTheme.colorScheme.onSurface
                         )
-                        Text(
-                            text = "Prof Eddie",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = PlayfairDisplayFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                letterSpacing = (-0.2).sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        if (activeTab == "chat") {
+                            Text(
+                                text = "Prof Eddie",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = PlayfairDisplayFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    letterSpacing = (-0.2).sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        } else {
+                            Text(
+                                text = tabTitle,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    letterSpacing = (-0.1).sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 125.dp)
+                            )
+                        }
                         Text(
                             text = "· ${selectedModel.displayName}",
                             style = MaterialTheme.typography.labelMedium.copy(
@@ -146,7 +180,7 @@ fun ChatGptTopBar(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 110.dp)
+                            modifier = Modifier.widthIn(max = 105.dp)
                         )
                         Icon(
                             imageVector = Icons.Default.ArrowDropDown,
@@ -175,12 +209,19 @@ fun ChatGptTopBar(
                             .padding(horizontal = 16.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = strings.aiModelsCost,
+                            text = if (activeTab == "chat") {
+                                strings.aiModelsCost
+                            } else {
+                                "$tabTitle • ${strings.aiModelsCost}"
+                            },
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 10.5.sp
                             ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                         if (isRefreshingModels) {
                             CircularProgressIndicator(
@@ -390,22 +431,6 @@ fun ChatGptTopBar(
                 }
             }
         } else {
-            val tabTitle = when (activeTab) {
-                "image_gen" -> strings.imageStudio
-                "video_gen" -> strings.videoStudio
-                "ai_code" -> strings.codeStudio
-                "music_gen" -> strings.musicStudio
-                "voice_ai" -> strings.voiceMode
-                "ai_vision" -> strings.visionAnalyzer
-                "doc_intelligence" -> strings.docPdfShort
-                "math_tutor" -> strings.mathScienceShort
-                "web_researcher" -> strings.webResearcherShort
-                "ai_writer" -> strings.copywriterShort
-                "social_gen" -> strings.socialStudio
-                "token_history" -> strings.tokenHistory
-                else -> strings.profEddie
-            }
-
             Surface(
                 onClick = onBackToChat,
                 shape = RoundedCornerShape(16.dp),

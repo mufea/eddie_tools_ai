@@ -35,48 +35,6 @@ import androidx.compose.ui.unit.sp
 import java.io.InputStream
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.PlusJakartaSansFontFamily
-import com.example.ui.theme.ThemedDropdownDefaults
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-private data class VisionProviderOption(
-    val id: String,
-    val displayName: String,
-    val tagline: String
-)
-
-private data class VisionModelOption(
-    val displayName: String,
-    val modelId: String,
-    val subtitle: String
-)
-
-private val visionProviderOptions = listOf(
-    VisionProviderOption("OpenAI", "OpenAI", "Multimodal GPT-4o, GPT-4.1 & GPT-5"),
-    VisionProviderOption("Anthropic", "Claude (Anthropic)", "High-precision OCR, charts & UI-to-code"),
-    VisionProviderOption("Xai", "Grok (xAI)", "Fast multimodal & visual reasoning")
-)
-
-private fun visionModelsForProvider(provider: String): List<VisionModelOption> {
-    return when (provider) {
-        "Anthropic" -> listOf(
-            VisionModelOption("Claude Sonnet 5", "claude-sonnet-5", "Balanced OCR, diagrams & UI-to-code"),
-            VisionModelOption("Claude Opus 5", "claude-opus-5", "Deepest visual synthesis & complex analysis")
-        )
-        "Xai" -> listOf(
-            VisionModelOption("Grok 4.3", "grok-4.3", "Fast, detailed multimodal image reasoning")
-        )
-        else -> listOf(
-            VisionModelOption("GPT-4o mini", "gpt-4o-mini", "Low-latency everyday vision analysis"),
-            VisionModelOption("GPT-4o", "gpt-4o", "Rich flagship multimodal accuracy"),
-            VisionModelOption("GPT-5", "gpt-5-2025-08-07", "Deep visual reasoning & complex scenes"),
-            VisionModelOption("GPT-5 mini", "gpt-5-mini-2025-08-07", "Next-gen fast visual reasoning"),
-            VisionModelOption("GPT-5 nano", "gpt-5-nano", "Ultra-fast lightweight vision"),
-            VisionModelOption("GPT-4.1", "gpt-4.1", "Sharp OCR, UI & technical diagrams"),
-            VisionModelOption("GPT-4.1 mini", "gpt-4.1-mini", "Crisp, cost-efficient visual tasks")
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -86,36 +44,14 @@ fun EddieVisionAnalyzerView(
     onImageSelected: (Uri?, Bitmap?) -> Unit,
     onAnalyzeClick: (String, String) -> Unit,
     onCopyText: (String) -> Unit,
-    onShareText: (String) -> Unit,
-    onProviderChange: (String) -> Unit = {},
-    onModelChange: (String) -> Unit = {}
+    onShareText: (String) -> Unit
 ) {
     val context = LocalContext.current
     var selectedTaskMode by remember { mutableStateOf("describe") } // "describe", "translate", "code"
     var customInstructionPrompt by remember { mutableStateOf("") }
-    var providerDropdownExpanded by remember { mutableStateOf(false) }
-    var modelDropdownExpanded by remember { mutableStateOf(false) }
     val isKeyboardVisible = WindowInsets.isImeVisible
     val scrollState = rememberScrollState()
-    val menuScope = rememberCoroutineScope()
-
-    val activeProvider = remember(uiState.selectedVisionProvider) {
-        when (uiState.selectedVisionProvider.trim().lowercase()) {
-            "anthropic", "claude" -> "Anthropic"
-            "xai", "grok" -> "Xai"
-            else -> "OpenAI"
-        }
-    }
-    val activeProviderOption = remember(activeProvider) {
-        visionProviderOptions.firstOrNull { it.id == activeProvider } ?: visionProviderOptions.first()
-    }
-    val availableModels = remember(activeProvider) {
-        visionModelsForProvider(activeProvider)
-    }
-    val activeModelOption = remember(availableModels, uiState.selectedVisionModel) {
-        availableModels.firstOrNull { it.modelId == uiState.selectedVisionModel }
-            ?: availableModels.first()
-    }
+    val activeModel = resolveActiveModelForTab(uiState, "ai_vision")
 
     LaunchedEffect(isKeyboardVisible) {
         if (isKeyboardVisible) {
@@ -200,159 +136,10 @@ fun EddieVisionAnalyzerView(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Multimodal visual intelligence powered by ${activeProviderOption.displayName}. Upload UI designs, object photos, or translate text.",
+                                    text = "Multimodal visual intelligence powered by ${activeModel.displayName}. Upload UI designs, object photos, or translate text.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            }
-                        }
-
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f), modifier = Modifier.padding(vertical = 2.dp))
-
-                        // Vision AI Provider Dropdown
-                        ExposedDropdownMenuBox(
-                            expanded = providerDropdownExpanded,
-                            onExpandedChange = { providerDropdownExpanded = !providerDropdownExpanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = activeProviderOption.displayName,
-                                onValueChange = {},
-                                readOnly = true,
-                                singleLine = true,
-                                label = { Text("Vision AI Provider") },
-                                leadingIcon = {
-                                    ChatProviderLogo(
-                                        provider = activeProviderOption.id,
-                                        size = 18.dp,
-                                        monochromeTint = MaterialTheme.colorScheme.primary
-                                    )
-                                },
-                                trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerDropdownExpanded)
-                                },
-                                colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                                shape = ThemedDropdownDefaults.AnchorShape,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                                    .testTag("vision_studio_provider_dropdown")
-                            )
-                            ExposedDropdownMenu(
-                                expanded = providerDropdownExpanded,
-                                onDismissRequest = { providerDropdownExpanded = false },
-                                shape = ThemedDropdownDefaults.MenuShape,
-                                containerColor = ThemedDropdownDefaults.containerColor(),
-                                tonalElevation = 0.dp,
-                                shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                                border = ThemedDropdownDefaults.border()
-                            ) {
-                                visionProviderOptions.forEach { option ->
-                                    val isSelected = option.id == activeProviderOption.id
-                                    DropdownMenuItem(
-                                        modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                            .testTag("vision_studio_provider_option_${option.id}"),
-                                        colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                        leadingIcon = {
-                                            ChatProviderLogo(
-                                                provider = option.id,
-                                                size = 18.dp,
-                                                monochromeTint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        },
-                                        text = {
-                                            Column {
-                                                Text(
-                                                    text = option.displayName,
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                                    ),
-                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                                )
-                                                Text(
-                                                    text = option.tagline,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            providerDropdownExpanded = false
-                                            menuScope.launch {
-                                                delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
-                                                onProviderChange(option.id)
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        // Vision Model Engine Dropdown
-                        ExposedDropdownMenuBox(
-                            expanded = modelDropdownExpanded,
-                            onExpandedChange = { modelDropdownExpanded = !modelDropdownExpanded },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            OutlinedTextField(
-                                value = "${activeModelOption.displayName} (${activeModelOption.modelId})",
-                                onValueChange = {},
-                                readOnly = true,
-                                singleLine = true,
-                                label = { Text("Vision Model Engine") },
-                                trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
-                                },
-                                colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                                shape = ThemedDropdownDefaults.AnchorShape,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                                    .testTag("vision_studio_model_dropdown")
-                            )
-                            ExposedDropdownMenu(
-                                expanded = modelDropdownExpanded,
-                                onDismissRequest = { modelDropdownExpanded = false },
-                                shape = ThemedDropdownDefaults.MenuShape,
-                                containerColor = ThemedDropdownDefaults.containerColor(),
-                                tonalElevation = 0.dp,
-                                shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                                border = ThemedDropdownDefaults.border()
-                            ) {
-                                availableModels.forEach { modelOption ->
-                                    val isSelected = modelOption.modelId == activeModelOption.modelId
-                                    DropdownMenuItem(
-                                        modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                            .testTag("vision_studio_model_option_${modelOption.modelId}"),
-                                        colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                        text = {
-                                            Column {
-                                                Text(
-                                                    text = "${modelOption.displayName} • ${modelOption.modelId}",
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                                    ),
-                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = modelOption.subtitle,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            modelDropdownExpanded = false
-                                            onModelChange(modelOption.modelId)
-                                        }
-                                    )
-                                }
                             }
                         }
                     }

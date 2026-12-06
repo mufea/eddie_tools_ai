@@ -158,7 +158,19 @@ fun EddieAiWriterView(
                         )
                     }
                     Spacer(modifier = Modifier.width(16.dp))
-                    Column {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val activeAiModel = remember(
+                            uiState.writerSelectedProvider,
+                            uiState.writerSelectedModel,
+                            uiState.selectedModel,
+                            uiState.availableModels,
+                            uiState.customModels
+                        ) {
+                            resolveActiveModelForTab(uiState, "ai_writer")
+                        }
                         Text(
                             text = "AI Writer & Copywriter",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
@@ -168,6 +180,32 @@ fun EddieAiWriterView(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                ChatProviderLogo(
+                                    provider = activeAiModel.provider,
+                                    size = 13.dp,
+                                    monochromeTint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "${activeAiModel.provider} • ${activeAiModel.apiValue}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
                 }
             }

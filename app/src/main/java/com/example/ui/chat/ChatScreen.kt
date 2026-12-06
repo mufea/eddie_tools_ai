@@ -475,9 +475,33 @@ fun ChatScreen(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
+                val activeTopBarModel = remember(
+                    activeTab,
+                    uiState.selectedModel,
+                    uiState.selectedVoiceProvider,
+                    uiState.selectedVoiceModel,
+                    uiState.codeSelectedProvider,
+                    uiState.codeSelectedModel,
+                    uiState.selectedVisionProvider,
+                    uiState.selectedVisionModel,
+                    uiState.docSelectedProvider,
+                    uiState.docSelectedModel,
+                    uiState.mathSelectedProvider,
+                    uiState.mathSelectedModel,
+                    uiState.researchSelectedProvider,
+                    uiState.researchSelectedModel,
+                    uiState.writerSelectedProvider,
+                    uiState.writerSelectedModel,
+                    uiState.socialSelectedProvider,
+                    uiState.socialSelectedModel,
+                    uiState.availableModels,
+                    uiState.customModels
+                ) {
+                    resolveActiveModelForTab(uiState, activeTab)
+                }
                 ChatGptTopBar(
                     activeTab = activeTab,
-                    selectedModel = uiState.selectedModel,
+                    selectedModel = activeTopBarModel,
                     availableModels = uiState.availableModels,
                     customModels = uiState.customModels,
                     onOpenDrawer = { scope.launch { drawerState.open() } },
@@ -487,7 +511,7 @@ fun ChatScreen(
                         viewModel.startNewChat()
                         Toast.makeText(context, strings.newConversationStarted, Toast.LENGTH_SHORT).show()
                     },
-                    onSelectModel = { model -> viewModel.selectModel(model) },
+                    onSelectModel = { model -> viewModel.selectModelForFeature(activeTab, model) },
                     onDeleteCustomModel = { apiVal -> viewModel.deleteCustomModel(apiVal) },
                     onDeleteAllCustomModels = { viewModel.deleteAllCustomModels() },
                     onOpenAddModelDialog = { showAddModelDialog = true },
@@ -945,9 +969,7 @@ fun ChatScreen(
                         Toast.makeText(context, "This language option or task requires an active Eddie Premium subscription!", Toast.LENGTH_LONG).show()
                     },
                     onCopyText = { codeText -> copyToClipboard(codeText) },
-                    onShareText = { codeText -> shareMessage(codeText) },
-                    onProviderChange = { provider -> viewModel.selectCodeProvider(provider) },
-                    onModelChange = { model -> viewModel.selectCodeModel(model) }
+                    onShareText = { codeText -> shareMessage(codeText) }
                 )
             } else if (activeTab == "music_gen") {
                 EddieMusicGeneratorView(
@@ -1014,9 +1036,7 @@ fun ChatScreen(
                     paddingValues = paddingValues,
                     onMicClick = { startSpeechToText() },
                     onClearChat = { viewModel.clearVoiceChat() },
-                    onStopTts = { ttsUser?.stop() },
-                    onProviderChange = { provider -> viewModel.selectVoiceProvider(provider) },
-                    onModelChange = { model -> viewModel.selectVoiceModel(model) }
+                    onStopTts = { ttsUser?.stop() }
                 )
             } else if (activeTab == "ai_vision") {
                 EddieVisionAnalyzerView(
@@ -1029,9 +1049,7 @@ fun ChatScreen(
                         viewModel.analyzeVisionImage(mode, prompt)
                     },
                     onCopyText = { text -> copyToClipboard(text) },
-                    onShareText = { text -> shareMessage(text) },
-                    onProviderChange = { provider -> viewModel.selectVisionProvider(provider) },
-                    onModelChange = { model -> viewModel.selectVisionModel(model) }
+                    onShareText = { text -> shareMessage(text) }
                 )
             } else if (activeTab == "doc_intelligence") {
                 EddieDocumentIntelligenceView(
@@ -1047,9 +1065,7 @@ fun ChatScreen(
                         viewModel.askDocumentQuestion(q, outputLanguage)
                     },
                     onCopyText = { text -> copyToClipboard(text) },
-                    onShareText = { text -> shareMessage(text) },
-                    onProviderChange = { provider -> viewModel.selectDocProvider(provider) },
-                    onModelChange = { model -> viewModel.selectDocModel(model) }
+                    onShareText = { text -> shareMessage(text) }
                 )
             } else if (activeTab == "math_tutor") {
                 EddieMathScienceSolverView(
@@ -1089,9 +1105,7 @@ fun ChatScreen(
                         )
                     },
                     onClear = { viewModel.clearResearch() },
-                    onShare = { report -> shareMessage(report) },
-                    onProviderChange = { provider -> viewModel.selectResearchProvider(provider) },
-                    onModelChange = { model -> viewModel.selectResearchModel(model) }
+                    onShare = { report -> shareMessage(report) }
                 )
             } else if (activeTab == "ai_writer") {
                 EddieAiWriterView(
@@ -1832,10 +1846,12 @@ fun ChatScreen(
                 Button(
                     onClick = {
                         if (inputApiValue.isNotBlank()) {
+                            val targetFeatureTab = if (activeTab !in setOf("image_gen", "video_gen", "music_gen", "token_history")) activeTab else "chat"
                             viewModel.addCustomModel(
                                 displayName = inputModelName.ifBlank { inputApiValue },
                                 apiValue = inputApiValue.trim(),
-                                provider = selectedProvider
+                                provider = selectedProvider,
+                                targetTab = targetFeatureTab
                             )
                             showAddModelDialog = false
                             Toast.makeText(context, "Model ${inputModelName.ifBlank { inputApiValue }} added successfully", Toast.LENGTH_SHORT).show()

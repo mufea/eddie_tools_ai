@@ -30,51 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.i18n.LocalAppStrings
-import com.example.ui.theme.ThemedDropdownDefaults
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-
-private data class VoiceProviderOption(
-    val id: String,
-    val displayName: String,
-    val tagline: String
-)
-
-private data class VoiceModelOption(
-    val displayName: String,
-    val modelId: String,
-    val subtitle: String
-)
-
-private val voiceProviderOptions = listOf(
-    VoiceProviderOption("OpenAI", "OpenAI", "Ultra-fast GPT mini, nano & 4o"),
-    VoiceProviderOption("Anthropic", "Claude (Anthropic)", "Natural, expressive voice reasoning"),
-    VoiceProviderOption("Xai", "Grok (xAI)", "Witty, fast conversational AI"),
-    VoiceProviderOption("Deepseek", "DeepSeek", "Crisp, logical concise replies")
-)
-
-private fun voiceModelsForProvider(provider: String): List<VoiceModelOption> {
-    return when (provider) {
-        "Anthropic" -> listOf(
-            VoiceModelOption("Claude Sonnet 5", "claude-sonnet-5", "Balanced natural conversation"),
-            VoiceModelOption("Claude Opus 5", "claude-opus-5", "Deep synthesis & nuanced answers")
-        )
-        "Xai" -> listOf(
-            VoiceModelOption("Grok 4.3", "grok-4.3", "Fast, lively conversational intelligence")
-        )
-        "Deepseek" -> listOf(
-            VoiceModelOption("DeepSeek Chat", "deepseek-chat", "Fast, accurate dialogue")
-        )
-        else -> listOf(
-            VoiceModelOption("GPT-4o mini", "gpt-4o-mini", "Low-latency balanced voice"),
-            VoiceModelOption("GPT-5 mini", "gpt-5-mini-2025-08-07", "Next-gen lightweight reasoning"),
-            VoiceModelOption("GPT-5 nano", "gpt-5-nano", "Instant ultra-lightweight voice"),
-            VoiceModelOption("GPT-4.1 mini", "gpt-4.1-mini", "Crisp smart everyday voice"),
-            VoiceModelOption("GPT-4.1 nano", "gpt-4.1-nano", "Fastest OpenAI nano model"),
-            VoiceModelOption("GPT-4o", "gpt-4o", "Rich flagship intelligence")
-        )
-    }
-}
 
 @Composable
 private fun VoicePulseVisualizer(
@@ -169,35 +124,11 @@ fun EddieConversationalVoiceView(
     paddingValues: PaddingValues,
     onMicClick: () -> Unit,
     onClearChat: () -> Unit,
-    onStopTts: () -> Unit,
-    onProviderChange: (String) -> Unit = {},
-    onModelChange: (String) -> Unit = {}
+    onStopTts: () -> Unit
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     val listState = rememberLazyListState()
-    var providerDropdownExpanded by remember { mutableStateOf(false) }
-    var modelDropdownExpanded by remember { mutableStateOf(false) }
-    val menuScope = rememberCoroutineScope()
-
-    val activeProvider = remember(uiState.selectedVoiceProvider) {
-        when (uiState.selectedVoiceProvider.trim().lowercase()) {
-            "anthropic", "claude" -> "Anthropic"
-            "xai", "grok" -> "Xai"
-            "deepseek" -> "Deepseek"
-            else -> "OpenAI"
-        }
-    }
-    val activeProviderOption = remember(activeProvider) {
-        voiceProviderOptions.firstOrNull { it.id == activeProvider } ?: voiceProviderOptions.first()
-    }
-    val availableModels = remember(activeProvider) {
-        voiceModelsForProvider(activeProvider)
-    }
-    val activeModelOption = remember(availableModels, uiState.selectedVoiceModel) {
-        availableModels.firstOrNull { it.modelId == uiState.selectedVoiceModel }
-            ?: availableModels.first()
-    }
 
     // Auto scroll bottom
     LaunchedEffect(uiState.voiceChatLog.size) {
@@ -248,155 +179,6 @@ fun EddieConversationalVoiceView(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
-
-                // Voice Provider Dropdown
-                ExposedDropdownMenuBox(
-                    expanded = providerDropdownExpanded,
-                    onExpandedChange = { providerDropdownExpanded = !providerDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = activeProviderOption.displayName,
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
-                        label = { Text(strings.voiceProviderLabel) },
-                        leadingIcon = {
-                            ChatProviderLogo(
-                                provider = activeProviderOption.id,
-                                size = 18.dp,
-                                monochromeTint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("voice_studio_provider_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = providerDropdownExpanded,
-                        onDismissRequest = { providerDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        voiceProviderOptions.forEach { option ->
-                            val isSelected = option.id == activeProviderOption.id
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                    .testTag("voice_studio_provider_option_${option.id}"),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                leadingIcon = {
-                                    ChatProviderLogo(
-                                        provider = option.id,
-                                        size = 18.dp,
-                                        monochromeTint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                text = {
-                                    Column {
-                                        Text(
-                                            text = option.displayName,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = option.tagline,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    providerDropdownExpanded = false
-                                    menuScope.launch {
-                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
-                                        onProviderChange(option.id)
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // Voice Model Dropdown
-                ExposedDropdownMenuBox(
-                    expanded = modelDropdownExpanded,
-                    onExpandedChange = { modelDropdownExpanded = !modelDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = "${activeModelOption.displayName} (${activeModelOption.modelId})",
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
-                        label = { Text(strings.voiceModelLabel) },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = modelDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("voice_studio_model_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = modelDropdownExpanded,
-                        onDismissRequest = { modelDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        availableModels.forEach { modelOption ->
-                            val isSelected = modelOption.modelId == activeModelOption.modelId
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                    .testTag("voice_studio_model_option_${modelOption.modelId}"),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Column {
-                                        Text(
-                                            text = "${modelOption.displayName} • ${modelOption.modelId}",
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = modelOption.subtitle,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    modelDropdownExpanded = false
-                                    onModelChange(modelOption.modelId)
-                                }
-                            )
-                        }
                     }
                 }
             }
