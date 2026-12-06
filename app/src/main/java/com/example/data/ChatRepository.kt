@@ -2129,9 +2129,11 @@ class ChatRepository {
                     "bytedance/seedance-2.5/flash/text-to-video" -> "bytedance/seedance-2.5/flash/text-to-video"
                     "bytedance/seedance-2.5/flash/image-to-video" -> "bytedance/seedance-2.5/flash/image-to-video"
                     "bytedance/seedance-2.5/us/text-to-video" -> "bytedance/seedance-2.5/us/text-to-video"
+                    "bytedance/seedance-2.5/us/image-to-video" -> "bytedance/seedance-2.5/us/image-to-video"
                     "bytedance/seedance-2.0/fast/text-to-video" -> "bytedance/seedance-2.0/fast/text-to-video"
                     "bytedance/seedance-2.0/fast/image-to-video" -> "bytedance/seedance-2.0/fast/image-to-video"
                     "bytedance/seedance-2.0/us/text-to-video" -> "bytedance/seedance-2.0/us/text-to-video"
+                    "bytedance/seedance-2.0/us/image-to-video" -> "bytedance/seedance-2.0/us/image-to-video"
                     else -> {
                         if (model.contains("/")) "fal-ai/$model" else "fal-ai/veo3.1/lite"
                     }
@@ -2523,12 +2525,12 @@ class ChatRepository {
                     val isSeedance25UsModel = modelLower.contains("seedance-2.5/us")
                     val isSeedance25Model = isSeedance25FlashModel || isSeedance25UsModel
                     val isSeedance20FastModel = modelLower.contains("seedance-2.0/fast")
-                    val isSeedance20UsT2VModel = modelLower.contains("seedance-2.0/us/text-to-video")
+                    val isSeedance20UsModel = modelLower.contains("seedance-2.0/us")
                     put("prompt", prompt)
 
                     val resVal = if (isSeedance25FlashModel || isSeedance20FastModel) {
                         if (resolution.equals("480p", ignoreCase = true)) "480p" else "720p"
-                    } else if (isSeedance25UsModel || isSeedance20UsT2VModel) {
+                    } else if (isSeedance25UsModel || isSeedance20UsModel) {
                         when (resolution.lowercase().trim()) {
                             "480p", "720p", "1080p", "4k" -> resolution.lowercase().trim()
                             else -> "720p"
@@ -2552,9 +2554,9 @@ class ChatRepository {
                     }
                     put("duration", durVal)
 
-                    val aspectVal = if (isImageToVideo && isSeedance25FlashModel) {
+                    val aspectVal = if (isImageToVideo && (isSeedance25FlashModel || isSeedance25UsModel)) {
                         "auto"
-                    } else if (isSeedance20FastModel || isSeedance20UsT2VModel) {
+                    } else if (isSeedance20FastModel || isSeedance20UsModel) {
                         when (aspectRatio.lowercase().trim()) {
                             "auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16" -> aspectRatio.lowercase().trim()
                             else -> "auto"
@@ -2569,7 +2571,7 @@ class ChatRepository {
                     put("generate_audio", generateAudio)
                     val bitrateVal = if (bitrateMode.equals("high", ignoreCase = true)) "high" else "standard"
                     put("bitrate_mode", bitrateVal)
-                    if (isSeedance25Model || isSeedance20FastModel || isSeedance20UsT2VModel) {
+                    if (isSeedance25Model || isSeedance20FastModel || isSeedance20UsModel) {
                         val codecVal = when (seedanceCodec.trim()) {
                             "H264", "H265", "auto" -> seedanceCodec.trim()
                             else -> "auto"

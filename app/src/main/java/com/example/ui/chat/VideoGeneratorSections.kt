@@ -86,7 +86,7 @@ fun VideoReferenceImagePickerCard(
                     text = when {
                         isHappyHorseRefSelection -> "Select Reference Images (${selectedReferenceImageIds.size}/9):"
                         mLowerSel.contains("ai-avatar") -> "Select Avatar Image (image_url):"
-                        mLowerSel.contains("seedance-2.5/flash/image-to-video") || mLowerSel.contains("seedance-2.0/fast/image-to-video") -> "Select Starting Frame Image (image_url):"
+                        mLowerSel.contains("seedance-2.5/flash/image-to-video") || mLowerSel.contains("seedance-2.5/us/image-to-video") || mLowerSel.contains("seedance-2.0/fast/image-to-video") || mLowerSel.contains("seedance-2.0/us/image-to-video") -> "Select Starting Frame Image (image_url):"
                         isKlingO1 -> "Select Start Image (First Frame · @Image1):"
                         isKlingV4 || isKlingV4Flash -> "Select Start Image (First Frame):"
                         else -> "Select Reference Image:"
@@ -100,7 +100,7 @@ fun VideoReferenceImagePickerCard(
                 text = when {
                     mLowerSel.contains("ai-avatar") ->
                         "The image to use as your avatar. Accepts: JPEG, JPG, PNG, WEBP."
-                    mLowerSel.contains("seedance-2.5/flash/image-to-video") || mLowerSel.contains("seedance-2.0/fast/image-to-video") ->
+                    mLowerSel.contains("seedance-2.5/flash/image-to-video") || mLowerSel.contains("seedance-2.5/us/image-to-video") || mLowerSel.contains("seedance-2.0/fast/image-to-video") || mLowerSel.contains("seedance-2.0/us/image-to-video") ->
                         "The starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB."
                     isKlingO1 ->
                         "Accepts: JPEG, JPG, PNG, WEBP up to 50MB, min 300×300px, ratio 0.40–2.50"

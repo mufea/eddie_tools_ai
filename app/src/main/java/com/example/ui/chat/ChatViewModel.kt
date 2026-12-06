@@ -1880,11 +1880,13 @@ class ChatViewModel(
         val defaultProvider = when (mode) {
             "Text to Video" -> "Veo"
             "Image to Video" -> "Veo"
+            "Reference to Video" -> "Kling"
             else -> "Veo"
         }
         val defaultModel = when (mode) {
             "Text to Video" -> "fal-ai/veo3.1/lite"
             "Image to Video" -> "fal-ai/veo3.1/lite"
+            "Reference to Video" -> "fal-ai/kling-video/o1/reference-to-video"
             else -> "fal-ai/veo3.1/lite"
         }
         _uiState.update { state ->
@@ -1898,8 +1900,8 @@ class ChatViewModel(
 
     fun selectVideoProvider(provider: String) {
         val mode = _uiState.value.selectedVideoMode
-        val defaultModel = if (mode == "Text to Video") {
-            when (provider) {
+        val defaultModel = when (mode) {
+            "Text to Video" -> when (provider) {
                 "OpenAI" -> "Sora 2"
                 "Veo" -> "fal-ai/veo3.1/lite"
                 "FalAI" -> "luma/agent/ray/v3.2/text-to-video"
@@ -1911,9 +1913,12 @@ class ChatViewModel(
                 "Minimax" -> "fal-ai/minimax/hailuo-02/standard/text-to-video"
                 else -> "Sora 2"
             }
-        } else {
-            // Image to Video
-            when (provider) {
+            "Reference to Video" -> when (provider) {
+                "Kling" -> "fal-ai/kling-video/o1/reference-to-video"
+                else -> "fal-ai/kling-video/o1/reference-to-video"
+            }
+            else -> when (provider) {
+                // Image to Video
                 "OpenAI" -> "Sora 2"
                 "Veo" -> "fal-ai/veo3.1/lite"
                 "FalAI" -> "luma/agent/ray/v3.2/image-to-video"
@@ -3304,8 +3309,9 @@ class ChatViewModel(
                             val secClean = duration.lowercase().replace("seconds", "").replace("s", "").trim()
                             val seconds = if (secClean == "auto") 5 else (secClean.toIntOrNull() ?: 5)
                             val effRes = if (seedanceDraft) "480p" else resolution.lowercase().trim()
+                            val rate4k = if (modelLower.contains("image-to-video")) 470.0 else 480.0
                             val rate = when {
-                                effRes.contains("4k") -> 480.0
+                                effRes.contains("4k") -> rate4k
                                 effRes.contains("1080p") -> 300.0
                                 effRes.contains("480p") -> 65.0
                                 else -> 125.0
@@ -3324,7 +3330,7 @@ class ChatViewModel(
                             val rate = if (resolution.lowercase().contains("480p")) 30.0 else 70.0
                             seconds * rate
                         }
-                        modelLower.contains("bytedance/seedance-2.0/us/text-to-video") -> {
+                        modelLower.contains("bytedance/seedance-2.0/us") -> {
                             val secClean = duration.lowercase().replace("seconds", "").replace("s", "").trim()
                             val seconds = if (secClean == "auto") 5 else (secClean.toIntOrNull() ?: 5)
                             val resLower = resolution.lowercase().trim()
@@ -4345,6 +4351,7 @@ class ChatViewModel(
             "fal-ai/kling-video/o3/4k/reference-to-video",
             "bytedance/seedance-2.0/fast/text-to-video",
             "bytedance/seedance-2.0/us/text-to-video",
+            "bytedance/seedance-2.0/us/image-to-video",
             "bytedance/seedance-2.0/fast/image-to-video"
         )
         val isProStyle = style in setOf(
@@ -4799,11 +4806,19 @@ class ChatViewModel(
                         }
                     } else if ((provider == "Bytedance" || modelLower.contains("bytedance")) && modelLower.contains("seedance-2.5/us")) {
                         val customLog = StringBuilder("> [ByteDance Seedance 2.5 US Input Schema Details]\n")
-                        customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt used to generate the video)\n")
+                        if (mode == "Image to Video") {
+                            customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt describing the desired motion and action for the video)\n")
+                            customLog.append("  - image_url: ${imageUrl ?: "None"} (string: Starting frame image URL)\n")
+                            if (!endImageUrl.isNullOrBlank()) {
+                                customLog.append("  - end_image_url: $endImageUrl (string: Ending frame image URL)\n")
+                            }
+                        } else {
+                            customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt used to generate the video)\n")
+                        }
                         customLog.append("  - resolution: $resolution (ResolutionEnum: 480p, 720p, 1080p, 4k. Default: \"720p\")\n")
                         customLog.append("  - draft: $seedanceDraft (boolean: Generate a draft preview at 480p, overriding resolution. Returns draft_id for 14 days.)\n")
                         customLog.append("  - duration: $duration (DurationEnum: auto, 4..30. Default: \"auto\")\n")
-                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: auto, 21:9, 16:9, 4:3, 1:1, 3:4, 9:16. Default: \"auto\")\n")
+                        customLog.append("  - aspect_ratio: ${if (mode == "Image to Video") "auto" else aspectRatio} (AspectRatioEnum: Default: \"auto\")\n")
                         customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean: Whether to generate synchronized audio for the video. Default: true)\n")
                         customLog.append("  - bitrate_mode: $bitrateMode (BitrateModeEnum: standard, high. Default: \"standard\")\n")
                         customLog.append("  - codec: $seedanceCodec (CodecEnum: auto, H264, H265. Default: \"auto\")\n")
@@ -4856,9 +4871,17 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
-                    } else if ((provider == "Bytedance" || modelLower.contains("bytedance")) && modelLower.contains("seedance-2.0/us/text-to-video")) {
+                    } else if ((provider == "Bytedance" || modelLower.contains("bytedance")) && modelLower.contains("seedance-2.0/us")) {
                         val customLog = StringBuilder("> [ByteDance Seedance 2.0 US Input Schema Details]\n")
-                        customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt used to generate the video)\n")
+                        if (mode == "Image to Video") {
+                            customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt describing the desired motion and action for the video)\n")
+                            customLog.append("  - image_url: ${imageUrl ?: "None"} (string: Starting frame image URL)\n")
+                            if (!endImageUrl.isNullOrBlank()) {
+                                customLog.append("  - end_image_url: $endImageUrl (string: Ending frame image URL)\n")
+                            }
+                        } else {
+                            customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt used to generate the video)\n")
+                        }
                         customLog.append("  - resolution: $resolution (ResolutionEnum: 480p, 720p, 1080p, 4k. Default: \"720p\")\n")
                         customLog.append("  - duration: $duration (DurationEnum: auto, 4..15. Default: \"auto\")\n")
                         customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: auto, 21:9, 16:9, 4:3, 1:1, 3:4, 9:16. Default: \"auto\")\n")

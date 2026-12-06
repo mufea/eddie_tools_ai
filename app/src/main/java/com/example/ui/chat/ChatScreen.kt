@@ -6883,7 +6883,7 @@ fun EddieVideoGeneratorView(
     }
     val isSeedance20Us = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         uiState.selectedVideoProvider == "Bytedance" &&
-            uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/us/text-to-video")
+            uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/us")
     }
 
     var cfgScale by remember { mutableStateOf(0.5f) }
@@ -6937,7 +6937,7 @@ fun EddieVideoGeneratorView(
             if (uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.5/flash") ||
                 uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.5/us") ||
                 uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/fast") ||
-                uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/us/text-to-video")
+                uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/us")
             ) {
                 selectedResolution = "720p"
                 selectedAspectRatio = "auto"
@@ -7272,7 +7272,7 @@ fun EddieVideoGeneratorView(
             val isHappyHorseI2V = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse") && !isHappyHorseRefUpload
             val isHappyHorse11I2V = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse/v1.1/image-to-video")
             val isSeedance25FlashI2VUpload = uiState.selectedVideoProvider == "Bytedance" &&
-                (mLowerUpload.contains("seedance-2.5/flash/image-to-video") || mLowerUpload.contains("seedance-2.0/fast/image-to-video"))
+                (mLowerUpload.contains("seedance-2.5/flash/image-to-video") || mLowerUpload.contains("seedance-2.5/us/image-to-video") || mLowerUpload.contains("seedance-2.0/fast/image-to-video") || mLowerUpload.contains("seedance-2.0/us/image-to-video"))
             val maxBytes = when {
                 isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload -> 50 * 1024 * 1024L
                 isKlingV4Upload || isSeedance25FlashI2VUpload -> 30 * 1024 * 1024L
@@ -7610,7 +7610,7 @@ fun EddieVideoGeneratorView(
                 "9:16" to true to "Shorts/TikTok"
             )
         } else if (uiState.selectedVideoProvider == "Bytedance") {
-            if (modelLower.contains("seedance-2.5/flash/image-to-video")) {
+            if (modelLower.contains("seedance-2.5/flash/image-to-video") || modelLower.contains("seedance-2.5/us/image-to-video")) {
                 listOf("auto" to false to "Auto (Image-to-Video)")
             } else {
                 listOf(
@@ -7741,11 +7741,12 @@ fun EddieVideoGeneratorView(
                 )
             }
         } else if (isSeedance25Us) {
+            val rate4k = if (uiState.selectedVideoMode == "Image to Video") 470 else 480
             listOf(
                 "480p" to false to "Faster Generation · ~65 Credit/sec",
                 "720p" to false to "Balance · ~125 Credit/sec",
                 "1080p" to true to "High Quality · ~300 Credit/sec",
-                "4k" to true to "Highest Quality · ~480 Credit/sec"
+                "4k" to true to "Highest Quality · ~$rate4k Credit/sec"
             )
         } else if (isSeedance25Flash) {
             listOf(
@@ -8142,8 +8143,9 @@ fun EddieVideoGeneratorView(
             }
         } else if (isSeedance25Us) {
             val effRes = if (seedanceDraft) "480p" else selectedResolution.lowercase()
+            val rate4k = if (uiState.selectedVideoMode == "Image to Video") 470 else 480
             val rate = when {
-                effRes.contains("4k") -> 480
+                effRes.contains("4k") -> rate4k
                 effRes.contains("1080p") -> 300
                 effRes.contains("480p") -> 65
                 else -> 125
@@ -8798,7 +8800,7 @@ fun EddieVideoGeneratorView(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Mode Selection Dropdown
-                val modes = listOf("Text to Video", "Image to Video")
+                val modes = listOf("Text to Video", "Image to Video", "Reference to Video")
                 var videoModeDropdownExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(
                     expanded = videoModeDropdownExpanded,
@@ -8812,7 +8814,11 @@ fun EddieVideoGeneratorView(
                         singleLine = true,
                         label = { Text("Generation Mode") },
                         leadingIcon = {
-                            val icon = if (uiState.selectedVideoMode == "Text to Video") Icons.Default.Edit else Icons.Default.Face
+                            val icon = when (uiState.selectedVideoMode) {
+                                "Text to Video" -> Icons.Default.Edit
+                                "Reference to Video" -> Icons.Default.Star
+                                else -> Icons.Default.Face
+                            }
                             Icon(
                                 imageVector = icon,
                                 contentDescription = null,
@@ -8841,7 +8847,11 @@ fun EddieVideoGeneratorView(
                     ) {
                         modes.forEach { mode ->
                             val isSelected = uiState.selectedVideoMode == mode
-                            val icon = if (mode == "Text to Video") Icons.Default.Edit else Icons.Default.Face
+                            val icon = when (mode) {
+                                "Text to Video" -> Icons.Default.Edit
+                                "Reference to Video" -> Icons.Default.Star
+                                else -> Icons.Default.Face
+                            }
                             DropdownMenuItem(
                                 modifier = ThemedDropdownDefaults.itemModifier(isSelected),
                                 colors = ThemedDropdownDefaults.itemColors(isSelected),
@@ -8879,6 +8889,7 @@ fun EddieVideoGeneratorView(
                 // Provider Selection (ExposedDropdownMenuBox)
                 val providers = when (uiState.selectedVideoMode) {
                     "Text to Video" -> listOf("Veo", "FalAI", "Alibaba", "Kling", "Bytedance", "PixVerse", "Minimax")
+                    "Reference to Video" -> listOf("Kling")
                     else -> listOf("Veo", "FalAI", "Alibaba", "Kling", "Bytedance", "PixVerse", "Xai", "Minimax") // Image to Video
                 }
                 var videoProviderDropdownExpanded by remember { mutableStateOf(false) }
@@ -9075,6 +9086,18 @@ fun EddieVideoGeneratorView(
                             else -> emptyList()
                         }
                     }
+                    "Reference to Video" -> {
+                        when (uiState.selectedVideoProvider) {
+                            "Kling" -> listOf(
+                                Triple("Kling O1 Reference", "fal-ai/kling-video/o1/reference-to-video", 175.0),
+                                Triple("Kling O1 Standard Reference", "fal-ai/kling-video/o1/standard/reference-to-video", 150.0),
+                                Triple("Kling O3 Standard Reference", "fal-ai/kling-video/o3/standard/reference-to-video", 150.0),
+                                Triple("Kling O3 Pro Reference", "fal-ai/kling-video/o3/pro/reference-to-video", 175.0),
+                                Triple("Kling O3 4K Reference", "fal-ai/kling-video/o3/4k/reference-to-video", 575.0)
+                            )
+                            else -> emptyList()
+                        }
+                    }
                     else -> { // Image to Video
                         when (uiState.selectedVideoProvider) {
                             "Veo" -> listOf(
@@ -9105,20 +9128,17 @@ fun EddieVideoGeneratorView(
                                 Triple("Kling v3 Turbo standard", "fal-ai/kling-video/v3/turbo/standard/image-to-video", 175.0),
                                 Triple("Kling O1", "fal-ai/kling-video/o1/image-to-video", 175.0),
                                 Triple("Kling O1 Standard", "fal-ai/kling-video/o1/standard/image-to-video", 175.0),
-                                Triple("Kling O1 Reference", "fal-ai/kling-video/o1/reference-to-video", 175.0),
-                                Triple("Kling O1 Standard Reference", "fal-ai/kling-video/o1/standard/reference-to-video", 150.0),
                                 Triple("Kling O3 Standard", "fal-ai/kling-video/o3/standard/image-to-video", 150.0),
-                                Triple("Kling O3 Standard Reference", "fal-ai/kling-video/o3/standard/reference-to-video", 150.0),
                                 Triple("Kling O3 Pro", "fal-ai/kling-video/o3/pro/image-to-video", 175.0),
-                                Triple("Kling O3 Pro Reference", "fal-ai/kling-video/o3/pro/reference-to-video", 175.0),
                                 Triple("Kling O3 4k", "fal-ai/kling-video/o3/4k/image-to-video", 575.0),
-                                Triple("Kling O3 4K Reference", "fal-ai/kling-video/o3/4k/reference-to-video", 575.0),
                                 Triple("Kling V4", "kling/v4/image-to-video", 350.0),
                                 Triple("Kling V4 Flash", "kling/v4/flash/image-to-video", 150.0)
                             )
                             "Bytedance" -> listOf(
                                 Triple("Bytedance 2.5 Flash", "bytedance/seedance-2.5/flash/image-to-video", 200.0),
-                                Triple("Seedance 2.0 Fast", "bytedance/seedance-2.0/fast/image-to-video", 350.0)
+                                Triple("Seedance 2.5 us", "bytedance/seedance-2.5/us/image-to-video", 625.0),
+                                Triple("Seedance 2.0 Fast", "bytedance/seedance-2.0/fast/image-to-video", 350.0),
+                                Triple("Seedance 2.0 us", "bytedance/seedance-2.0/us/image-to-video", 425.0)
                             )
                             "PixVerse" -> listOf(
                                 Triple("Pixverse v6", "fal-ai/pixverse/v6/image-to-video", 150.0),
@@ -9434,10 +9454,12 @@ fun EddieVideoGeneratorView(
                     "Bytedance" -> {
                         when (uiState.selectedVideoModel.lowercase().trim()) {
                             "bytedance/seedance-2.5/us/text-to-video" -> "Seedance 2.5 US (Text-to-Video): High-quality US-endpoint ByteDance model supporting 480p–4K, 480p Draft preview (returns draft_id for 14-day upgrade), 4–30s durations, native audio, bitrate, codec (H264/H265), MP4/MOV output, and last-frame return."
+                            "bytedance/seedance-2.5/us/image-to-video" -> "Seedance 2.5 US (Image-to-Video): High-quality US-endpoint ByteDance image-to-video model supporting start & optional end frames, 480p–4K, 480p Draft preview (returns draft_id for 14-day upgrade), 4–30s or auto durations, native audio, bitrate, codec (H264/H265), MP4/MOV output, and last-frame return."
                             "bytedance/seedance-2.5/flash/text-to-video" -> "Seedance 2.5 Flash (Text-to-Video): Fast ByteDance text-to-video model supporting 4–30s durations, native audio, bitrate, codec (H264/H265), output format (MP4/MOV), and last-frame return."
                             "bytedance/seedance-2.5/flash/image-to-video" -> "Bytedance 2.5 Flash (Image-to-Video): Animate starting and optional ending frames into 480p/720p video (4–30s or auto) with synchronized audio, bitrate mode, codec (auto/H264/H265), MP4/MOV output, and last-frame return."
                             "bytedance/seedance-2.0/fast/text-to-video" -> "Seedance 2.0 Fast (Text-to-Video): Fast ByteDance text-to-video model supporting 480p/720p, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
                             "bytedance/seedance-2.0/us/text-to-video" -> "Seedance 2.0 US (Text-to-Video): US-endpoint ByteDance model supporting 480p–4K, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
+                            "bytedance/seedance-2.0/us/image-to-video" -> "Seedance 2.0 US (Image-to-Video): US-endpoint ByteDance image-to-video model supporting start & optional end frames, 480p–4K, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
                             "bytedance/seedance-2.0/fast/image-to-video" -> "Seedance 2.0 Fast (Image-to-Video): Fast ByteDance image-to-video model supporting starting & optional ending frames, 480p/720p, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
                             else -> "Seedance 2.0: ByteDance's next generation AI video generation model."
                         }
@@ -10356,7 +10378,7 @@ fun EddieVideoGeneratorView(
                 isSeedance25Us = isSeedance25Us,
                 isSeedance20Fast = isSeedance20Fast,
                 isSeedance20Us = isSeedance20Us,
-                showEndImageUrl = (isSeedance25Flash || isSeedance20Fast) && uiState.selectedVideoMode == "Image to Video",
+                showEndImageUrl = (isSeedance25Flash || isSeedance25Us || isSeedance20Fast || isSeedance20Us) && uiState.selectedVideoMode == "Image to Video",
                 endImageUrl = seedanceEndImageUrl,
                 onEndImageUrlChange = { seedanceEndImageUrl = it },
                 onUploadEndImage = {
@@ -10743,7 +10765,7 @@ fun EddieVideoGeneratorView(
             prompt.isNotBlank() && selectedReferenceImageIds.isNotEmpty()
         } else if (isAlibabaHappyHorseI2V) {
             selectedImageId.isNotBlank()
-        } else if ((isSeedance25Flash || isSeedance20Fast) && uiState.selectedVideoMode == "Image to Video") {
+        } else if ((isSeedance25Flash || isSeedance25Us || isSeedance20Fast || isSeedance20Us) && uiState.selectedVideoMode == "Image to Video") {
             prompt.isNotBlank() && selectedImageId.isNotBlank()
         } else {
             prompt.isNotBlank()
@@ -10807,7 +10829,7 @@ fun EddieVideoGeneratorView(
                     minimaxEndImageUrl
                 } else if (isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime/image-to-video")) && alibabaEndImageUrl.isNotBlank()) {
                     alibabaEndImageUrl
-                } else if ((isSeedance25Flash || isSeedance20Fast) && uiState.selectedVideoMode == "Image to Video" && seedanceEndImageUrl.isNotBlank()) {
+                } else if ((isSeedance25Flash || isSeedance25Us || isSeedance20Fast || isSeedance20Us) && uiState.selectedVideoMode == "Image to Video" && seedanceEndImageUrl.isNotBlank()) {
                     seedanceEndImageUrl
                 } else {
                     null
@@ -14997,10 +15019,18 @@ fun getLumaVideoCostHint(
         uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel == "fal-ai/pixverse/c1/image-to-video" -> "Billing is calculated per second of video generated. For 360p, your request will cost 15 credit per second without audio and 20 credit per second with audio. For 540p, it will cost 20 credit per second without audio and 25 credit per second with audio. For 720p, it will cost 25 credit per second without audio and 30 credit per second with audio. For 1080p, it will cost 35 credit per second without audio and 40 credit per second with audio. For 250 credit you can run this model for approximately 33 seconds at 360p (no audio) or about 10 seconds at 1080p (no audio)."
         uiState.selectedVideoProvider == "PixVerse" && (uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/image-to-video" || uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/text-to-video") -> "For a 5s video without audio, your request will cost 95 credit for 360p and 540p, 120 credit for 720p, and 195 credit for 1080p. Enabling audio adds 120 credit for 360p/540p/720p, and 195 credit for 1080p. For 8-second videos, costs are 2x the 5-second base; for 10-second videos, costs are 2.2x the 5-second base for 360p/540p and 720p (1080p not supported for 10s)."
         uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel.lowercase().contains("v6") -> "Billing is calculated per second of video generated. For 360p, your request will cost 15 credit per second without audio and 20 credit per second with audio. For 540p, it will cost 15 credit per second without audio and 20 credit per second with audio. For 720p, it will cost 20 credit per second without audio and 25 credit per second with audio. For 1080p, it will cost 30 credit per second without audio and 35 credit per second with audio. For 250 credit you can run this model for approximately 40 seconds at 360p (no audio) or about 11 seconds at 1080p (no audio)."
-        isSeedance25Us -> "For 480p (or Draft mode), your request will cost roughly 65 credit per second, 125 credit/s for 720p, 300 credit/s for 1080p, and 480 credit/s for 4K. Billing uses 8 credits per 1,000 compute units (480p/720p/1080p) and 5 credits per 1,000 compute units (4K), where compute units ≈ (height × width × (input + output duration) × 24) / 1024."
+        isSeedance25Us -> if (uiState.selectedVideoMode == "Image to Video") {
+            "For 480p (or Draft mode), your request will cost roughly 65 credit per second, 125 credit/s for 720p, 300 credit/s for 1080p, and 470 credit/s for 4K. Billing uses 7 credits per 1,000 tokens (480p/720p), roughly 8 credits per 1,000 tokens (1080p), and 4 credits per 1,000 tokens (4K), where tokens ≈ (height × width × (input + output duration) × 24) / 1024."
+        } else {
+            "For 480p (or Draft mode), your request will cost roughly 65 credit per second, 125 credit/s for 720p, 300 credit/s for 1080p, and 480 credit/s for 4K. Billing uses 8 credits per 1,000 compute units (480p/720p/1080p) and 5 credits per 1,000 compute units (4K), where compute units ≈ (height × width × (input + output duration) × 24) / 1024."
+        }
         isSeedance25Flash -> "For 480p, your request will cost roughly 40 credit per second of generated video, and for 720p, you will be charged roughly 85 credit per second of generated video. Your request will cost 5 credits per 1,000 compute units. The number of compute units is roughly given by (height of output video * width of output video * (input video duration + output video duration) * 24) / 1024."
         isSeedance20Fast -> "For every second of 720p video you generated, you will be charged 70 credit/second (roughly 30 credit/second at 480p). Your request will cost 5 credit per 1,000 tokens. The number of tokens is given by (height of output video * width of output video * duration * 24) / 1024."
-        isSeedance20Us -> "For every second of 720p video you generated, you will be charged roughly 85 credit/second and for 480p you will be charged 45 credit/second. For 1080p you will be charged 195 credit/second and for 4k you will be charged 400 credit/second. Your request will cost 6 credit per 1,000 tokens for 480p and 720p, 7 credit per 1,000 tokens for 1080p, and 4 credit per 1,000 tokens for 4k. The number of tokens is given by (height of output video * width of output video * duration * 24) / 1024."
+        isSeedance20Us -> if (uiState.selectedVideoMode == "Image to Video") {
+            "For every second of 720p video you generated, you will be charged 85 credit/second and for 480p you will be charged 45 credit/second. For 1080p you will be charged 195 credit/second and for 4k you will be charged 400 credit/second. Your request will cost 5 credit per 1,000 tokens for 480p and 720p, 6 credit per 1,000 tokens for 1080p, and 4 credit per 1,000 tokens for 4k. The number of tokens is given by (height of output video * width of output video * duration * 24) / 1024."
+        } else {
+            "For every second of 720p video you generated, you will be charged roughly 85 credit/second and for 480p you will be charged 45 credit/second. For 1080p you will be charged 195 credit/second and for 4k you will be charged 400 credit/second. Your request will cost 6 credit per 1,000 tokens for 480p and 720p, 7 credit per 1,000 tokens for 1080p, and 4 credit per 1,000 tokens for 4k. The number of tokens is given by (height of output video * width of output video * duration * 24) / 1024."
+        }
         isBytedance -> "For every second of 720p video you generated, you will be charged 85 Credit/second and for 1080p you will be charged 180 credit/second.\n\nYour request will cost $0.014 per 1000 compute units for 480p, 720p and 1080p. Your request will cost $0.008 per 1000 compute units for 4k. The number of compute units is given by (height of output video * width of output video * duration * 24) / 1024."
         isKlingV25TurboPro -> "For 5s video your request will cost 100 credit. For every additional second you will be charged 30 credit."
         isKlingV25TurboStandard -> "For 5s video your request will cost 60 credit. For every additional second you will be charged 15 credit."
