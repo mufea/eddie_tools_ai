@@ -566,6 +566,8 @@ fun VideoShotTypeSelector(
 fun VideoBytedanceParametersCard(
     isSeedance25Flash: Boolean = false,
     isSeedance25Us: Boolean = false,
+    isSeedance20Fast: Boolean = false,
+    isSeedance20Us: Boolean = false,
     selectedBitrateMode: String,
     onSelectBitrateMode: (String) -> Unit,
     draftMode: Boolean = false,
@@ -580,6 +582,7 @@ fun VideoBytedanceParametersCard(
     onEndUserIdChange: (String) -> Unit
 ) {
     val isSeedance25 = isSeedance25Flash || isSeedance25Us
+    val showCodecAndLastFrame = isSeedance25 || isSeedance20Fast || isSeedance20Us
     Column(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -598,6 +601,8 @@ fun VideoBytedanceParametersCard(
                 text = when {
                     isSeedance25Us -> "ByteDance Seedance 2.5 US Parameters"
                     isSeedance25Flash -> "ByteDance Seedance 2.5 Flash Parameters"
+                    isSeedance20Us -> "ByteDance Seedance 2.0 US Parameters"
+                    isSeedance20Fast -> "ByteDance Seedance 2.0 Fast Parameters"
                     else -> "ByteDance Seedance 2.0 Parameters"
                 },
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -691,7 +696,7 @@ fun VideoBytedanceParametersCard(
             }
         }
 
-        if (isSeedance25) {
+        if (showCodecAndLastFrame) {
             Column {
                 Text(
                     text = "Codec",
@@ -739,47 +744,49 @@ fun VideoBytedanceParametersCard(
                 }
             }
 
-            Column {
-                Text(
-                    text = "Output Format",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 6.dp)
-                )
-                Text(
-                    text = "'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val formats = listOf("mp4", "mov")
-                    formats.forEach { fmt ->
-                        val isSelected = selectedOutputFormat == fmt
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onSelectOutputFormat(fmt) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                            )
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 12.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = fmt.uppercase(),
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+            if (isSeedance25) {
+                Column {
+                    Text(
+                        text = "Output Format",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                    Text(
+                        text = "'mp4' is broadly compatible with browsers, mobile devices and media players. 'mov' targets professional post-production such as color grading, keying and compositing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val formats = listOf("mp4", "mov")
+                        formats.forEach { fmt ->
+                            val isSelected = selectedOutputFormat == fmt
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onSelectOutputFormat(fmt) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                                 )
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = fmt.uppercase(),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                             }
                         }
                     }

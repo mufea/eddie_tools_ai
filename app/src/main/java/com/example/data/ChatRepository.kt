@@ -2128,6 +2128,8 @@ class ChatRepository {
                     "sora 2 pro" -> "fal-ai/sora-2-pro"
                     "bytedance/seedance-2.5/flash/text-to-video" -> "bytedance/seedance-2.5/flash/text-to-video"
                     "bytedance/seedance-2.5/us/text-to-video" -> "bytedance/seedance-2.5/us/text-to-video"
+                    "bytedance/seedance-2.0/fast/text-to-video" -> "bytedance/seedance-2.0/fast/text-to-video"
+                    "bytedance/seedance-2.0/us/text-to-video" -> "bytedance/seedance-2.0/us/text-to-video"
                     else -> {
                         if (model.contains("/")) "fal-ai/$model" else "fal-ai/veo3.1/lite"
                     }
@@ -2518,11 +2520,13 @@ class ChatRepository {
                     val isSeedance25FlashModel = modelLower.contains("seedance-2.5/flash")
                     val isSeedance25UsModel = modelLower.contains("seedance-2.5/us")
                     val isSeedance25Model = isSeedance25FlashModel || isSeedance25UsModel
+                    val isSeedance20FastT2VModel = modelLower.contains("seedance-2.0/fast/text-to-video")
+                    val isSeedance20UsT2VModel = modelLower.contains("seedance-2.0/us/text-to-video")
                     put("prompt", prompt)
 
-                    val resVal = if (isSeedance25FlashModel) {
+                    val resVal = if (isSeedance25FlashModel || isSeedance20FastT2VModel) {
                         if (resolution.equals("480p", ignoreCase = true)) "480p" else "720p"
-                    } else if (isSeedance25UsModel) {
+                    } else if (isSeedance25UsModel || isSeedance20UsT2VModel) {
                         when (resolution.lowercase().trim()) {
                             "480p", "720p", "1080p", "4k" -> resolution.lowercase().trim()
                             else -> "720p"
@@ -2546,22 +2550,34 @@ class ChatRepository {
                     }
                     put("duration", durVal)
 
-                    val aspectVal = if (aspectRatio.isBlank()) "auto" else aspectRatio
+                    val aspectVal = if (isSeedance20FastT2VModel || isSeedance20UsT2VModel) {
+                        when (aspectRatio.lowercase().trim()) {
+                            "auto", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16" -> aspectRatio.lowercase().trim()
+                            else -> "auto"
+                        }
+                    } else if (aspectRatio.isBlank()) {
+                        "auto"
+                    } else {
+                        aspectRatio
+                    }
                     put("aspect_ratio", aspectVal)
 
                     put("generate_audio", generateAudio)
-                    put("bitrate_mode", bitrateMode)
-                    if (isSeedance25Model) {
+                    val bitrateVal = if (bitrateMode.equals("high", ignoreCase = true)) "high" else "standard"
+                    put("bitrate_mode", bitrateVal)
+                    if (isSeedance25Model || isSeedance20FastT2VModel || isSeedance20UsT2VModel) {
                         val codecVal = when (seedanceCodec.trim()) {
                             "H264", "H265", "auto" -> seedanceCodec.trim()
                             else -> "auto"
                         }
-                        val formatVal = when (seedanceOutputFormat.lowercase().trim()) {
-                            "mp4", "mov" -> seedanceOutputFormat.lowercase().trim()
-                            else -> "mp4"
-                        }
                         put("codec", codecVal)
-                        put("output_format", formatVal)
+                        if (isSeedance25Model) {
+                            val formatVal = when (seedanceOutputFormat.lowercase().trim()) {
+                                "mp4", "mov" -> seedanceOutputFormat.lowercase().trim()
+                                else -> "mp4"
+                            }
+                            put("output_format", formatVal)
+                        }
                         put("return_last_frame", seedanceReturnLastFrame)
                     }
                     put("end_user_id", endUserId)

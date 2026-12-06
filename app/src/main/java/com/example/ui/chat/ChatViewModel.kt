@@ -1904,7 +1904,7 @@ class ChatViewModel(
                 "Veo" -> "fal-ai/veo3.1/lite"
                 "FalAI" -> "luma/agent/ray/v3.2/text-to-video"
                 "Kling" -> "kling"
-                "Bytedance" -> "fal-ai/bytedance/seedance-2.0/text-to-video/fast"
+                "Bytedance" -> "bytedance/seedance-2.0/fast/text-to-video"
                 "PixVerse" -> "fal-ai/pixverse/v6/text-to-video"
                 "Xai" -> "xai/grok-imagine-video/text-to-video"
                 "Alibaba" -> "alibaba/happy-horse/text-to-video"
@@ -3318,6 +3318,24 @@ class ChatViewModel(
                             val rate = if (resolution.lowercase().contains("480p")) 40.0 else 85.0
                             seconds * rate
                         }
+                        modelLower.contains("bytedance/seedance-2.0/fast/text-to-video") -> {
+                            val secClean = duration.lowercase().replace("seconds", "").replace("s", "").trim()
+                            val seconds = if (secClean == "auto") 5 else (secClean.toIntOrNull() ?: 5)
+                            val rate = if (resolution.lowercase().contains("480p")) 30.0 else 70.0
+                            seconds * rate
+                        }
+                        modelLower.contains("bytedance/seedance-2.0/us/text-to-video") -> {
+                            val secClean = duration.lowercase().replace("seconds", "").replace("s", "").trim()
+                            val seconds = if (secClean == "auto") 5 else (secClean.toIntOrNull() ?: 5)
+                            val resLower = resolution.lowercase().trim()
+                            val rate = when {
+                                resLower.contains("4k") -> 400.0
+                                resLower.contains("1080p") -> 195.0
+                                resLower.contains("480p") -> 45.0
+                                else -> 85.0
+                            }
+                            seconds * rate
+                        }
                         modelLower.contains("bytedance/seedance-2.0") && modelLower.contains("/fast") -> 250.0
                         modelLower.contains("bytedance/seedance-2.0") -> 500.0
                         modelLower.contains("pixverse") && (modelLower.contains("v5.5") || modelLower.contains("v5.6")) -> 120.0
@@ -4325,8 +4343,8 @@ class ChatViewModel(
             "fal-ai/kling-video/v3/turbo/pro/image-to-video",
             "fal-ai/kling-video/o3/4k/image-to-video",
             "fal-ai/kling-video/o3/4k/reference-to-video",
-            "bytedance/seedance-2.0/text-to-video",
-            "fal-ai/bytedance/seedance-2.0/text-to-video/fast",
+            "bytedance/seedance-2.0/fast/text-to-video",
+            "bytedance/seedance-2.0/us/text-to-video",
             "fal-ai/bytedance/seedance-2.0/image-to-video",
             "fal-ai/bytedance/seedance-2.0/image-to-video/fast"
         )
@@ -4353,6 +4371,7 @@ class ChatViewModel(
             modelLower.contains("hunyuan") -> resolution.equals("720p", ignoreCase = true)
             isHailuoPro -> false
             modelLower.contains("seedance-2.5/us") -> !seedanceDraft && (resolution.equals("1080p", ignoreCase = true) || resolution.equals("4k", ignoreCase = true))
+            modelLower.contains("seedance-2.0/us") -> resolution.equals("1080p", ignoreCase = true) || resolution.equals("4k", ignoreCase = true)
             provider == "Bytedance" -> resolution.equals("1080p", ignoreCase = true)
             modelLower.contains("veo3") -> resolution.equals("1080p", ignoreCase = true)
             modelLower.contains("kling/v4") -> resolution.equals("4k", ignoreCase = true)
@@ -4805,6 +4824,34 @@ class ChatViewModel(
                         customLog.append("  - bitrate_mode: $bitrateMode (BitrateModeEnum: standard, high. Default: \"standard\")\n")
                         customLog.append("  - codec: $seedanceCodec (CodecEnum: auto, H264, H265. Default: \"auto\")\n")
                         customLog.append("  - output_format: $seedanceOutputFormat (OutputFormatEnum: mp4, mov. Default: \"mp4\")\n")
+                        customLog.append("  - return_last_frame: $seedanceReturnLastFrame (boolean: Return the last frame of the generated video as an image.)\n")
+                        customLog.append("  - end_user_id: $endUserId (string: The unique user ID of the end user)\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if ((provider == "Bytedance" || modelLower.contains("bytedance")) && modelLower.contains("seedance-2.0/fast/text-to-video")) {
+                        val customLog = StringBuilder("> [ByteDance Seedance 2.0 Fast Input Schema Details]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt used to generate the video)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: 480p, 720p. Default: \"720p\")\n")
+                        customLog.append("  - duration: $duration (DurationEnum: auto, 4..15. Default: \"auto\")\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: auto, 21:9, 16:9, 4:3, 1:1, 3:4, 9:16. Default: \"auto\")\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean: Whether to generate synchronized audio for the video. Default: true)\n")
+                        customLog.append("  - bitrate_mode: $bitrateMode (BitrateModeEnum: standard, high. Default: \"standard\")\n")
+                        customLog.append("  - codec: $seedanceCodec (CodecEnum: auto, H264, H265. Default: \"auto\")\n")
+                        customLog.append("  - return_last_frame: $seedanceReturnLastFrame (boolean: Return the last frame of the generated video as an image.)\n")
+                        customLog.append("  - end_user_id: $endUserId (string: The unique user ID of the end user)\n")
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if ((provider == "Bytedance" || modelLower.contains("bytedance")) && modelLower.contains("seedance-2.0/us/text-to-video")) {
+                        val customLog = StringBuilder("> [ByteDance Seedance 2.0 US Input Schema Details]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: The text prompt used to generate the video)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: 480p, 720p, 1080p, 4k. Default: \"720p\")\n")
+                        customLog.append("  - duration: $duration (DurationEnum: auto, 4..15. Default: \"auto\")\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: auto, 21:9, 16:9, 4:3, 1:1, 3:4, 9:16. Default: \"auto\")\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"} (boolean: Whether to generate synchronized audio for the video. Default: true)\n")
+                        customLog.append("  - bitrate_mode: $bitrateMode (BitrateModeEnum: standard, high. Default: \"standard\")\n")
+                        customLog.append("  - codec: $seedanceCodec (CodecEnum: auto, H264, H265. Default: \"auto\")\n")
                         customLog.append("  - return_last_frame: $seedanceReturnLastFrame (boolean: Return the last frame of the generated video as an image.)\n")
                         customLog.append("  - end_user_id: $endUserId (string: The unique user ID of the end user)\n")
                         _uiState.update { state ->

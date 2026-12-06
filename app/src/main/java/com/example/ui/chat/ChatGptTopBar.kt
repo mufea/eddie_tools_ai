@@ -272,11 +272,11 @@ fun ChatGptTopBar(
                         models.forEach { model ->
                             val isSelected = model.apiValue == selectedModel.apiValue
                             val isCustom = customModels.any { it.apiValue == model.apiValue }
-                            val modelIdText = model.apiValue.ifBlank { model.displayName }
+                            val modelTitleText = model.displayName.ifBlank { model.apiValue }
                             val cleanDescription = model.subtitle
                                 .replace(" (${model.apiValue})", "")
                                 .trim()
-                                .ifBlank { model.displayName }
+                                .ifBlank { model.apiValue.ifBlank { model.provider } }
                             val costLabel = model.tokenPrice
                                 .replace(Regex("""\s*/\s*250\s*words\b""", RegexOption.IGNORE_CASE), "")
                                 .trim()
@@ -307,7 +307,7 @@ fun ChatGptTopBar(
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Text(
-                                                    text = modelIdText,
+                                                    text = modelTitleText,
                                                     style = MaterialTheme.typography.bodyMedium.copy(
                                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                                         fontSize = 12.5.sp
