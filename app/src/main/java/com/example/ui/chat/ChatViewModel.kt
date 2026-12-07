@@ -1904,7 +1904,6 @@ class ChatViewModel(
             "Text to Video" -> when (provider) {
                 "OpenAI" -> "Sora 2"
                 "Veo" -> "fal-ai/veo3.1/lite"
-                "FalAI" -> "luma/agent/ray/v3.2/text-to-video"
                 "Kling" -> "kling"
                 "Bytedance" -> "bytedance/seedance-2.0/fast/text-to-video"
                 "PixVerse" -> "fal-ai/pixverse/v6/text-to-video"
@@ -1921,7 +1920,6 @@ class ChatViewModel(
                 // Image to Video
                 "OpenAI" -> "Sora 2"
                 "Veo" -> "fal-ai/veo3.1/lite"
-                "FalAI" -> "luma/agent/ray/v3.2/image-to-video"
                 "Kling" -> "klingImage"
                 "Bytedance" -> "bytedance/seedance-2.5/flash/image-to-video"
                 "PixVerse" -> "fal-ai/pixverse/v6/image-to-video"
@@ -3120,8 +3118,11 @@ class ChatViewModel(
                         modelLower == "veo3-fast" -> 300.0
                         modelLower == "veed" -> 87.5
                         modelLower == "luma/agent/ray/v3.2/image-to-video" -> {
+                            val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val seconds = secClean.toIntOrNull() ?: 5
+                            val mult = if (seconds >= 10) 2.0 else 1.0
                             val resClean = resolution.lowercase()
-                            if (lumaHdr) {
+                            val baseCost = if (lumaHdr) {
                                 if (lumaExrExport) {
                                     when {
                                         resClean.contains("720p") -> 235.0
@@ -3143,6 +3144,7 @@ class ChatViewModel(
                                     else -> 45.0
                                 }
                             }
+                            baseCost * mult
                         }
                         modelLower == "luma-dream-machine" || modelLower.contains("ray") || modelLower == "luma/agent/ray/v3.2/text-to-video" -> {
                             val secClean = duration.replace("s", "").replace(" seconds", "").trim()
@@ -3165,6 +3167,28 @@ class ChatViewModel(
                             }
                         }
                         modelLower == "minimax" -> 125.0
+                        modelLower == "minimax/h3/text-to-video" || modelLower == "minimax/h3/image-to-video" || modelLower == "h3" -> {
+                            val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val seconds = (secClean.toIntOrNull() ?: 5).coerceAtLeast(1)
+                            val rate = when (resolution.uppercase().trim()) {
+                                "480P" -> 20.0
+                                "768P" -> 25.0
+                                "4K" -> 50.0
+                                else -> 40.0
+                            }
+                            seconds * rate
+                        }
+                        modelLower == "minimax/h3/text-to-video/lora" || modelLower == "minimax/h3/image-to-video/lora" || modelLower == "h3 lora" -> {
+                            val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val seconds = (secClean.toIntOrNull() ?: 5).coerceAtLeast(1)
+                            val rate = when (resolution.uppercase().trim()) {
+                                "480P" -> 25.0
+                                "768P" -> 30.0
+                                "4K" -> 60.0
+                                else -> 50.0
+                            }
+                            seconds * rate
+                        }
                         modelLower == "fal-ai/minimax/hailuo-2.3/pro/text-to-video" -> 135.0
                         modelLower == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" -> 140.0
                         modelLower == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || modelLower == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" -> {
@@ -4311,6 +4335,9 @@ class ChatViewModel(
         lumaLoop: Boolean = false,
         lumaHdr: Boolean = false,
         lumaExrExport: Boolean = false,
+        lumaKeyframes: List<String> = emptyList(),
+        lumaKeyframeIndexes: List<Int> = emptyList(),
+        lumaEnableSafetyChecker: Boolean = true,
         alibabaAudioUrl: String? = null,
         alibabaMultiShots: Boolean = true,
         alibabaVideoUrl: String? = null,
@@ -4322,6 +4349,10 @@ class ChatViewModel(
         seedanceOutputFormat: String = "mp4",
         seedanceReturnLastFrame: Boolean = false,
         seedanceDraft: Boolean = false,
+        minimaxPromptExpansionMode: String = "balanced",
+        minimaxSyncMode: Boolean = false,
+        minimaxTargetAudioUrl: String? = null,
+        minimaxLorasJson: String? = null,
         onSubscriptionRequired: () -> Unit,
         onTopUpRequired: () -> Unit = onSubscriptionRequired
     ) {
@@ -4387,7 +4418,7 @@ class ChatViewModel(
         }
         val durSecs = Regex("\\d+").find(duration)?.value?.toIntOrNull()
         val isProDuration = when {
-            modelLower.contains("luma/agent/ray") && _uiState.value.selectedVideoMode == "Text to Video" -> durSecs != null && durSecs >= 10
+            modelLower.contains("luma/agent/ray") -> durSecs != null && durSecs >= 10
             modelLower.contains("grok-imagine-video") -> durSecs != null && durSecs > 6
             provider == "Kling" && !modelLower.contains("ai-avatar") && modelLower != "kling avatar v2 standard" && modelLower != "kling avatar v2 pro" && modelLower != "kling avatar v1 standard" && modelLower != "kling avatar v1 pro" -> durSecs != null && durSecs > 5
             provider == "Bytedance" -> durSecs != null && durSecs > 10
@@ -5026,18 +5057,20 @@ class ChatViewModel(
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
                     } else if (modelLower == "luma/agent/ray/v3.2/image-to-video") {
+                        val usingKeyframes = lumaKeyframes.isNotEmpty()
                         val customLog = StringBuilder("> [Luma Ray 3.2 Image-to-Video Input Schema Details]\n")
                         customLog.append("  - prompt: ${prompt.trim()} (string: Text prompt describing the motion/scene to generate.)\n")
-                        customLog.append("  - image_url: ${imageUrl ?: "null"} (string: URL of the image used as the first frame of the video. Provide either image_url (optionally with end_image_url) or keyframes — the two anchoring modes are mutually exclusive.)\n")
-                        customLog.append("  - end_image_url: ${endImageUrl ?: "null"} (string: Optional URL of an image used as the last frame. When set, the model interpolates between image_url and end_image_url. Cannot be combined with keyframes.)\n")
-                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: Aspect ratio of the generated video. Default value: \"16:9\". Possible enum values: 3:4, 4:3, 1:1, 9:16, 16:9, 21:9)\n")
-                        customLog.append("  - resolution: $resolution (ResolutionEnum: Resolution of the generated video. Higher resolutions cost more. Default value: \"540p\". Possible enum values: 540p, 720p, 1080p)\n")
-                        customLog.append("  - duration: $duration (DurationEnum: Duration of the generated video. 10s requires multi-keyframe input (keyframes / keyframe_indexes); it is not supported with a single image_url / end_image_url anchor. Default value: \"5s\". Possible enum values: 5s, 10s)\n")
-                        customLog.append("  - loop: $lumaLoop (boolean: Generate a seamless loop. Only valid for standard-dynamic-range generations without an end frame or keyframes.)\n")
-                        customLog.append("  - hdr: $lumaHdr (boolean: Generate an HDR-encoded MP4. Requires HDR access on the account and a resolution of 720p or 1080p; not supported with loop.)\n")
-                        customLog.append("  - exr_export: $lumaExrExport (boolean: Also export an EXR file alongside the MP4. Requires hdr=true and HDR access.)\n")
-                        customLog.append("  - keyframes: null (list<string>: Multi-keyframe image-to-video guide frames: 1-64 image URLs pinned at the positions given by keyframe_indexes. Mutually exclusive with image_url, end_image_url, and loop; unlocks 10s and HDR. Provide keyframes and keyframe_indexes together (same length).)\n")
-                        customLog.append("  - keyframe_indexes: null (list<integer>: Output-frame positions (duration x 24fps: 5s -> 0-120, 10s -> 0-240) where each keyframes[i] is anchored. Non-negative, unique, and the same length as keyframes.)\n")
+                        customLog.append("  - image_url: ${if (usingKeyframes) "null (mutually exclusive with keyframes)" else (imageUrl ?: "null")}\n")
+                        customLog.append("  - end_image_url: ${if (usingKeyframes) "null (mutually exclusive with keyframes)" else (endImageUrl ?: "null")}\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: Default \"16:9\". Values: 3:4, 4:3, 1:1, 9:16, 16:9, 21:9)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: Default \"540p\". Values: 540p, 720p, 1080p)\n")
+                        customLog.append("  - duration: $duration (DurationEnum: Default \"5s\". Values: 5s, 10s [10s requires keyframes])\n")
+                        customLog.append("  - loop: ${if (usingKeyframes || !endImageUrl.isNullOrBlank()) false else lumaLoop} (boolean: Seamless loop; only valid for SDR without end frame or keyframes)\n")
+                        customLog.append("  - hdr: $lumaHdr (boolean: HDR-encoded MP4; requires 720p or 1080p, not supported with loop)\n")
+                        customLog.append("  - exr_export: $lumaExrExport (boolean: Export EXR alongside MP4; requires hdr=true)\n")
+                        customLog.append("  - keyframes: ${if (usingKeyframes) "${lumaKeyframes.size} image(s)" else "null"} (list<string>: 1-64 guide frame URLs)\n")
+                        customLog.append("  - keyframe_indexes: ${if (usingKeyframes) lumaKeyframeIndexes.toString() else "null"} (list<integer>: 0-120 for 5s, 0-240 for 10s)\n")
+                        customLog.append("  - enable_safety_checker: $lumaEnableSafetyChecker (boolean: Default value: true)\n")
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
@@ -5112,6 +5145,39 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
+                    } else if (modelLower == "minimax/h3/image-to-video/lora" || modelLower == "minimax/h3/image-to-video" || modelLower == "minimax/h3/text-to-video/lora" || modelLower == "minimax/h3/text-to-video" || (provider == "Minimax" && (modelLower == "h3" || modelLower == "h3 lora"))) {
+                        val isH3I2V = modelLower == "minimax/h3/image-to-video" || modelLower == "minimax/h3/image-to-video/lora"
+                        val isLora = modelLower == "minimax/h3/text-to-video/lora" || modelLower == "minimax/h3/image-to-video/lora" || modelLower == "h3 lora"
+                        val headerTitle = when {
+                            isH3I2V && isLora -> "MiniMax H3 LoRA Image-to-Video Input Schema Details"
+                            isH3I2V -> "MiniMax H3 Image-to-Video Input Schema Details"
+                            isLora -> "MiniMax H3 LoRA Text-to-Video Input Schema Details"
+                            else -> "MiniMax H3 Text-to-Video Input Schema Details"
+                        }
+                        val customLog = StringBuilder("> [$headerTitle]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: Text prompt for video generation)\n")
+                        customLog.append("  - duration: $duration (integer: The duration of the video in seconds. Default value: 5)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: 480P, 768P, 2K, 4K. Default value: \"2K\")\n")
+                        if (isH3I2V) {
+                            customLog.append("  - image_url: ${imageUrl ?: "None"} (string: Optional first frame image URL; omits both -> 16:9 T2V)\n")
+                            customLog.append("  - end_image_url: ${endImageUrl ?: "None"} (string: Optional last frame image URL; works standalone)\n")
+                            if (isLora) {
+                                customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: adaptive, 21:9, 16:9, 4:3, 1:1, 3:4, 9:16. Default value: \"adaptive\")\n")
+                            }
+                        } else {
+                            customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 21:9, 16:9, 4:3, 1:1, 3:4, 9:16. Default value: \"16:9\")\n")
+                        }
+                        customLog.append("  - seed: ${seed ?: "Random"} (integer: Random seed. Selected automatically when omitted.)\n")
+                        customLog.append("  - enable_safety_checker: $autoFix (boolean: Default value: true)\n")
+                        customLog.append("  - sync_mode: $minimaxSyncMode (boolean: Return the generated video as base64 instead of a CDN URL.)\n")
+                        customLog.append("  - prompt_expansion_mode: $minimaxPromptExpansionMode (string: disabled, fast, balanced, quality. Default value: \"balanced\")\n")
+                        customLog.append("  - target_audio_url: ${minimaxTargetAudioUrl?.trim()?.ifBlank { null } ?: "None"} (string: Optional audio URL or base64 data URI, >= 2s, max 15 MB)\n")
+                        if (isLora) {
+                            customLog.append("  - loras: ${minimaxLorasJson?.takeIf { it.isNotBlank() } ?: "[]"} (list<LoRAInput>: List of LoRA adapters to apply to the transformer)\n")
+                        }
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
                     } else {
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + "> Connecting to $provider ($model) API...\n")
@@ -5148,6 +5214,9 @@ class ChatViewModel(
                         lumaLoop = lumaLoop,
                         lumaHdr = lumaHdr,
                         lumaExrExport = lumaExrExport,
+                        lumaKeyframes = lumaKeyframes,
+                        lumaKeyframeIndexes = lumaKeyframeIndexes,
+                        lumaEnableSafetyChecker = lumaEnableSafetyChecker,
                         soraDeleteVideo = _uiState.value.soraDeleteVideo,
                         soraModelSnapshot = _uiState.value.soraModelSnapshot,
                         soraDetectAndBlockIp = _uiState.value.soraDetectAndBlockIp,
@@ -5163,6 +5232,10 @@ class ChatViewModel(
                         seedanceOutputFormat = seedanceOutputFormat,
                         seedanceReturnLastFrame = seedanceReturnLastFrame,
                         seedanceDraft = seedanceDraft,
+                        minimaxPromptExpansionMode = minimaxPromptExpansionMode,
+                        minimaxSyncMode = minimaxSyncMode,
+                        minimaxTargetAudioUrl = minimaxTargetAudioUrl,
+                        minimaxLorasJson = minimaxLorasJson,
                         customBaseUrl = _uiState.value.proxyBaseUrl,
                         onLogMessage = { log ->
                             val safeLog = BackendProxyClient.sanitizeForDisplay(log, _uiState.value.proxyBaseUrl)

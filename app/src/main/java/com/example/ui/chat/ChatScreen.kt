@@ -876,7 +876,7 @@ fun ChatScreen(
                     uiState = uiState,
                     paddingValues = paddingValues,
                     chatViewModel = vm,
-                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames, refImgUrls, seedanceCodec, seedanceOutputFormat, seedanceReturnLastFrame, seedanceDraft ->
+                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, lumaKeyframes, lumaKeyframeIndexes, lumaEnableSafetyChecker, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames, refImgUrls, seedanceCodec, seedanceOutputFormat, seedanceReturnLastFrame, seedanceDraft, minimaxPromptExpansionMode, minimaxSyncMode, minimaxTargetAudioUrl, minimaxLorasJson ->
                         viewModel.generateVideo(
                             prompt = prompt,
                             style = style,
@@ -907,6 +907,9 @@ fun ChatScreen(
                             lumaLoop = lumaLoop ?: false,
                             lumaHdr = lumaHdr ?: false,
                             lumaExrExport = lumaExrExport ?: false,
+                            lumaKeyframes = lumaKeyframes,
+                            lumaKeyframeIndexes = lumaKeyframeIndexes,
+                            lumaEnableSafetyChecker = lumaEnableSafetyChecker,
                             alibabaAudioUrl = alibAudioUrl,
                             alibabaMultiShots = alibMultiShots,
                             alibabaVideoUrl = alibVideoUrl,
@@ -918,6 +921,10 @@ fun ChatScreen(
                             seedanceOutputFormat = seedanceOutputFormat,
                             seedanceReturnLastFrame = seedanceReturnLastFrame,
                             seedanceDraft = seedanceDraft,
+                            minimaxPromptExpansionMode = minimaxPromptExpansionMode,
+                            minimaxSyncMode = minimaxSyncMode,
+                            minimaxTargetAudioUrl = minimaxTargetAudioUrl,
+                            minimaxLorasJson = minimaxLorasJson,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
                                 Toast.makeText(context, "PRO-labeled models, resolutions, durations, or styles require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
@@ -6778,6 +6785,9 @@ fun EddieVideoGeneratorView(
         lumaLoop: Boolean,
         lumaHdr: Boolean,
         lumaExrExport: Boolean,
+        lumaKeyframes: List<String>,
+        lumaKeyframeIndexes: List<Int>,
+        lumaEnableSafetyChecker: Boolean,
         alibabaAudioUrl: String,
         alibabaMultiShots: Boolean,
         alibabaVideoUrl: String?,
@@ -6788,7 +6798,11 @@ fun EddieVideoGeneratorView(
         seedanceCodec: String,
         seedanceOutputFormat: String,
         seedanceReturnLastFrame: Boolean,
-        seedanceDraft: Boolean
+        seedanceDraft: Boolean,
+        minimaxPromptExpansionMode: String,
+        minimaxSyncMode: Boolean,
+        minimaxTargetAudioUrl: String?,
+        minimaxLorasJson: String?
     ) -> Unit,
     onDeleteVideo: (String) -> Unit,
     onSaveEditedVideo: (String, String, String, String, String, String, String, String) -> Unit,
@@ -6824,6 +6838,11 @@ fun EddieVideoGeneratorView(
 
     var minimaxPromptOptimizer by remember { mutableStateOf(true) }
     var minimaxEndImageUrl by remember { mutableStateOf("") }
+    var minimaxH3PromptExpansionMode by remember { mutableStateOf("balanced") }
+    var minimaxH3SyncMode by remember { mutableStateOf(false) }
+    var minimaxH3TargetAudioUrl by remember { mutableStateOf("") }
+    val minimaxH3Loras = remember { mutableStateListOf<MinimaxLoraInput>() }
+    var audioPickerTarget by remember { mutableStateOf("kling_avatar") }
 
     var hunyuanInferenceSteps by remember { mutableStateOf(28) }
     var hunyuanFrames by remember { mutableStateOf(121) }
@@ -6855,6 +6874,10 @@ fun EddieVideoGeneratorView(
     var lumaLoop by remember { mutableStateOf(false) }
     var lumaHdr by remember { mutableStateOf(false) }
     var lumaExrExport by remember { mutableStateOf(false) }
+    var lumaUseKeyframes by remember { mutableStateOf(false) }
+    var lumaEndImageUrl by remember { mutableStateOf("") }
+    val lumaKeyframes = remember { mutableStateListOf<LumaKeyframeInput>() }
+    var lumaEnableSafetyChecker by remember { mutableStateOf(true) }
     var klingHdr by remember { mutableStateOf(false) }
     val selectedKlingMiddleImageIds = remember { mutableStateListOf<String>() }
     var klingV4UploadTarget by remember { mutableStateOf("start") }
@@ -6862,6 +6885,9 @@ fun EddieVideoGeneratorView(
     val isLumaRayVideo = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         val modelLower = uiState.selectedVideoModel.lowercase().trim()
         uiState.selectedVideoProvider == "FalAI" && (modelLower.contains("luma/agent/ray") || modelLower.contains("luma-dream-machine"))
+    }
+    val isLumaRayI2V = remember(isLumaRayVideo, uiState.selectedVideoMode, uiState.selectedVideoModel) {
+        isLumaRayVideo && (uiState.selectedVideoMode == "Image to Video" || uiState.selectedVideoModel.lowercase().trim().contains("image-to-video"))
     }
     val isAlibabaVideo = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         uiState.selectedVideoProvider == "Alibaba"
@@ -6884,6 +6910,22 @@ fun EddieVideoGeneratorView(
     val isSeedance20Us = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         uiState.selectedVideoProvider == "Bytedance" &&
             uiState.selectedVideoModel.lowercase().trim().contains("seedance-2.0/us")
+    }
+    val isMinimaxH3Lora = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
+        val modelLower = uiState.selectedVideoModel.lowercase().trim()
+        uiState.selectedVideoProvider == "Minimax" && (modelLower == "minimax/h3/text-to-video/lora" || modelLower == "minimax/h3/image-to-video/lora" || modelLower == "h3 lora")
+    }
+    val isMinimaxH3I2V = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider, uiState.selectedVideoMode) {
+        val modelLower = uiState.selectedVideoModel.lowercase().trim()
+        uiState.selectedVideoProvider == "Minimax" && (
+            modelLower == "minimax/h3/image-to-video" ||
+            modelLower == "minimax/h3/image-to-video/lora" ||
+            (modelLower == "h3 lora" && uiState.selectedVideoMode == "Image to Video")
+        )
+    }
+    val isMinimaxH3 = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider, isMinimaxH3Lora, isMinimaxH3I2V) {
+        val modelLower = uiState.selectedVideoModel.lowercase().trim()
+        isMinimaxH3Lora || isMinimaxH3I2V || (uiState.selectedVideoProvider == "Minimax" && (modelLower == "minimax/h3/text-to-video" || modelLower == "h3"))
     }
 
     var cfgScale by remember { mutableStateOf(0.5f) }
@@ -6977,6 +7019,30 @@ fun EddieVideoGeneratorView(
             hunyuanInferenceSteps = 28
             hunyuanFrames = 121
             enhancePrompt = true
+        } else if (uiState.selectedVideoProvider == "FalAI" && uiState.selectedVideoModel.lowercase().trim().contains("luma/agent/ray")) {
+            negativePromptText = ""
+            selectedAspectRatio = "16:9"
+            selectedResolution = "540p"
+            selectedDuration = "5s"
+            lumaLoop = false
+            lumaHdr = false
+            lumaExrExport = false
+            lumaEnableSafetyChecker = true
+            lumaUseKeyframes = false
+            lumaEndImageUrl = ""
+            lumaKeyframes.clear()
+        } else if (uiState.selectedVideoProvider == "Minimax" && (uiState.selectedVideoModel.lowercase().trim() == "minimax/h3/text-to-video" || uiState.selectedVideoModel.lowercase().trim() == "minimax/h3/text-to-video/lora" || uiState.selectedVideoModel.lowercase().trim() == "minimax/h3/image-to-video" || uiState.selectedVideoModel.lowercase().trim() == "minimax/h3/image-to-video/lora")) {
+            negativePromptText = ""
+            selectedResolution = "2K"
+            selectedDuration = "5s"
+            selectedAspectRatio = if (uiState.selectedVideoModel.lowercase().trim() == "minimax/h3/image-to-video/lora") "adaptive" else "16:9"
+            seedText = ""
+            autoFix = true
+            minimaxH3PromptExpansionMode = "balanced"
+            minimaxH3SyncMode = false
+            minimaxH3TargetAudioUrl = ""
+            minimaxEndImageUrl = ""
+            minimaxH3Loras.clear()
         } else {
             negativePromptText = "blurry, text, watermark, bad lighting"
         }
@@ -7271,18 +7337,20 @@ fun EddieVideoGeneratorView(
             val isHappyHorseRefUpload = uiState.selectedVideoProvider == "Alibaba" && (isHappyHorse11RefUpload || mLowerUpload.contains("happy-horse/reference-to-video"))
             val isHappyHorseI2V = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse") && !isHappyHorseRefUpload
             val isHappyHorse11I2V = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse/v1.1/image-to-video")
+            val isLumaRayI2VUpload = uiState.selectedVideoProvider == "FalAI" && mLowerUpload.contains("luma/agent/ray/v3.2/image-to-video")
+            val isMinimaxH3I2VUpload = uiState.selectedVideoProvider == "Minimax" && (mLowerUpload == "minimax/h3/image-to-video" || mLowerUpload == "minimax/h3/image-to-video/lora")
             val isSeedance25FlashI2VUpload = uiState.selectedVideoProvider == "Bytedance" &&
                 (mLowerUpload.contains("seedance-2.5/flash/image-to-video") || mLowerUpload.contains("seedance-2.5/us/image-to-video") || mLowerUpload.contains("seedance-2.0/fast/image-to-video") || mLowerUpload.contains("seedance-2.0/us/image-to-video"))
             val maxBytes = when {
                 isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload -> 50 * 1024 * 1024L
-                isKlingV4Upload || isSeedance25FlashI2VUpload -> 30 * 1024 * 1024L
-                isHappyHorse11I2V || isHappyHorse11RefUpload -> 20 * 1024 * 1024L
+                isKlingV4Upload || isSeedance25FlashI2VUpload || isLumaRayI2VUpload -> 30 * 1024 * 1024L
+                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload -> 20 * 1024 * 1024L
                 else -> 10 * 1024 * 1024L
             }
             val maxMbLabel = when {
                 isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload -> "50MB"
-                isKlingV4Upload || isSeedance25FlashI2VUpload -> "30MB"
-                isHappyHorse11I2V || isHappyHorse11RefUpload -> "20MB"
+                isKlingV4Upload || isSeedance25FlashI2VUpload || isLumaRayI2VUpload -> "30MB"
+                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload -> "20MB"
                 else -> "10MB"
             }
             val fileSize = getUriSize(context, uri)
@@ -7299,7 +7367,7 @@ fun EddieVideoGeneratorView(
                     "image/bmp", "image/x-ms-bmp", "image/tiff", "image/gif",
                     "image/heic", "image/heif"
                 )
-                isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
+                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
                 isHappyHorseI2V -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/bmp", "image/x-ms-bmp", "image/webp")
                 else -> mimeType == "image/jpeg" || mimeType == "image/jpg" || mimeType == "image/png"
             }
@@ -7307,7 +7375,7 @@ fun EddieVideoGeneratorView(
                 isSeedance25FlashI2VUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
                     path.endsWith(".webp") || path.endsWith(".bmp") || path.endsWith(".tif") ||
                     path.endsWith(".tiff") || path.endsWith(".gif") || path.endsWith(".heic") || path.endsWith(".heif")
-                isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".webp")
+                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".webp")
                 isHappyHorseI2V -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".bmp") || path.endsWith(".webp")
                 else -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png")
             }
@@ -7315,7 +7383,7 @@ fun EddieVideoGeneratorView(
             if (!hasValidMime && !hasValidExtension) {
                 val allowedText = when {
                     isSeedance25FlashI2VUpload -> "JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, or HEIF"
-                    isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> "JPEG, JPG, PNG, or WEBP"
+                    isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> "JPEG, JPG, PNG, or WEBP"
                     isHappyHorseI2V -> "JPEG, JPG, PNG, BMP, or WEBP"
                     else -> "JPEG and PNG (.jpg, .png)"
                 }
@@ -7368,7 +7436,7 @@ fun EddieVideoGeneratorView(
                 }
 
                 val diff = kotlin.math.abs(imageRatio - targetRatioVal)
-                if (diff >= 0.05f && selectedAspectRatio != "adaptive" && uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "Alibaba") {
+                if (diff >= 0.05f && selectedAspectRatio != "adaptive" && !isLumaRayI2VUpload && !isMinimaxH3I2VUpload && uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "Alibaba") {
                     Toast.makeText(
                         context,
                         "Image aspect ratio must match the chosen aspect ratio ($selectedAspectRatio)!\n" +
@@ -7422,6 +7490,19 @@ fun EddieVideoGeneratorView(
                 } else if (isSeedance25FlashI2VUpload && klingV4UploadTarget == "bytedance_end") {
                     seedanceEndImageUrl = newCustomImage.imageUrl
                     klingV4UploadTarget = "start"
+                } else if (isLumaRayI2VUpload && klingV4UploadTarget == "luma_end") {
+                    lumaEndImageUrl = newCustomImage.imageUrl
+                    if (lumaLoop) lumaLoop = false
+                    klingV4UploadTarget = "start"
+                } else if (isLumaRayI2VUpload && klingV4UploadTarget.startsWith("luma_kf_")) {
+                    val kfIdx = klingV4UploadTarget.removePrefix("luma_kf_").toIntOrNull()
+                    if (kfIdx != null && kfIdx in lumaKeyframes.indices) {
+                        lumaKeyframes[kfIdx] = lumaKeyframes[kfIdx].copy(imageUrl = newCustomImage.imageUrl)
+                    }
+                    klingV4UploadTarget = "start"
+                } else if (isMinimaxH3I2VUpload && klingV4UploadTarget == "minimax_h3_end") {
+                    minimaxEndImageUrl = newCustomImage.imageUrl
+                    klingV4UploadTarget = "start"
                 } else {
                     selectedImageId = newCustomImage.id
                     klingV4UploadTarget = "start"
@@ -7439,16 +7520,22 @@ fun EddieVideoGeneratorView(
     ) { uri: Uri? ->
         if (uri != null) {
             val fileSize = getUriSize(context, uri)
-            val maxBytes = 50 * 1024 * 1024L
+            val isH3Audio = audioPickerTarget == "minimax_h3_audio"
+            val maxBytes = if (isH3Audio) 15 * 1024 * 1024L else 50 * 1024 * 1024L
+            val maxMbText = if (isH3Audio) "15MB" else "50MB"
             if (fileSize > maxBytes) {
                 Toast.makeText(
                     context,
-                    "Audio size exceeds 50MB limit! (Size: " + String.format("%.2f", fileSize / (1024f * 1024f)) + "MB)",
+                    "Audio size exceeds $maxMbText limit! (Size: " + String.format("%.2f", fileSize / (1024f * 1024f)) + "MB)",
                     Toast.LENGTH_LONG
                 ).show()
                 return@rememberLauncherForActivityResult
             }
-            klingAvatarAudioUrl = uri.toString()
+            if (isH3Audio) {
+                minimaxH3TargetAudioUrl = uri.toString()
+            } else {
+                klingAvatarAudioUrl = uri.toString()
+            }
             Toast.makeText(context, "Audio file selected!", Toast.LENGTH_SHORT).show()
         }
     }
@@ -7512,331 +7599,68 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val aspectRatios = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video, isKlingV4T2V, isKlingV4FlashT2V, isKlingO3Reference, isKlingO1Reference) {
-        val modelLower = uiState.selectedVideoModel.lowercase().trim()
-        if (isHunyuan15Video) {
-            listOf(
-                "16:9" to false to "Landscape (16:9)",
-                "9:16" to true to "Vertical (9:16)"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video")) {
-            emptyList()
-        } else if (isAlibabaVideo && modelLower.contains("wan-3.0")) {
-            listOf(
-                "adaptive" to false to "Adaptive (Auto)",
-                "16:9" to false to "Landscape",
-                "4:3" to false to "Classic TV",
-                "1:1" to false to "Square",
-                "3:4" to false to "Portrait",
-                "9:16" to false to "Shorts/TikTok"
-            )
-        } else if (isAlibabaVideo && modelLower.contains("happy-horse/v1.1")) {
-            if (modelLower.contains("happy-horse/v1.1/image-to-video")) {
-                emptyList()
-            } else {
-                listOf(
-                    "16:9" to false to "Landscape",
-                    "9:16" to false to "Shorts/TikTok",
-                    "1:1" to false to "Square",
-                    "4:3" to false to "Classic TV",
-                    "3:4" to false to "Portrait",
-                    "21:9" to false to "Ultra-Wide",
-                    "9:21" to false to "Tall Cinema",
-                    "5:4" to false to "Landscape 5:4",
-                    "4:5" to false to "Portrait 4:5"
-                )
-            }
-        } else if (isAlibabaVideo && modelLower.contains("happy-horse")) {
-            if (uiState.selectedVideoMode == "Image to Video" && !modelLower.contains("reference-to-video")) {
-                emptyList()
-            } else {
-                listOf(
-                    "16:9" to false to "Landscape",
-                    "9:16" to false to "Shorts/TikTok",
-                    "1:1" to false to "Square",
-                    "4:3" to false to "Classic TV",
-                    "3:4" to false to "Portrait"
-                )
-            }
-        } else if (isSora2ImageToVideo || isSora2ProImageToVideo) {
-            listOf(
-                "auto" to false to "Automatic",
-                "9:16" to false to "Vertical (9:16)",
-                "16:9" to false to "Landscape (16:9)"
-            )
-        } else if (isLumaRayVideo) {
-            listOf(
-                "3:4" to false to "Portrait",
-                "4:3" to false to "Classic TV",
-                "1:1" to false to "Square",
-                "9:16" to true to "Shorts/TikTok",
-                "16:9" to false to "Landscape",
-                "21:9" to true to "Cinematic"
-            )
-        } else if (isFalVeo3 || isFalVeo3FastModel) {
-            listOf(
-                "16:9" to false to "Landscape",
-                "9:16" to true to "Vertical"
-            )
-        } else if (isGrokImagineVideo) {
-            listOf(
-                "16:9" to false to "Landscape",
-                "4:3" to false to "Classic TV",
-                "3:2" to false to "Photo Horizontal",
-                "1:1" to false to "Square",
-                "2:3" to true to "Story Vertical",
-                "3:4" to false to "Portrait",
-                "9:16" to true to "Shorts/TikTok"
-            )
-        } else if (isKlingV4T2V || isKlingV4FlashT2V) {
-            listOf(
-                "16:9" to false to "Landscape (16:9)",
-                "9:16" to false to "Vertical (9:16)",
-                "1:1" to false to "Square (1:1)",
-                "4:3" to false to "Classic TV (4:3)",
-                "3:4" to false to "Portrait (3:4)",
-                "21:9" to false to "Cinematic (21:9)"
-            )
-        } else if (isKlingO3Reference || isKlingO1Reference) {
-            listOf(
-                "16:9" to false to "Landscape",
-                "9:16" to false to "Portrait / Shorts",
-                "1:1" to false to "Square"
-            )
-        } else if (uiState.selectedVideoProvider == "Kling") {
-            listOf(
-                "16:9" to false to "Landscape",
-                "1:1" to false to "Square",
-                "9:16" to true to "Shorts/TikTok"
-            )
-        } else if (uiState.selectedVideoProvider == "Bytedance") {
-            if (modelLower.contains("seedance-2.5/flash/image-to-video") || modelLower.contains("seedance-2.5/us/image-to-video")) {
-                listOf("auto" to false to "Auto (Image-to-Video)")
-            } else {
-                listOf(
-                    "auto" to false to "Auto",
-                    "21:9" to false to "Cinematic",
-                    "16:9" to false to "Landscape",
-                    "4:3" to false to "Classic TV",
-                    "1:1" to false to "Square",
-                    "3:4" to false to "Portrait",
-                    "9:16" to true to "Vertical"
-                )
-            }
-        } else if (uiState.selectedVideoProvider == "PixVerse") {
-            if (uiState.selectedVideoModel == "fal-ai/pixverse/v5.5/text-to-video" || uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/text-to-video") {
-                listOf(
-                    "16:9" to false to "Landscape",
-                    "4:3" to false to "Classic TV",
-                    "1:1" to false to "Square",
-                    "3:4" to false to "Portrait",
-                    "9:16" to true to "Shorts/TikTok"
-                )
-            } else {
-                listOf(
-                    "16:9" to false to "Landscape",
-                    "4:3" to false to "Classic TV",
-                    "1:1" to false to "Square",
-                    "3:4" to false to "Portrait",
-                    "9:16" to true to "Shorts/TikTok",
-                    "2:3" to true to "Story Vertical",
-                    "3:2" to false to "Photo Horizontal",
-                    "21:9" to true to "Cinematic"
-                )
-            }
-        } else {
-            listOf(
-                "16:9" to false to "Landscape",
-                "1:1" to false to "Square",
-                "9:16" to true to "Shorts/TikTok",
-                "21:9" to true to "Cinematic"
-            )
-        }
+    val aspectRatios = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video, isKlingV4T2V, isKlingV4FlashT2V, isKlingO3Reference, isKlingO1Reference, isMinimaxH3, isMinimaxH3I2V) {
+        computeVideoAspectRatios(
+            selectedVideoProvider = uiState.selectedVideoProvider,
+            selectedVideoModel = uiState.selectedVideoModel,
+            selectedVideoMode = uiState.selectedVideoMode,
+            isFalVeo3 = isFalVeo3,
+            isFalVeo3FastModel = isFalVeo3FastModel,
+            isGrokImagineVideo = isGrokImagineVideo,
+            isLumaRayVideo = isLumaRayVideo,
+            isSora2ImageToVideo = isSora2ImageToVideo,
+            isSora2ProImageToVideo = isSora2ProImageToVideo,
+            isAlibabaVideo = isAlibabaVideo,
+            isHunyuan15Video = isHunyuan15Video,
+            isKlingV4T2V = isKlingV4T2V,
+            isKlingV4FlashT2V = isKlingV4FlashT2V,
+            isKlingO3Reference = isKlingO3Reference,
+            isKlingO1Reference = isKlingO1Reference,
+            isMinimaxH3 = isMinimaxH3,
+            isMinimaxH3I2V = isMinimaxH3I2V
+        )
     }
 
     LaunchedEffect(aspectRatios) {
         val availableRatios = aspectRatios.map { it.first.first }
         if (selectedAspectRatio !in availableRatios) {
-            selectedAspectRatio = availableRatios.firstOrNull() ?: "16:9"
+            selectedAspectRatio = if (isLumaRayVideo && "16:9" in availableRatios) {
+                "16:9"
+            } else {
+                availableRatios.firstOrNull() ?: "16:9"
+            }
         }
     }
 
-    val resolutions = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3OnlyFast, isFalVeo3Only, isFalVeo3_1Lite, isOpenAiSora2, isOpenAiSora2Pro, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video, isKlingV4, isKlingV4T2V, isKlingV4Flash, klingHdr, isSeedance25Flash, isSeedance25Us, isSeedance20Fast, isSeedance20Us) {
-        if (isHunyuan15Video) {
-            listOf(
-                "480p" to false to "Standard (480p)",
-                "720p" to true to "High (720p)"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video") {
-            listOf(
-                "1080p" to false to "1080p Full HD"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video") {
-            listOf(
-                "1080p" to false to "1080p Full HD (140 credits)"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video") {
-            listOf(
-                "1080p" to false to "1080p Full HD"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video")) {
-            listOf(
-                "768P" to false to "768p High"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video") {
-            listOf(
-                "512P" to false to "512p Standard",
-                "768P" to false to "768p High"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video") {
-            listOf(
-                "768P" to false to "768p High"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video") {
-            listOf(
-                "1080p" to false to "1080p Full HD"
-            )
-        } else if (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
-            listOf(
-                "480p" to false to "Standard SD",
-                "720p" to false to "High HD",
-                "1080p" to true to "Full HD Pro"
-            )
-        } else if (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse")) {
-            listOf(
-                "720p" to false to "High HD",
-                "1080p" to true to "Full HD Pro"
-            )
-        } else if (isLumaRayVideo) {
-            listOf(
-                "540p" to false to "Standard Balanced",
-                "720p" to false to "High HD",
-                "1080p" to true to "Full HD Pro"
-            )
-        } else if (isKlingV4Flash) {
-            listOf(
-                "720p" to false to "High HD · 30 Credit/sec (720p only)"
-            )
-        } else if (isKlingV4) {
-            val rate720 = if (isKlingV4T2V) 45 else 50
-            val rate1080 = if (isKlingV4T2V) 65 else 70
-            listOf(
-                "720p" to false to "High HD · $rate720 Credit/sec (SDR only)",
-                "1080p" to false to if (klingHdr) "Full HD · ${rate1080 + 20} Credit/sec (HDR)" else "Full HD · $rate1080 Credit/sec (+20 HDR)",
-                "4k" to true to if (klingHdr) "Ultra HD · 170 Credit/sec (HDR)" else "Ultra HD · 145 Credit/sec (+25 HDR)"
-            )
-        } else if (uiState.selectedVideoProvider == "Kling") {
-            emptyList()
-        } else if (isGrokImagineVideo) {
-            if (uiState.selectedVideoModel.contains("v1.5")) {
-                listOf(
-                    "480p" to false to "Standard Balance",
-                    "720p" to false to "High HD",
-                    "1080p" to true to "Full HD Pro"
-                )
-            } else {
-                listOf(
-                    "480p" to false to "Standard Balance",
-                    "720p" to false to "High HD"
-                )
-            }
-        } else if (isSeedance25Us) {
-            val rate4k = if (uiState.selectedVideoMode == "Image to Video") 470 else 480
-            listOf(
-                "480p" to false to "Faster Generation · ~65 Credit/sec",
-                "720p" to false to "Balance · ~125 Credit/sec",
-                "1080p" to true to "High Quality · ~300 Credit/sec",
-                "4k" to true to "Highest Quality · ~$rate4k Credit/sec"
-            )
-        } else if (isSeedance25Flash) {
-            listOf(
-                "480p" to false to "Fast Generation · ~40 Credit/sec",
-                "720p" to false to "Quality · ~85 Credit/sec"
-            )
-        } else if (isSeedance20Fast) {
-            listOf(
-                "480p" to false to "Faster Generation · ~30 Credit/sec",
-                "720p" to false to "Balance · 70 Credit/sec"
-            )
-        } else if (isSeedance20Us) {
-            listOf(
-                "480p" to false to "Faster Generation · 45 Credit/sec",
-                "720p" to false to "Balance · ~85 Credit/sec",
-                "1080p" to true to "High Quality · 195 Credit/sec",
-                "4k" to true to "Highest Quality · 400 Credit/sec"
-            )
-        } else if (uiState.selectedVideoProvider == "Bytedance") {
-            listOf(
-                "480p" to false to "Fast Generation",
-                "720p" to false to "Standard Balance",
-                "1080p" to true to "High Quality",
-                "4k" to false to "Highest Quality"
-            )
-        } else if (isOpenAiSora2) {
-            if (isSora2ImageToVideo) {
-                listOf(
-                    "auto" to false to "Automatic",
-                    "720p" to false to "High HD"
-                )
-            } else {
-                listOf(
-                    "720p" to false to "High HD"
-                )
-            }
-        } else if (isOpenAiSora2Pro) {
-            if (isSora2ProImageToVideo) {
-                listOf(
-                    "auto" to false to "Automatic",
-                    "720p" to false to "High HD",
-                    "1080p" to false to "Full HD",
-                    "true_1080p" to true to "True 1080p Cinematic"
-                )
-            } else {
-                listOf(
-                    "720p" to false to "High HD"
-                )
-            }
-        } else if (isFalVeo3FastModel) {
-            if (isFalVeo3OnlyFast) {
-                listOf(
-                    "720p" to false to "High HD",
-                    "1080p" to true to "Full HD"
-                )
-            } else {
-                listOf(
-                    "720p" to false to "High HD",
-                    "1080p" to true to "Full HD",
-                    "4K" to false to "Ultra HD"
-                )
-            }
-        } else if (isFalVeo3) {
-            if (isFalVeo3_1Lite || isFalVeo3Only) {
-                listOf(
-                    "720p" to false to "High HD",
-                    "1080p" to true to "Full HD"
-                )
-            } else {
-                listOf(
-                    "720p" to false to "High HD",
-                    "1080p" to true to "Full HD",
-                    "4K" to false to "Ultra HD"
-                )
-            }
-        } else if (uiState.selectedVideoProvider == "PixVerse" || uiState.selectedVideoModel.lowercase().contains("pixverse")) {
-            listOf(
-                "360p" to false to "Low SD",
-                "540p" to false to "Standard SD",
-                "720p" to false to "High HD",
-                "1080p" to true to "Full HD Pro"
-            )
-        } else {
-            listOf(
-                "480p" to false to "Standard SD",
-                "720p" to false to "High HD",
-                "1080p" to true to "Full HD Pro",
-                "4K" to true to "Ultra HD Pro"
-            )
-        }
+    val resolutions = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3OnlyFast, isFalVeo3Only, isFalVeo3_1Lite, isOpenAiSora2, isOpenAiSora2Pro, isGrokImagineVideo, isLumaRayVideo, isSora2ImageToVideo, isSora2ProImageToVideo, isAlibabaVideo, isHunyuan15Video, isKlingV4, isKlingV4T2V, isKlingV4Flash, klingHdr, isSeedance25Flash, isSeedance25Us, isSeedance20Fast, isSeedance20Us, isMinimaxH3, isMinimaxH3Lora) {
+        computeVideoResolutions(
+            selectedVideoProvider = uiState.selectedVideoProvider,
+            selectedVideoModel = uiState.selectedVideoModel,
+            selectedVideoMode = uiState.selectedVideoMode,
+            isFalVeo3 = isFalVeo3,
+            isFalVeo3FastModel = isFalVeo3FastModel,
+            isFalVeo3OnlyFast = isFalVeo3OnlyFast,
+            isFalVeo3Only = isFalVeo3Only,
+            isFalVeo3_1Lite = isFalVeo3_1Lite,
+            isOpenAiSora2 = isOpenAiSora2,
+            isOpenAiSora2Pro = isOpenAiSora2Pro,
+            isGrokImagineVideo = isGrokImagineVideo,
+            isLumaRayVideo = isLumaRayVideo,
+            isSora2ImageToVideo = isSora2ImageToVideo,
+            isSora2ProImageToVideo = isSora2ProImageToVideo,
+            isAlibabaVideo = isAlibabaVideo,
+            isHunyuan15Video = isHunyuan15Video,
+            isKlingV4 = isKlingV4,
+            isKlingV4T2V = isKlingV4T2V,
+            isKlingV4Flash = isKlingV4Flash,
+            klingHdr = klingHdr,
+            isSeedance25Flash = isSeedance25Flash,
+            isSeedance25Us = isSeedance25Us,
+            isSeedance20Fast = isSeedance20Fast,
+            isSeedance20Us = isSeedance20Us,
+            isMinimaxH3 = isMinimaxH3,
+            isMinimaxH3Lora = isMinimaxH3Lora
+        )
     }
 
     LaunchedEffect(resolutions) {
@@ -7846,6 +7670,8 @@ fun EddieVideoGeneratorView(
                 "1080p"
             } else if ((uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video") && "768P" in availableRes) {
                 "768P"
+            } else if (isMinimaxH3 && "2K" in availableRes) {
+                "2K"
             } else if ((isSora2ImageToVideo || isSora2ProImageToVideo) && "auto" in availableRes) {
                 "auto"
             } else if (isKlingV4Flash && "720p" in availableRes) {
@@ -7854,6 +7680,8 @@ fun EddieVideoGeneratorView(
                 "1080p"
             } else if ((uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") || uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) && uiState.isSubscribed && "1080p" in availableRes) {
                 "1080p"
+            } else if (isLumaRayVideo && "540p" in availableRes) {
+                "540p"
             } else if ("720p" in availableRes) {
                 "720p"
             } else {
@@ -7862,496 +7690,65 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3StandardT2V, isKlingO3Pro, isKlingO3Reference, isKlingV3_4k, isKlingV4, isKlingV4T2V, isKlingV4Flash, isKlingO1, isKlingO1Reference, isKlingO1StandardReference, isKlingAvatarV2, klingHdr, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames, isSeedance25Flash, isSeedance25Us, isSeedance20Fast, isSeedance20Us, seedanceDraft) {
-        if (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video" || isKlingAvatarV2) {
-            emptyList()
-        } else if (isHunyuan15Video) {
-            val approxSeconds = kotlin.math.round(hunyuanFrames / 24.0).toInt().coerceAtLeast(1)
-            val cost = approxSeconds * 30
-            listOf(
-                "${approxSeconds}s" to false to "$cost Credit"
-            )
-        } else if (isLumaRayVideo) {
-            if (uiState.selectedVideoMode == "Image to Video") {
-                val cost = if (lumaHdr) {
-                    if (lumaExrExport) {
-                        when {
-                            selectedResolution.lowercase().contains("720p") -> 235
-                            selectedResolution.lowercase().contains("1080p") -> 920
-                            else -> 45
-                        }
-                    } else {
-                        when {
-                            selectedResolution.lowercase().contains("720p") -> 160
-                            selectedResolution.lowercase().contains("1080p") -> 610
-                            else -> 45
-                        }
-                    }
-                } else {
-                    when {
-                        selectedResolution.lowercase().contains("540p") -> 45
-                        selectedResolution.lowercase().contains("720p") -> 85
-                        selectedResolution.lowercase().contains("1080p") -> 310
-                        else -> 45
-                    }
-                }
-                listOf(
-                    "5s" to false to "$cost Credit"
-                )
-            } else {
-                val cost5s = when {
-                    selectedResolution.lowercase().contains("540p") -> 150
-                    selectedResolution.lowercase().contains("720p") -> 275
-                    selectedResolution.lowercase().contains("1080p") -> 525
-                    else -> 150
-                }
-                val cost10s = when {
-                    selectedResolution.lowercase().contains("540p") -> 275
-                    selectedResolution.lowercase().contains("720p") -> 525
-                    selectedResolution.lowercase().contains("1080p") -> 1100
-                    else -> 275
-                }
-                listOf(
-                    "5s" to false to "$cost5s Credit",
-                    "10s" to true to "$cost10s Credit"
-                )
-            }
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video") {
-            val cost6s = 130
-            val cost10s = 300
-            listOf(
-                "6s" to false to "$cost6s Credit",
-                "10s" to false to "$cost10s Credit"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video")) {
-            val cost6s = 80
-            val cost10s = 150
-            listOf(
-                "6s" to false to "$cost6s Credit",
-                "10s" to false to "$cost10s Credit"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video") {
-            val cost6s = if (selectedResolution == "512P") 90 else 75
-            val cost10s = if (selectedResolution == "512P") 150 else 200
-            listOf(
-                "6s" to false to "$cost6s Credit",
-                "10s" to false to "$cost10s Credit"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video") {
-            val cost6s = 80
-            val cost10s = 200
-            listOf(
-                "6s" to false to "$cost6s Credit",
-                "10s" to false to "$cost10s Credit"
-            )
-        } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video") {
-            val cost6s = 130
-            val cost10s = 300
-            listOf(
-                "6s" to false to "$cost6s Credit",
-                "10s" to false to "$cost10s Credit"
-            )
-        } else if (uiState.selectedVideoProvider == "Alibaba") {
-            if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime/image-to-video")) {
-                val rate = when (selectedResolution.lowercase().trim()) {
-                    "480p" -> 25
-                    "720p" -> 45
-                    "1080p" -> 80
-                    else -> 80
-                }
-                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Credit est.)") +
-                    (3..15).map { sec ->
-                        "${sec}s" to false to "${sec * rate} Credit"
-                    }
-            } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0-prime")) {
-                val rate = when (selectedResolution.lowercase().trim()) {
-                    "480p" -> 25
-                    "720p" -> 65
-                    "1080p" -> 115
-                    else -> 115
-                }
-                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Credit est.)") +
-                    (3..15).map { sec ->
-                        "${sec}s" to false to "${sec * rate} Credit"
-                    }
-            } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0/image-to-video")) {
-                val rate = when (selectedResolution.lowercase().trim()) {
-                    "480p" -> 20
-                    "720p" -> 35
-                    "1080p" -> 60
-                    else -> 60
-                }
-                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Credit est.)") +
-                    (3..15).map { sec ->
-                        "${sec}s" to false to "${sec * rate} Credit"
-                    }
-            } else if (uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
-                val rate = when (selectedResolution.lowercase().trim()) {
-                    "480p" -> 20
-                    "720p" -> 50
-                    "1080p" -> 100
-                    else -> 100
-                }
-                listOf("Smart (Auto)" to false to "Auto length (~${5 * rate} Credit est.)") +
-                    (3..15).map { sec ->
-                        "${sec}s" to false to "${sec * rate} Credit"
-                    }
-            } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/image-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/reference-to-video")) {
-                val rate = when (selectedResolution.lowercase().trim()) {
-                    "720p" -> 45
-                    "1080p" -> 55
-                    else -> 55
-                }
-                (3..15).map { sec ->
-                    "${sec}s" to false to "${sec * rate} Credit"
-                }
-            } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1")) {
-                val rate = when (selectedResolution.lowercase().trim()) {
-                    "720p" -> 50
-                    "1080p" -> 75
-                    else -> 75
-                }
-                (3..15).map { sec ->
-                    "${sec}s" to false to "${sec * rate} Credit"
-                }
-            } else if (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse")) {
-                val rate = when (selectedResolution.lowercase().trim()) {
-                    "720p" -> 45
-                    "1080p" -> 80
-                    else -> 80
-                }
-                listOf(
-                    "3s" to false to "${3 * rate} Credit",
-                    "4s" to false to "${4 * rate} Credit",
-                    "5s" to false to "${5 * rate} Credit",
-                    "6s" to false to "${6 * rate} Credit",
-                    "7s" to false to "${7 * rate} Credit",
-                    "8s" to false to "${8 * rate} Credit",
-                    "9s" to false to "${9 * rate} Credit",
-                    "10s" to false to "${10 * rate} Credit",
-                    "11s" to false to "${11 * rate} Credit",
-                    "12s" to false to "${12 * rate} Credit",
-                    "13s" to false to "${13 * rate} Credit",
-                    "14s" to false to "${14 * rate} Credit",
-                    "15s" to false to "${15 * rate} Credit"
-                )
-            } else {
-                listOf(
-                    "5s" to false to "125 Credit",
-                    "10s" to true to "250 Credit"
-                )
-            }
-        } else if (isGrokImagineVideo) {
-            listOf(4, 5, 6, 7, 8, 9, 10, 11, 12).map { sec ->
-                val cost = if (selectedResolution == "480p") {
-                    if (sec == 6) 85 else sec * 20
-                } else {
-                    sec * 25
-                }
-                "${sec}s" to (sec > 6) to "$cost Credit"
-            }
-        } else if (uiState.selectedVideoProvider == "Kling") {
-            if (isKlingO1 || isKlingO1Reference) {
-                val o1Rate = if (isKlingO1StandardReference) 30 else 35
-                (3..10).map { sec ->
-                    "$sec" to (sec > 5) to "${sec * o1Rate} Credit"
-                }
-            } else if (isKlingV4Flash) {
-                (3..20).map { sec ->
-                    "$sec" to (sec > 5) to "${sec * 30} Credit"
-                }
-            } else if (isKlingV4) {
-                val resLower = selectedResolution.lowercase().trim()
-                val effectiveHdr = klingHdr && (resLower == "1080p" || resLower == "4k")
-                val rate = when (resLower) {
-                    "720p" -> if (isKlingV4T2V) 45 else 50
-                    "1080p" -> (if (isKlingV4T2V) 65 else 70) + (if (effectiveHdr) 20 else 0)
-                    "4k" -> 145 + (if (effectiveHdr) 25 else 0)
-                    else -> (if (isKlingV4T2V) 65 else 70) + (if (effectiveHdr) 20 else 0)
-                }
-                (3..30).map { sec ->
-                    "$sec" to (sec > 5) to "${sec * rate} Credit"
-                }
-            } else if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isKlingV3_4k) {
-                val rate = if (isKlingV3_4k) {
-                    if (uiState.selectedVideoMode == "Image to Video") 120 else 125
-                } else if (isKlingO3_4k || isKlingO3_4kReference) {
-                    115
-                } else if (isKlingO3StandardReference) {
-                    if (selectedAudioOption == "On") 40 else 30
-                } else if (isKlingO3Standard) {
-                    if (isKlingO3StandardT2V) {
-                        if (selectedAudioOption == "On") 35 else 30
-                    } else {
-                        if (selectedAudioOption == "On") 40 else 30
-                    }
-                } else if (isKlingO3Pro || isKlingO3ProReference) {
-                    if (selectedAudioOption == "On") 45 else 35
-                } else if (isKlingV3TurboPro) {
-                    45
-                } else if (isKlingV3TurboStandard) {
-                    35
-                } else if (isKlingV3Pro) {
-                    if (selectedAudioOption == "On") {
-                        if (klingVoiceControl) 55 else 50
-                    } else {
-                        35
-                    }
-                } else {
-                    if (selectedAudioOption == "On") {
-                        if (klingVoiceControl) 45 else 40
-                    } else {
-                        30
-                    }
-                }
-                listOf(3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15).map { sec ->
-                    val label = "${sec * rate} Credit"
-                    "$sec" to (sec > 5) to label
-                }
-            } else if (isKlingV26Pro) {
-                val rate = if (selectedAudioOption == "On") {
-                    if (klingVoiceControl) 50 else 45
-                } else {
-                    25
-                }
-                listOf(
-                    "5" to false to "${5 * rate} Credit",
-                    "10" to true to "${10 * rate} Credit"
-                )
-            } else if (isKlingV25TurboStandard) {
-                listOf(
-                    "5" to false to "60 Credit",
-                    "10" to true to "135 Credit"
-                )
-            } else if (isKlingV25TurboPro) {
-                listOf(
-                    "5" to false to "100 Credit",
-                    "10" to true to "250 Credit"
-                )
-            } else {
-                if (selectedAudioOption == "On") {
-                    listOf(
-                        "5s" to false to "200 Credit",
-                        "10s" to true to "400 Credit"
-                    )
-                } else {
-                    listOf(
-                        "5s" to false to "100 Credit",
-                        "10s" to true to "200 Credit"
-                    )
-                }
-            }
-        } else if (isSeedance25Us) {
-            val effRes = if (seedanceDraft) "480p" else selectedResolution.lowercase()
-            val rate4k = if (uiState.selectedVideoMode == "Image to Video") 470 else 480
-            val rate = when {
-                effRes.contains("4k") -> rate4k
-                effRes.contains("1080p") -> 300
-                effRes.contains("480p") -> 65
-                else -> 125
-            }
-            val list = mutableListOf<Pair<Pair<String, Boolean>, String>>()
-            list.add("Auto" to false to "${5 * rate} Credit")
-            (4..30).forEach { sec ->
-                list.add("${sec}s" to (sec > 10) to "${sec * rate} Credit")
-            }
-            list
-        } else if (isSeedance25Flash) {
-            val rate = if (selectedResolution.lowercase().contains("480p")) 40 else 85
-            val list = mutableListOf<Pair<Pair<String, Boolean>, String>>()
-            list.add("Auto" to false to "${5 * rate} Credit")
-            (4..30).forEach { sec ->
-                list.add("${sec}s" to (sec > 10) to "${sec * rate} Credit")
-            }
-            list
-        } else if (isSeedance20Fast) {
-            val rate = if (selectedResolution.lowercase().contains("480p")) 30 else 70
-            val list = mutableListOf<Pair<Pair<String, Boolean>, String>>()
-            list.add("Auto" to false to "${5 * rate} Credit")
-            (4..15).forEach { sec ->
-                list.add("${sec}s" to (sec > 10) to "${sec * rate} Credit")
-            }
-            list
-        } else if (isSeedance20Us) {
-            val resLower = selectedResolution.lowercase()
-            val rate = when {
-                resLower.contains("4k") -> 400
-                resLower.contains("1080p") -> 195
-                resLower.contains("480p") -> 45
-                else -> 85
-            }
-            val list = mutableListOf<Pair<Pair<String, Boolean>, String>>()
-            list.add("Auto" to false to "${5 * rate} Credit")
-            (4..15).forEach { sec ->
-                list.add("${sec}s" to (sec > 10) to "${sec * rate} Credit")
-            }
-            list
-        } else if (uiState.selectedVideoProvider == "Bytedance") {
-            val rate = when {
-                selectedResolution.lowercase().contains("4k") -> 390
-                selectedResolution.lowercase().contains("1080p") -> 180
-                selectedResolution.lowercase().contains("480p") -> 35
-                else -> 85 // default 720p
-            }
-            val list = mutableListOf<Pair<Pair<String, Boolean>, String>>()
-            list.add("Auto" to false to "${5 * rate} Credit")
-            (4..15).forEach { sec ->
-                list.add("${sec}s" to (sec > 10) to "${sec * rate} Credit")
-            }
-            list
-        } else if (isFalVeo3FastModel) {
-            val isAudioOn = selectedAudioOption == "On"
-            val rate = if (isFalVeo3_1Fast) {
-                if (selectedResolution.lowercase().contains("4k")) {
-                    if (isAudioOn) 95 else 85
-                } else {
-                    if (isAudioOn) 45 else 35
-                }
-            } else {
-                // Veo 3 Fast
-                if (isAudioOn) 50 else 35
-            }
-            listOf(
-                "4s" to false to "${4 * rate} Credit",
-                "6s" to false to "${6 * rate} Credit",
-                "8s" to false to "${8 * rate} Credit"
-            )
-        } else if (isFalVeo3) {
-            val isAudioOn = selectedAudioOption == "On"
-            val rate = if (isFalVeo3_1Lite) {
-                if (selectedResolution.lowercase().contains("720p")) {
-                    if (isAudioOn) 20 else 15
-                } else {
-                    if (isAudioOn) 30 else 20
-                }
-            } else if (isFalVeo3_1) {
-                if (selectedResolution.lowercase().contains("4k")) {
-                    if (isAudioOn) 180 else 120
-                } else {
-                    if (isAudioOn) 120 else 60
-                }
-            } else {
-                // Veo 3 Only
-                if (isAudioOn) 120 else 60
-            }
-            listOf(
-                "4s" to false to "${4 * rate} Credit",
-                "6s" to false to "${6 * rate} Credit",
-                "8s" to false to "${8 * rate} Credit"
-            )
-        } else if (isSora2ImageToVideo || isSora2ProImageToVideo) {
-            val pricePerSecond = if (isSora2ImageToVideo) {
-                30
-            } else {
-                when (selectedOpenAiSize) {
-                    "720x1280", "1280x720" -> 85
-                    "1024x1792", "1792x1024" -> 135
-                    "1080x1920", "1920x1080" -> 185
-                    else -> 85
-                }
-            }
-            listOf(
-                "4 seconds" to false to "${4 * pricePerSecond} Credit",
-                "8 seconds" to false to "${8 * pricePerSecond} Credit",
-                "12 seconds" to false to "${12 * pricePerSecond} Credit",
-                "16 seconds" to false to "${16 * pricePerSecond} Credit",
-                "20 seconds" to false to "${20 * pricePerSecond} Credit"
-            )
-        } else if (uiState.selectedVideoProvider == "OpenAI" && (uiState.selectedVideoModel.lowercase().trim() == "sora 2" || uiState.selectedVideoModel.lowercase().trim() == "sora 2 pro")) {
-            val pricePerSecond = if (uiState.selectedVideoModel.lowercase().trim() == "sora 2") {
-                30
-            } else {
-                when (selectedOpenAiSize) {
-                    "720x1280", "1280x720" -> 85
-                    "1024x1792", "1792x1024" -> 135
-                    "1080x1920", "1920x1080" -> 185
-                    else -> 85
-                }
-            }
-            listOf(
-                "4 seconds" to false to "${4 * pricePerSecond} Credit",
-                "8 seconds" to false to "${8 * pricePerSecond} Credit",
-                "12 seconds" to false to "${12 * pricePerSecond} Credit",
-                "16 seconds" to false to "${16 * pricePerSecond} Credit",
-                "20 seconds" to false to "${20 * pricePerSecond} Credit"
-            )
-        } else if (uiState.selectedVideoProvider == "PixVerse") {
-            val isAudioOn = selectedAudioOption == "On"
-            if (uiState.selectedVideoModel == "fal-ai/pixverse/v5.5/text-to-video") {
-                val base5s = when (selectedResolution) {
-                    "360p", "540p" -> 45
-                    "720p" -> 55
-                    "1080p" -> 110
-                    else -> 55
-                }
-                val audioCost = if (isAudioOn) 20 else 0
-                val multiClipCost = if (pixverseMultiClip) {
-                    if (isAudioOn) 45 else 30
-                } else {
-                    0
-                }
-                val cost5s = base5s + audioCost + multiClipCost
-
-                val availableSecs = if (selectedResolution == "1080p") listOf(5, 8) else listOf(5, 8, 10)
-                availableSecs.map { sec ->
-                    val finalCost = when (sec) {
-                        5 -> cost5s
-                        8 -> cost5s * 2
-                        10 -> (cost5s * 2.2).toInt()
-                        else -> cost5s
-                    }
-                    val label = "$finalCost Credit"
-                    "${sec}s" to (sec > 5) to label
-                }
-            } else if (uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/image-to-video" || uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/text-to-video") {
-                val base5s = when (selectedResolution) {
-                    "360p", "540p" -> 95
-                    "720p" -> 120
-                    "1080p" -> 195
-                    else -> 120
-                }
-                val audioCost = if (isAudioOn) {
-                    when (selectedResolution) {
-                        "360p", "540p", "720p" -> 120
-                        "1080p" -> 195
-                        else -> 120
-                    }
-                } else {
-                    0
-                }
-                val cost5s = base5s + audioCost
-
-                val availableSecs = if (selectedResolution == "1080p") listOf(5, 8) else listOf(5, 8, 10)
-                availableSecs.map { sec ->
-                    val finalCost = when (sec) {
-                        5 -> cost5s
-                        8 -> cost5s * 2
-                        10 -> (cost5s * 2.2).toInt()
-                        else -> cost5s
-                    }
-                    val label = "$finalCost Credit"
-                    "${sec}s" to (sec > 5) to label
-                }
-            } else {
-                val rate = when (selectedResolution) {
-                    "360p" -> if (isAudioOn) 15 else 10
-                    "540p" -> if (isAudioOn) 20 else 15
-                    "720p" -> if (isAudioOn) 25 else 20
-                    "1080p" -> if (isAudioOn) 35 else 30
-                    else -> if (isAudioOn) 25 else 20
-                }
-                (1..15).map { sec ->
-                    val label = "${sec * rate} Credit"
-                    "${sec}s" to (sec > 5) to label
-                }
-            }
-        } else {
-            listOf(
-                "4 seconds" to false to "Short Loop",
-                "8 seconds" to false to "Medium Loop",
-                "12 seconds" to true to "Extended HD"
-            )
-        }
+    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3StandardT2V, isKlingO3Pro, isKlingO3Reference, isKlingV3_4k, isKlingV4, isKlingV4T2V, isKlingV4Flash, isKlingO1, isKlingO1Reference, isKlingO1StandardReference, isKlingAvatarV2, klingHdr, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, isLumaRayI2V, lumaUseKeyframes, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames, isSeedance25Flash, isSeedance25Us, isSeedance20Fast, isSeedance20Us, seedanceDraft, isMinimaxH3, isMinimaxH3Lora) {
+        computeVideoDurations(
+            selectedVideoProvider = uiState.selectedVideoProvider,
+            selectedVideoModel = uiState.selectedVideoModel,
+            selectedVideoMode = uiState.selectedVideoMode,
+            isFalVeo3 = isFalVeo3,
+            isFalVeo3FastModel = isFalVeo3FastModel,
+            isFalVeo3_1 = isFalVeo3_1,
+            isFalVeo3_1Lite = isFalVeo3_1Lite,
+            isFalVeo3Only = isFalVeo3Only,
+            isFalVeo3_1Fast = isFalVeo3_1Fast,
+            isFalVeo3OnlyFast = isFalVeo3OnlyFast,
+            selectedAudioOption = selectedAudioOption,
+            selectedResolution = selectedResolution,
+            isKlingV3Standard = isKlingV3Standard,
+            isKlingV3Pro = isKlingV3Pro,
+            isKlingV3TurboPro = isKlingV3TurboPro,
+            isKlingV3TurboStandard = isKlingV3TurboStandard,
+            isKlingO3_4k = isKlingO3_4k,
+            isKlingO3_4kReference = isKlingO3_4kReference,
+            isKlingO3Standard = isKlingO3Standard,
+            isKlingO3StandardT2V = isKlingO3StandardT2V,
+            isKlingO3StandardReference = isKlingO3StandardReference,
+            isKlingO3Pro = isKlingO3Pro,
+            isKlingO3ProReference = isKlingO3ProReference,
+            isKlingO3Reference = isKlingO3Reference,
+            isKlingV3_4k = isKlingV3_4k,
+            isKlingV4 = isKlingV4,
+            isKlingV4T2V = isKlingV4T2V,
+            isKlingV4Flash = isKlingV4Flash,
+            isKlingO1 = isKlingO1,
+            isKlingO1Reference = isKlingO1Reference,
+            isKlingO1StandardReference = isKlingO1StandardReference,
+            isKlingAvatarV2 = isKlingAvatarV2,
+            klingHdr = klingHdr,
+            isOpenAiSora2Pro = isOpenAiSora2Pro,
+            isSora2ImageToVideo = isSora2ImageToVideo,
+            isSora2ProImageToVideo = isSora2ProImageToVideo,
+            selectedOpenAiSize = selectedOpenAiSize,
+            klingVoiceControl = klingVoiceControl,
+            isKlingV26Pro = isKlingV26Pro,
+            isKlingV25TurboStandard = isKlingV25TurboStandard,
+            isKlingV25TurboPro = isKlingV25TurboPro,
+            pixverseMultiClip = pixverseMultiClip,
+            isGrokImagineVideo = isGrokImagineVideo,
+            isLumaRayVideo = isLumaRayVideo,
+            lumaUseKeyframes = lumaUseKeyframes,
+            lumaHdr = lumaHdr,
+            lumaExrExport = lumaExrExport,
+            isHunyuan15Video = isHunyuan15Video,
+            hunyuanFrames = hunyuanFrames,
+            isSeedance25Flash = isSeedance25Flash,
+            isSeedance25Us = isSeedance25Us,
+            isSeedance20Fast = isSeedance20Fast,
+            isSeedance20Us = isSeedance20Us,
+            seedanceDraft = seedanceDraft,
+            isMinimaxH3 = isMinimaxH3,
+            isMinimaxH3Lora = isMinimaxH3Lora
+        )
     }
 
     LaunchedEffect(durations) {
@@ -8375,316 +7772,6 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val promptInputCard = @Composable {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "Describe Your Video Storyline",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                if (isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isKlingV3_4k || isKlingV4) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = !useStoryboard,
-                            onClick = { useStoryboard = false },
-                            label = { Text("Single Prompt") }
-                        )
-                        FilterChip(
-                            selected = useStoryboard,
-                            onClick = { useStoryboard = true },
-                            label = { Text("Multi-shot Storyboard") }
-                        )
-                    }
-                }
-
-                if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isKlingV3_4k || isKlingV4) && useStoryboard) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        val totalDuration = storyboardShots.sumOf { it.second.value.toIntOrNull() ?: 5 }
-                        val maxStoryboardDuration = if (isKlingV4) 30 else 15
-                        val durationOutOfRange = if (isKlingV4) (totalDuration < 3 || totalDuration > 30) else totalDuration > 15
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Total Storyboard Duration: ${totalDuration}s / ${maxStoryboardDuration}s",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (durationOutOfRange) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "${storyboardShots.size} / 6 Shots",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        if (durationOutOfRange) {
-                            Text(
-                                text = if (isKlingV4) {
-                                    "Total duration of storyboard shots must be between 3 and 30 seconds."
-                                } else {
-                                    "Total duration of all storyboard shots must not exceed 15 seconds."
-                                },
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                        }
-
-                        storyboardShots.forEachIndexed { index, shot ->
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 6.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "Shot #${index + 1}",
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        if (storyboardShots.size > 1) {
-                                            IconButton(
-                                                onClick = { storyboardShots.removeAt(index) },
-                                                modifier = Modifier.size(28.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Delete,
-                                                    contentDescription = "Remove Shot",
-                                                    tint = MaterialTheme.colorScheme.error,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(6.dp))
-
-                                    OutlinedTextField(
-                                        value = shot.first.value,
-                                        onValueChange = { shot.first.value = it },
-                                        placeholder = { Text("Prompt for shot #${index + 1}...") },
-                                        modifier = Modifier.fillMaxWidth().height(70.dp),
-                                        shape = RoundedCornerShape(8.dp),
-                                        textStyle = MaterialTheme.typography.bodyMedium
-                                    )
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "Duration: ",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        
-                                        val durationOptions = if (isKlingV4) {
-                                            (1..30).map { it.toString() }
-                                        } else {
-                                            listOf("3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15")
-                                        }
-                                        var expandedDurationDropdown by remember { mutableStateOf(false) }
-                                        
-                                        Box {
-                                            OutlinedButton(
-                                                onClick = { expandedDurationDropdown = true },
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                                modifier = Modifier.height(32.dp),
-                                                shape = RoundedCornerShape(6.dp)
-                                            ) {
-                                                Text("${shot.second.value} seconds", style = MaterialTheme.typography.bodySmall)
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Icon(
-                                                    imageVector = Icons.Default.ArrowDropDown,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
-                                            DropdownMenu(
-                                                expanded = expandedDurationDropdown,
-                                                onDismissRequest = { expandedDurationDropdown = false },
-                                                shape = ThemedDropdownDefaults.MenuShape,
-                                                containerColor = ThemedDropdownDefaults.containerColor(),
-                                                tonalElevation = 0.dp,
-                                                shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                                                border = ThemedDropdownDefaults.border()
-                                            ) {
-                                                durationOptions.forEach { sOpt ->
-                                                    val isSel = shot.second.value == sOpt
-                                                    DropdownMenuItem(
-                                                        modifier = ThemedDropdownDefaults.itemModifier(isSel),
-                                                        colors = ThemedDropdownDefaults.itemColors(isSel),
-                                                        text = { Text("$sOpt seconds") },
-                                                        onClick = {
-                                                            expandedDurationDropdown = false
-                                                            shot.second.value = sOpt
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (storyboardShots.size < 6) {
-                            OutlinedButton(
-                                onClick = {
-                                    storyboardShots.add(mutableStateOf("") to mutableStateOf("5"))
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Icon(imageVector = Icons.Default.Add, contentDescription = "Add Shot")
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Add Storyboard Shot")
-                            }
-                        }
-                    }
-                } else {
-                    if (isKlingO1) {
-                        Text(
-                            text = "Use @Image1 to reference the start frame, @Image2 to reference the end frame.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    } else if (isKlingO1Reference) {
-                        Text(
-                            text = "Take @Element1, @Element2 to reference elements and @Image1, @Image2 to reference images in order.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    } else if (isKlingO3Reference) {
-                        Text(
-                            text = "Reference style images as @Image1, @Image2 and elements as @Element1, @Element2. Either Prompt or Multi-shot Storyboard is required (not both).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    } else if (isKlingAvatarV2) {
-                        Text(
-                            text = "Prompt for video generation (default value: \".\").",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    }
-                    OutlinedTextField(
-                        value = prompt,
-                        onValueChange = { prompt = it },
-                        placeholder = {
-                            Text(
-                                when {
-                                    isKlingO1 -> "Example: Smoothly transition from @Image1 to @Image2 as the camera orbits..."
-                                    isKlingO1Reference -> "Example: @Element1 walking beside @Element2 in the visual style of @Image1..."
-                                    isKlingO3Reference -> "Example: @Element1 walking along a sunlit boardwalk in the style of @Image1..."
-                                    isKlingAvatarV2 -> "Default: . (Describe expressions, gestures, or camera movement...)"
-                                    isKlingV4FlashT2V -> "Describe the video scene, motion, and camera movement..."
-                                    isKlingV4Flash -> "Optional: Describe the shot..."
-                                    isKlingV4T2V -> "Describe the video scene, motion, and camera movement..."
-                                    isKlingV4 -> "Optional: Describe the motion, or leave empty to animate frames automatically..."
-                                    else -> "Example: Drone camera slowly gliding over tropical beach waves during a golden sunset at dusk..."
-                                }
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth().height(100.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                var videoQuickPromptExpanded by remember { mutableStateOf(false) }
-                val matchedVideoQuickPrompt = shuffledQuickPrompts.firstOrNull { it == prompt }
-                ExposedDropdownMenuBox(
-                    expanded = videoQuickPromptExpanded,
-                    onExpandedChange = { videoQuickPromptExpanded = !videoQuickPromptExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = matchedVideoQuickPrompt ?: "Choose a quick inspiration prompt...",
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
-                        label = { Text("Quick Inspiration") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoQuickPromptExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("video_quick_inspiration_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = videoQuickPromptExpanded,
-                        onDismissRequest = { videoQuickPromptExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        shuffledQuickPrompts.forEach { text ->
-                            val isSelected = prompt == text
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Text(
-                                        text = text,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                        ),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                onClick = {
-                                    prompt = text
-                                    videoQuickPromptExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     Column(
         modifier = Modifier
@@ -8773,817 +7860,18 @@ fun EddieVideoGeneratorView(
             }
 
         // Provider & Model Selection Card for Video Generator
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                // Header of the selection
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = "Settings Icon",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "AI Video Studio Configuration",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Mode Selection Dropdown
-                val modes = listOf("Text to Video", "Image to Video", "Reference to Video")
-                var videoModeDropdownExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = videoModeDropdownExpanded,
-                    onExpandedChange = { videoModeDropdownExpanded = !videoModeDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = uiState.selectedVideoMode,
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
-                        label = { Text("Generation Mode") },
-                        leadingIcon = {
-                            val icon = when (uiState.selectedVideoMode) {
-                                "Text to Video" -> Icons.Default.Edit
-                                "Reference to Video" -> Icons.Default.Star
-                                else -> Icons.Default.Face
-                            }
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoModeDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("video_studio_mode_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = videoModeDropdownExpanded,
-                        onDismissRequest = { videoModeDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        modes.forEach { mode ->
-                            val isSelected = uiState.selectedVideoMode == mode
-                            val icon = when (mode) {
-                                "Text to Video" -> Icons.Default.Edit
-                                "Reference to Video" -> Icons.Default.Star
-                                else -> Icons.Default.Face
-                            }
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = null,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        text = mode,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                        ),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                },
-                                onClick = {
-                                    videoModeDropdownExpanded = false
-                                    menuScope.launch {
-                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
-                                        onModeChange(mode)
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Provider Selection (ExposedDropdownMenuBox)
-                val providers = when (uiState.selectedVideoMode) {
-                    "Text to Video" -> listOf("Veo", "FalAI", "Alibaba", "Kling", "Bytedance", "PixVerse", "Minimax")
-                    "Reference to Video" -> listOf("Kling")
-                    else -> listOf("Veo", "FalAI", "Alibaba", "Kling", "Bytedance", "PixVerse", "Xai", "Minimax") // Image to Video
-                }
-                var videoProviderDropdownExpanded by remember { mutableStateOf(false) }
-                var videoModelDropdownExpanded by remember { mutableStateOf(false) }
-
-                @Composable
-                fun VideoProviderLogo(provider: String, monochromeTint: Color) {
-                    when (provider) {
-                        "OpenAI" -> Icon(
-                            painter = painterResource(id = R.drawable.ic_openai),
-                            contentDescription = "OpenAI",
-                            tint = monochromeTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        "Veo" -> Icon(
-                            painter = painterResource(id = R.drawable.ic_veo),
-                            contentDescription = "Veo",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        "FalAI" -> Icon(
-                            painter = painterResource(id = R.drawable.ic_fal_ai),
-                            contentDescription = "Fal AI",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        "Alibaba" -> Icon(
-                            painter = painterResource(id = R.drawable.ic_alibaba_wan),
-                            contentDescription = "Alibaba AI",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        "Kling" -> Icon(
-                            painter = painterResource(id = R.drawable.ic_kling),
-                            contentDescription = "Kling AI",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        "PixVerse" -> Icon(
-                            painter = painterResource(id = R.drawable.ic_pixverse),
-                            contentDescription = "PixVerse",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        "Minimax" -> Icon(
-                            painter = painterResource(id = R.drawable.ic_minimax),
-                            contentDescription = "MiniMax",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        "Xai" -> Icon(
-                            painter = painterResource(id = R.drawable.ic_xai),
-                            contentDescription = "xAI",
-                            tint = monochromeTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        "Bytedance" -> Icon(
-                            painter = painterResource(id = R.drawable.ic_bytedance),
-                            contentDescription = "Bytedance",
-                            tint = monochromeTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        else -> Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = provider,
-                            tint = monochromeTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
-                ExposedDropdownMenuBox(
-                    expanded = videoProviderDropdownExpanded,
-                    onExpandedChange = { videoProviderDropdownExpanded = !videoProviderDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = uiState.selectedVideoProvider,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("AI Video Provider") },
-                        leadingIcon = {
-                            VideoProviderLogo(
-                                provider = uiState.selectedVideoProvider,
-                                monochromeTint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoProviderDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("video_studio_provider_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = videoProviderDropdownExpanded,
-                        onDismissRequest = { videoProviderDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        providers.forEach { provider ->
-                            val isSelected = uiState.selectedVideoProvider == provider
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                    .testTag("video_studio_provider_option_$provider"),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Text(
-                                        text = provider,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                        ),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                },
-                                leadingIcon = {
-                                    VideoProviderLogo(
-                                        provider = provider,
-                                        monochromeTint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                onClick = {
-                                    videoProviderDropdownExpanded = false
-                                    menuScope.launch {
-                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
-                                        onProviderChange(provider)
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Model Selection (ExposedDropdownMenuBox)
-                val models = when (uiState.selectedVideoMode) {
-                    "Text to Video" -> {
-                        when (uiState.selectedVideoProvider) {
-                            "Veo" -> listOf(
-                                Triple("Veo 3", "veo3", 800.0),
-                                Triple("Veo 3 Fast", "veo3-fast", 300.0),
-                                Triple("Veo 3.1", "fal-ai/veo3.1", 800.0),
-                                Triple("Veo 3.1 Fast", "fal-ai/veo3.1/fast", 300.0),
-                                Triple("Veo 3.1 Lite", "fal-ai/veo3.1/lite", 200.0)
-                            )
-                            "FalAI" -> listOf(
-                                Triple("Grok Imagine", "xai/grok-imagine-video/text-to-video", 125.0),
-                                Triple("Luma Ray 3.2", "luma/agent/ray/v3.2/text-to-video", 125.0)
-                            )
-                            "Alibaba" -> listOf(
-                                Triple("Happy Horse", "alibaba/happy-horse/text-to-video", 125.0),
-                                Triple("Happy Horse v1.1", "alibaba/happy-horse/v1.1/text-to-video", 125.0),
-                                Triple("Wan 3.0", "alibaba/wan-3.0/text-to-video", 125.0),
-                                Triple("Wan 3.0 Prime", "alibaba/wan-3.0-prime/text-to-video", 150.0)
-                            )
-                            "Kling" -> listOf(
-                                Triple("Kling v3 4k", "fal-ai/kling-video/v3/4k/text-to-video", 625.0),
-                                Triple("Kling o3 4k", "fal-ai/kling-video/o3/4k/text-to-video", 575.0),
-                                Triple("Kling O3 Standard", "fal-ai/kling-video/o3/standard/text-to-video", 150.0),
-                                Triple("Kling O3 Pro", "fal-ai/kling-video/o3/pro/text-to-video", 175.0),
-                                Triple("Kling v3 Turbo standard", "kling-video/v3/turbo/standard/text-to-video", 175.0),
-                                Triple("Kling v3 Turbo pro", "kling-video/v3/turbo/pro/text-to-video", 225.0),
-                                Triple("Kling v2.5 Turbo Pro", "kling-2.5-turbo/pro/text-to-video", 150.0),
-                                Triple("Kling v3 standard", "Kling v3 standard", 175.0),
-                                Triple("Kling v2.6 pro", "Kling v2.6 pro", 350.0),
-                                Triple("Kling v3 pro", "Kling v3 pro", 350.0),
-                                Triple("Kling V4", "kling/v4/text-to-video", 325.0),
-                                Triple("Kling V4 Flash", "kling/v4/flash/text-to-video", 150.0)
-                            )
-                            "Bytedance" -> listOf(
-                                Triple("Seedance 2.0 Fast", "bytedance/seedance-2.0/fast/text-to-video", 350.0),
-                                Triple("Seedance 2.0 us", "bytedance/seedance-2.0/us/text-to-video", 425.0),
-                                Triple("Seedance 2.5 Flash", "bytedance/seedance-2.5/flash/text-to-video", 200.0),
-                                Triple("Seedance 2.5 us", "bytedance/seedance-2.5/us/text-to-video", 625.0)
-                            )
-                            "PixVerse" -> listOf(
-                                Triple("PixVerse V6 Cinematic", "fal-ai/pixverse/v6/text-to-video", 150.0),
-                                Triple("Pixverse v5.6", "fal-ai/pixverse/v5.6/text-to-video", 120.0),
-                                Triple("PixVerse 5.5", "fal-ai/pixverse/v5.5/text-to-video", 120.0)
-                            )
-                            "Minimax" -> listOf(
-                                Triple("Hailuo 02 Standard", "fal-ai/minimax/hailuo-02/standard/text-to-video", 80.0),
-                                Triple("Hailuo 02 Pro", "fal-ai/minimax/hailuo-02/pro/text-to-video", 130.0),
-                                Triple("Hailuo 2.3 Standard", "fal-ai/minimax/hailuo-2.3/standard/text-to-video", 80.0),
-                                Triple("Hailuo 2.3 Pro", "fal-ai/minimax/hailuo-2.3/pro/text-to-video", 135.0)
-                            )
-                            else -> emptyList()
-                        }
-                    }
-                    "Reference to Video" -> {
-                        when (uiState.selectedVideoProvider) {
-                            "Kling" -> listOf(
-                                Triple("Kling O1 Reference", "fal-ai/kling-video/o1/reference-to-video", 175.0),
-                                Triple("Kling O1 Standard Reference", "fal-ai/kling-video/o1/standard/reference-to-video", 150.0),
-                                Triple("Kling O3 Standard Reference", "fal-ai/kling-video/o3/standard/reference-to-video", 150.0),
-                                Triple("Kling O3 Pro Reference", "fal-ai/kling-video/o3/pro/reference-to-video", 175.0),
-                                Triple("Kling O3 4K Reference", "fal-ai/kling-video/o3/4k/reference-to-video", 575.0)
-                            )
-                            else -> emptyList()
-                        }
-                    }
-                    else -> { // Image to Video
-                        when (uiState.selectedVideoProvider) {
-                            "Veo" -> listOf(
-                                Triple("Veo 3.1", "fal-ai/veo3.1", 800.0),
-                                Triple("Veo 3.1 Fast", "fal-ai/veo3.1/fast", 300.0),
-                                Triple("Veo 3.1 Lite", "fal-ai/veo3.1/lite", 200.0)
-                            )
-                            "FalAI" -> listOf(
-                                Triple("Luma Ray 3.2", "luma/agent/ray/v3.2/image-to-video", 125.0),
-                                Triple("Hunyuan v1.5", "fal-ai/hunyuan-video-v1.5/image-to-video", 150.0)
-                            )
-                            "Xai" -> listOf(
-                                Triple("Xai Grok Imagine", "xai/grok-imagine-video/image-to-video", 125.0),
-                                Triple("Grok Imagine 1.5", "xai/grok-imagine-video/v1.5/image-to-video", 125.0)
-                            )
-                            "Kling" -> listOf(
-                                Triple("Kling Avatar v1 Standard", "fal-ai/kling-video/v1/standard/ai-avatar", 125.0),
-                                Triple("Kling Avatar v1 Pro", "fal-ai/kling-video/v1/pro/ai-avatar", 175.0),
-                                Triple("Kling Avatar v2 Standard", "fal-ai/kling-video/ai-avatar/v2/standard", 125.0),
-                                Triple("Kling Avatar v2 Pro", "fal-ai/kling-video/ai-avatar/v2/pro", 175.0),
-                                Triple("Kling v2.5 Turbo pro", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video", 150.0),
-                                Triple("Kling v2.5 Turbo standard", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video", 150.0),
-                                Triple("Kling v2.6 Pro", "fal-ai/kling-video/v2.6/pro/image-to-video", 350.0),
-                                Triple("Kling v3 standard", "fal-ai/kling-video/v3/standard/image-to-video", 175.0),
-                                Triple("Kling v3 pro", "fal-ai/kling-video/v3/pro/image-to-video", 350.0),
-                                Triple("Kling v3 4k", "fal-ai/kling-video/v3/4k/image-to-video", 600.0),
-                                Triple("Kling v3 Turbo pro", "fal-ai/kling-video/v3/turbo/pro/image-to-video", 225.0),
-                                Triple("Kling v3 Turbo standard", "fal-ai/kling-video/v3/turbo/standard/image-to-video", 175.0),
-                                Triple("Kling O1", "fal-ai/kling-video/o1/image-to-video", 175.0),
-                                Triple("Kling O1 Standard", "fal-ai/kling-video/o1/standard/image-to-video", 175.0),
-                                Triple("Kling O3 Standard", "fal-ai/kling-video/o3/standard/image-to-video", 150.0),
-                                Triple("Kling O3 Pro", "fal-ai/kling-video/o3/pro/image-to-video", 175.0),
-                                Triple("Kling O3 4k", "fal-ai/kling-video/o3/4k/image-to-video", 575.0),
-                                Triple("Kling V4", "kling/v4/image-to-video", 350.0),
-                                Triple("Kling V4 Flash", "kling/v4/flash/image-to-video", 150.0)
-                            )
-                            "Bytedance" -> listOf(
-                                Triple("Bytedance 2.5 Flash", "bytedance/seedance-2.5/flash/image-to-video", 200.0),
-                                Triple("Seedance 2.5 us", "bytedance/seedance-2.5/us/image-to-video", 625.0),
-                                Triple("Seedance 2.0 Fast", "bytedance/seedance-2.0/fast/image-to-video", 350.0),
-                                Triple("Seedance 2.0 us", "bytedance/seedance-2.0/us/image-to-video", 425.0)
-                            )
-                            "PixVerse" -> listOf(
-                                Triple("Pixverse v6", "fal-ai/pixverse/v6/image-to-video", 150.0),
-                                Triple("Pixverse C1", "fal-ai/pixverse/c1/image-to-video", 150.0),
-                                Triple("PixVerse 5.6", "fal-ai/pixverse/v5.6/image-to-video", 120.0)
-                            )
-                            "Alibaba" -> listOf(
-                                Triple("Happy Horse", "alibaba/happy-horse/image-to-video", 125.0),
-                                Triple("Happy Horse Reference", "alibaba/happy-horse/reference-to-video", 125.0),
-                                Triple("Happy Horse v1.1", "alibaba/happy-horse/v1.1/image-to-video", 125.0),
-                                Triple("Happy Horse v1.1 Reference", "alibaba/happy-horse/v1.1/reference-to-video", 125.0),
-                                Triple("Wan 3.0", "alibaba/wan-3.0/image-to-video", 125.0),
-                                Triple("Wan 3.0 Prime", "alibaba/wan-3.0-prime/image-to-video", 150.0)
-                            )
-                            "Minimax" -> listOf(
-                                Triple("Hailuo 02 Standard", "fal-ai/minimax/hailuo-02/standard/image-to-video", 75.0),
-                                Triple("Hailuo 02 Pro", "fal-ai/minimax/hailuo-02/pro/image-to-video", 130.0),
-                                Triple("Hailuo 2.3 Standard", "fal-ai/minimax/hailuo-2.3/standard/image-to-video", 80.0),
-                                Triple("Hailuo 2.3 Pro", "fal-ai/minimax/hailuo-2.3/pro/image-to-video", 140.0)
-                            )
-                            else -> emptyList()
-                        }
-                    }
-                }
-
-                val sortedModels = if (uiState.selectedVideoProvider == "Kling" || uiState.selectedVideoProvider == "Veo" || uiState.selectedVideoProvider == "Bytedance" || uiState.selectedVideoProvider == "PixVerse" || uiState.selectedVideoProvider == "Xai") {
-                    models.sortedBy { it.first.lowercase() }
-                } else {
-                    models.sortedBy { it.third }
-                }
-
-                val selectedVideoEntry = sortedModels.firstOrNull { it.second == uiState.selectedVideoModel }
-                    ?: sortedModels.firstOrNull()
-                val selectedVideoDisplay = selectedVideoEntry?.first ?: uiState.selectedVideoModel
-                val selectedVideoPriceIdx = selectedVideoDisplay.lastIndexOf('(')
-                val selectedVideoBaseName = if (selectedVideoPriceIdx != -1) selectedVideoDisplay.substring(0, selectedVideoPriceIdx).trim() else selectedVideoDisplay
-                val selectedVideoPriceText = if (selectedVideoPriceIdx != -1) selectedVideoDisplay.substring(selectedVideoPriceIdx).replace("(", "").replace(")", "").trim() else ""
-                val selectedVideoIsPro = (selectedVideoEntry?.third ?: 0.0) > 200.0
-                val selectedVideoSummary = buildString {
-                    append(selectedVideoBaseName)
-                    if (selectedVideoIsPro) append(" [PRO]")
-                    if (selectedVideoPriceText.isNotEmpty()) append(" • $selectedVideoPriceText")
-                }
-
-                ExposedDropdownMenuBox(
-                    expanded = videoModelDropdownExpanded,
-                    onExpandedChange = { videoModelDropdownExpanded = !videoModelDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedVideoSummary,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("AI Video Model") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoModelDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("video_studio_model_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = videoModelDropdownExpanded,
-                        onDismissRequest = { videoModelDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        sortedModels.forEach { (displayName, modelId, tokenCost) ->
-                            val isSelected = uiState.selectedVideoModel == modelId
-                            val isPro = tokenCost > 200.0
-                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                            val priceStartIndex = displayName.lastIndexOf('(')
-                            val baseName = if (priceStartIndex != -1) displayName.substring(0, priceStartIndex).trim() else displayName
-                            val priceText = if (priceStartIndex != -1) displayName.substring(priceStartIndex).replace("(", "").replace(")", "").trim() else ""
-
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                    .testTag("video_studio_model_option_$modelId"),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 4.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = baseName,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                                                ),
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                            if (isPro) {
-                                                Surface(
-                                                    color = badgeColor,
-                                                    shape = RoundedCornerShape(4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "PRO",
-                                                        color = badgeTextColor,
-                                                        fontSize = 8.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (priceText.isNotEmpty()) {
-                                            Text(
-                                                text = if (priceText.contains("Free", ignoreCase = true)) "Free" else priceText,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        }
-                                    }
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
-                                        contentDescription = null,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    videoModelDropdownExpanded = false
-                                    menuScope.launch {
-                                        delay(ThemedDropdownDefaults.POPUP_EXIT_SETTLE_MS)
-                                        onModelChange(modelId)
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-
-                val modelDescription = when (uiState.selectedVideoProvider) {
-                    "Alibaba" -> {
-                        val mLower = uiState.selectedVideoModel.lowercase().trim()
-                        when {
-                            mLower.contains("wan-3.0-prime/image-to-video") ->
-                                "Alibaba's Wan 3.0 Prime image-to-video flagship — animate start and optional end frames with native audio, prompt expansion, thinking mode, and smart duration."
-                            mLower.contains("wan-3.0-prime") ->
-                                "Alibaba's Wan 3.0 Prime flagship text-to-video engine with native audio, prompt expansion, enhanced thinking mode, and smart duration."
-                            mLower.contains("wan-3.0/image-to-video") ->
-                                "Alibaba's Wan 3.0 image-to-video engine — animate start and optional end frames with native audio, prompt expansion, thinking mode, and smart duration."
-                            mLower.contains("wan-3.0") ->
-                                "Alibaba's Wan 3.0 text-to-video engine with native audio, intelligent prompt expansion, enhanced thinking mode, and smart duration."
-                            mLower.contains("happy-horse/v1.1/reference-to-video") ->
-                                "Alibaba's Happy Horse v1.1 Reference — select 1–9 reference images and reference them in your prompt as character1..character9."
-                            mLower.contains("happy-horse/v1.1/image-to-video") ->
-                                "Alibaba's Happy Horse v1.1 image-to-video model — animate a reference image (JPEG/JPG/PNG/BMP/WEBP, min 300px, ratio 1:2.5–2.5:1, max 20MB) at 720p or 1080p for 3–15s."
-                            mLower.contains("happy-horse/v1.1") ->
-                                "Alibaba's Happy Horse v1.1 text-to-video model — generate 720p or 1080p videos (3–15s) across 9 aspect ratios including 21:9, 9:21, 5:4, and 4:5."
-                            mLower.contains("happy-horse/reference-to-video") ->
-                                "Alibaba's Happy Horse Reference — select 1–9 reference images and reference them in your prompt as character1..character9."
-                            mLower.contains("happy-horse") -> {
-                                if (uiState.selectedVideoMode == "Image to Video") {
-                                    "Alibaba's #1-ranked Happy Horse 1.0 — generate 1080p video with synchronized native audio and multilingual lip-sync from text prompts or images"
-                                } else {
-                                    "Generate 1080p video with synchronized native audio. Aspect ratios: 16:9, 9:16, 1:1, 4:3, 3:4. Duration: 3–15s."
-                                }
-                            }
-                            else -> "Alibaba video generation model powered by FalAI."
-                        }
-                    }
-                    "Veo" -> {
-                        when (uiState.selectedVideoModel.lowercase().trim()) {
-                            "fal-ai/veo3.1" -> "Veo 3.1 is the latest state-of-the art video generation model from Google DeepMind"
-                            "fal-ai/veo3.1/lite" -> "Veo 3.1 Lite balances practical utility with professional capabilities, supporting Text-to-Video and Image-to-Video"
-                            "fal-ai/veo3.1/fast" -> "Generate videos from your image prompts using Veo 3.1 fast."
-                            "veo3" -> "Veo 3 by Google, the most advanced AI video generation model in the world. With sound on!"
-                            "veo3-fast" -> "Faster and more cost effective version of Google's Veo 3.1!"
-                            else -> null
-                        }
-                    }
-                    "FalAI", "Kling", "Xai", "Minimax" -> {
-                        when (uiState.selectedVideoModel.lowercase().trim()) {
-                            "fal-ai/minimax/hailuo-02/pro/text-to-video" -> "Advanced video generation model with 1080p resolution"
-                            "fal-ai/minimax/hailuo-02/standard/image-to-video" -> "Realistic dynamic video generation from images."
-                            "fal-ai/minimax/hailuo-02/standard/text-to-video" -> "Advanced video generation model with 768p resolution"
-                            "fal-ai/minimax/hailuo-2.3/pro/text-to-video" -> "Advanced text-to-video generation model with 1080p resolution"
-                            "fal-ai/minimax/hailuo-2.3/standard/text-to-video" -> "Advanced text-to-video generation model with 768p resolution"
-                            "fal-ai/minimax/hailuo-2.3/standard/image-to-video" -> "Advanced image-to-video generation model with 768p resolution"
-                            "fal-ai/minimax/hailuo-2.3/pro/image-to-video" -> "Advanced image-to-video generation model with 1080p resolution"
-                            "fal-ai/minimax/hailuo-02/pro/image-to-video" -> "Advanced image-to-video generation model with 1080p resolution"
-                            "fal-ai/veo3.1" -> "Veo 3.1 is the latest state-of-the art video generation model from Google DeepMind"
-                            "fal-ai/veo3.1/lite" -> "Veo 3.1 Lite balances practical utility with professional capabilities, supporting Text-to-Video and Image-to-Video"
-                            "fal-ai/veo3.1/fast" -> "Generate videos from your image prompts using Veo 3.1 fast."
-                            "veo3" -> "Veo 3 by Google, the most advanced AI video generation model in the world. With sound on!"
-                            "veo3-fast" -> "Faster and more cost effective version of Google's Veo 3.1!"
-                            "veed" -> "Highly creative, artistic short-video synthesis model on Fal.Ai with customizable canvas style and high visual clarity."
-                            "kling" -> "Advanced physical simulation model on Fal.Ai known for highly accurate real-world physics and complex body movements."
-                            "kling-video" -> "High-speed rendering Kling model designed for cinematic, smooth frames and complex camera motion sequences."
-                            "luma-dream-machine", "luma/agent/ray/v3.2/text-to-video" -> "Luma Ray 3.2 generates cinematic video from a text prompt, with control over resolution, duration, and seamless looping, plus reference images to lock in subject and style."
-                            "luma/agent/ray/v3.2/image-to-video" -> "Luma Ray 3.2 animates a source image into cinematic motion guided by a text prompt, preserving the starting frame's look while controlling resolution, duration, and seamless looping."
-                            "minimax" -> "State-of-the-art cinematic engine on Fal.Ai providing life-like human expressions and smooth, detailed background landscapes."
-                            "haiper" -> "An expressive AI model on Fal.Ai designed to capture physics-based actions, stylized transitions, and lively character expressions."
-                            "hunyuan-video", "fal-ai/hunyuan-video-v1.5/image-to-video" -> "Hunyuan Video 1.5 is Tencent's latest and best video model"
-                            "fal-ai/kling-video/o3/4k/reference-to-video",
-                            "kling o3 4k reference" -> "Kling O3 4K Reference: Generate 4K single or multi-shot videos with start/end frames, reference images (@Image1..@Image7), custom elements (@Element1..), native audio, 3–15s duration, and 16:9/9:16/1:1 aspect ratio."
-
-                            "fal-ai/kling-video/o3/4k/text-to-video",
-                            "fal-ai/kling-video/o3/4k/image-to-video",
-                            "fal-ai/kling-video/v3/4k/text-to-video",
-                            "fal-ai/kling-video/v3/4k/image-to-video",
-                            "kling o3 4k",
-                            "kling v3 4k" -> "Kling's Native 4K is a video generation model that directly outputs professional-grade 4K video in one step, eliminating the need for post-production upscaling"
-
-                            "fal-ai/kling-video/o3/standard/text-to-video" -> "Kling O3 Standard text-to-video: Generate single or multi-shot videos with native audio, customizable or intelligent shot structure, 3–15s duration, 16:9/9:16/1:1 aspect ratio, and safety checker."
-
-                            "fal-ai/kling-video/o3/standard/reference-to-video",
-                            "kling o3 standard reference" -> "Kling O3 Standard Reference: Generate single or multi-shot videos with start/end frames, reference images (@Image1..@Image4), custom elements (@Element1..), native audio, 3–15s duration, and 16:9/9:16/1:1 aspect ratio."
-
-                            "fal-ai/kling-video/o3/standard/image-to-video",
-                            "kling o3 standard" -> "Generate a video by taking a start frame and an end frame, animating the transition between them while following text-driven style and scene guidance"
-
-                            "fal-ai/kling-video/o3/pro/text-to-video" -> "Kling O3 Pro text-to-video: Generate single or multi-shot videos with native audio, customizable or intelligent shot structure, 3–15s duration, 16:9/9:16/1:1 aspect ratio, and safety checker."
-
-                            "fal-ai/kling-video/o3/pro/reference-to-video",
-                            "kling o3 pro reference" -> "Kling O3 Pro Reference: Generate single or multi-shot videos with start/end frames, reference images (@Image1..@Image4), custom elements (@Element1..), native audio, 3–15s duration, and 16:9/9:16/1:1 aspect ratio."
-
-                            "fal-ai/kling-video/o3/pro/image-to-video",
-                            "kling o3 pro" -> "Generate a video by taking a start frame and an end frame, animating the transition between them while following text-driven style and scene guidance."
-
-                            "fal-ai/kling-video/v2.6/pro/image-to-video",
-                            "fal-ai/kling-video/v2.6/pro/text-to-video",
-                            "kling v2.6 pro" -> "Kling 2.6 Pro: Top-tier image-to-video with cinematic visuals, fluid motion, and native audio generation."
-
-                            "fal-ai/kling-video/v3/turbo/standard/image-to-video",
-                            "kling-video/v3/turbo/standard/text-to-video",
-                            "kling v3 turbo standard" -> "Kling 3.0 Turbo Standard animates a first and last frame reference image into 720P video with native audio, delivering quick, affordable image-driven motion for fast turnaround"
-
-                            "fal-ai/kling-video/v3/turbo/pro/image-to-video",
-                            "kling-video/v3/turbo/pro/text-to-video",
-                            "kling v3 turbo pro" -> "Generate high quality 1080p videos from images using Kling's Turbo 3.0 model, with improved lipsync and multishot generation capabilities."
-
-                            "kling v2.6 standard" -> "Standard Kling v2.6 engine on Fal.Ai. Balanced speed and texture synthesis to animate input images realistically."
-
-                            "fal-ai/kling-video/v3/pro/image-to-video",
-                            "fal-ai/kling-video/v3/pro/text-to-video",
-                            "kling v3 pro" -> "Kling 3.0 Pro: Top-tier image-to-video with cinematic visuals, fluid motion, and native audio generation, with custom element support."
-
-                            "fal-ai/kling-video/v3/standard/image-to-video",
-                            "fal-ai/kling-video/v3/standard/text-to-video",
-                            "kling v3 standard" -> "Kling 3.0 Standard: Top-tier image-to-video with cinematic visuals, fluid motion, and native audio generation, with custom element support."
-
-                            "klingv21" -> "Robust image-to-video capabilities powered by Kling v2.1 with refined character animations and cinematic camera flows."
-                            "klingimage" -> "High-fidelity Kling v1.6 image animation engine, generating natural, fluid motion from static visual references."
-                            "xai/grok-imagine-video/image-to-video" -> "xAI's advanced Grok Imagine video generator on Fal.AI, bringing images to life with superb texture detail and camera panning."
-                            "xai/grok-imagine-video/v1.5/image-to-video" -> "Generate videos from images with audio using xAI's Grok Imagine 1.5 Video model."
-                            "xai/grok-imagine-video/text-to-video" -> "Generate videos with audio from text using Grok Imagine Video"
-
-                            "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
-                            "fal-ai/kling-video/v2.5-turbo/pro/text-to-video",
-                            "kling-2.5-turbo/pro/text-to-video",
-                            "kling v2.5 turbo pro" -> "Kling 2.5 Turbo Pro: Top-tier image-to-video generation with unparalleled motion fluidity, cinematic visuals, and exceptional prompt precision."
-
-                            "fal-ai/kling-video/v2.5-turbo/standard/image-to-video",
-                            "fal-ai/kling-2.5-turbo/standard/image-to-video",
-                            "kling-2.5-turbo/standard/image-to-video",
-                            "kling v2.5 turbo standard" -> "Kling 2.5 Turbo Standard: Top-tier image-to-video generation with unparalleled motion fluidity, cinematic visuals, and exceptional prompt precision."
-
-                            "fal-ai/kling-video/o1/image-to-video",
-                            "kling o1" -> "Kling O1 image-to-video: Animate between start (@Image1) and optional end (@Image2) frames with prompt guidance, 3–10s duration, and safety checker."
-
-                            "fal-ai/kling-video/o1/standard/image-to-video",
-                            "kling o1 standard" -> "Kling O1 Standard image-to-video: Animate between start (@Image1) and optional end (@Image2) frames with prompt guidance, 3–10s duration, and safety checker."
-
-                            "fal-ai/kling-video/o1/reference-to-video",
-                            "kling o1 reference" -> "Kling O1 Reference-to-Video: Combine up to 7 total elements (@Element1, @Element2...) and reference images (@Image1, @Image2...) with 3–10s duration, 16:9 / 9:16 / 1:1 aspect ratio, and safety checker."
-
-                            "fal-ai/kling-video/o1/standard/reference-to-video",
-                            "kling o1 standard reference" -> "Kling O1 Standard Reference-to-Video: Combine up to 7 total elements (@Element1, @Element2...) and reference images (@Image1, @Image2...) with 3–10s duration, 16:9 / 9:16 / 1:1 aspect ratio, and safety checker."
-
-                            "fal-ai/kling-video/v1/standard/ai-avatar",
-                            "kling avatar v1 standard" -> "Kling Avatar v1 Standard: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 25 credit/second."
-
-                            "fal-ai/kling-video/v1/pro/ai-avatar",
-                            "kling avatar v1 pro" -> "Kling Avatar v1 Pro: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 35 credit/second."
-
-                            "fal-ai/kling-video/ai-avatar/v2/standard",
-                            "kling avatar v2 standard" -> "Kling Avatar v2 Standard: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 25 credit/second."
-
-                            "fal-ai/kling-video/ai-avatar/v2/pro",
-                            "kling avatar v2 pro" -> "Kling Avatar v2 Pro: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 35 credit/second."
-
-                            "kling/v4/flash/text-to-video" -> "Kling V4 Flash text-to-video: Fast 720p generation from a text prompt with 3–20s duration and customizable aspect ratios."
-
-                            "kling/v4/flash/image-to-video",
-                            "v4 flash",
-                            "kling v4 flash" -> "Kling V4 Flash image-to-video: Fast 720p generation from a first-frame image with optional prompt and 3–20s duration. Does not take an end frame."
-
-                            "kling/v4/text-to-video" -> "Kling V4 text-to-video: Generate videos from single or multi-shot prompts with 3–30s duration, 720p/1080p/4K resolution, 10-bit HDR, and customizable aspect ratios."
-
-                            "kling/v4/image-to-video",
-                            "kling v4" -> "Kling V4 image-to-video: Animate start, middle keyframes (up to 8), and optional end frames with optional single or multi-shot prompts, 3–30s duration, 720p/1080p/4K resolution, and 10-bit HDR."
-                            else -> null
-                        }
-                    }
-                    "Bytedance" -> {
-                        when (uiState.selectedVideoModel.lowercase().trim()) {
-                            "bytedance/seedance-2.5/us/text-to-video" -> "Seedance 2.5 US (Text-to-Video): High-quality US-endpoint ByteDance model supporting 480p–4K, 480p Draft preview (returns draft_id for 14-day upgrade), 4–30s durations, native audio, bitrate, codec (H264/H265), MP4/MOV output, and last-frame return."
-                            "bytedance/seedance-2.5/us/image-to-video" -> "Seedance 2.5 US (Image-to-Video): High-quality US-endpoint ByteDance image-to-video model supporting start & optional end frames, 480p–4K, 480p Draft preview (returns draft_id for 14-day upgrade), 4–30s or auto durations, native audio, bitrate, codec (H264/H265), MP4/MOV output, and last-frame return."
-                            "bytedance/seedance-2.5/flash/text-to-video" -> "Seedance 2.5 Flash (Text-to-Video): Fast ByteDance text-to-video model supporting 4–30s durations, native audio, bitrate, codec (H264/H265), output format (MP4/MOV), and last-frame return."
-                            "bytedance/seedance-2.5/flash/image-to-video" -> "Bytedance 2.5 Flash (Image-to-Video): Animate starting and optional ending frames into 480p/720p video (4–30s or auto) with synchronized audio, bitrate mode, codec (auto/H264/H265), MP4/MOV output, and last-frame return."
-                            "bytedance/seedance-2.0/fast/text-to-video" -> "Seedance 2.0 Fast (Text-to-Video): Fast ByteDance text-to-video model supporting 480p/720p, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
-                            "bytedance/seedance-2.0/us/text-to-video" -> "Seedance 2.0 US (Text-to-Video): US-endpoint ByteDance model supporting 480p–4K, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
-                            "bytedance/seedance-2.0/us/image-to-video" -> "Seedance 2.0 US (Image-to-Video): US-endpoint ByteDance image-to-video model supporting start & optional end frames, 480p–4K, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
-                            "bytedance/seedance-2.0/fast/image-to-video" -> "Seedance 2.0 Fast (Image-to-Video): Fast ByteDance image-to-video model supporting starting & optional ending frames, 480p/720p, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
-                            else -> "Seedance 2.0: ByteDance's next generation AI video generation model."
-                        }
-                    }
-                    "OpenAI" -> {
-                        when (uiState.selectedVideoModel.lowercase().trim()) {
-                            "sora 2" -> {
-                                if (uiState.selectedVideoMode == "Image to Video") {
-                                    "Image-to-video endpoint for Sora 2, OpenAI's state-of-the-art video model capable of creating richly detailed, dynamic clips with audio from natural language or images."
-                                } else {
-                                    "Text-to-video endpoint for Sora 2, OpenAI's state-of-the-art video model capable of creating richly detailed, dynamic clips with audio from natural language or images."
-                                }
-                            }
-                            "sora 2 pro" -> {
-                                if (uiState.selectedVideoMode == "Image to Video") {
-                                    "Image-to-video endpoint for Sora 2 Pro, OpenAI's state-of-the-art video model capable of creating richly detailed, dynamic clips with audio from natural language or images."
-                                } else {
-                                    "OpenAI's high-tier cinematic model with extreme temporal consistency, highly detailed scenery, and production-grade rendering precision."
-                                }
-                            }
-                            else -> null
-                        }
-                    }
-                    "PixVerse" -> {
-                        when (uiState.selectedVideoModel.lowercase().trim()) {
-                            "fal-ai/pixverse/v6/text-to-video" -> "PixVerse V6 Cinematic delivers film-grade video outputs with multi-shot consistency, advanced camera/lens controls, and native synchronized audio."
-                            "fal-ai/pixverse/v6/transition" -> "PixVerse V6 Transition turns static start frames into dynamic cinematic video sequences with high spatial consistency and smooth camera flow."
-                            "fal-ai/pixverse/v6/image-to-video" -> "Pixverse's latest V6 Model"
-                            "fal-ai/pixverse/v5.5/text-to-video" -> "Generate high quality video clips from text and image prompts using PixVerse v5.5"
-                            "fal-ai/pixverse/v5.6/text-to-video" -> "Use the latest pixverse v5.6 model to turn your texts into amazing videos."
-                            "fal-ai/pixverse/v5.6/image-to-video" -> "Use the latest pixverse v5.6 model to turn your texts and images into amazing videos"
-                            "fal-ai/pixverse/c1/image-to-video" -> "Animate images into cinematic videos with PixVerse C1, supporting 1080p resolution and native audio generation."
-                            else -> "Cinematic AI video generator by PixVerse, running on serverless Fal.ai backend infrastructure."
-                        }
-                    }
-                    else -> null
-                }
-
-                modelDescription?.let { description ->
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-                        ),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                        ),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = "Model Info",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp).padding(top = 2.dp)
-                            )
-                            Column {
-                                val selectedModelLower = uiState.selectedVideoModel.lowercase().trim()
-                                val actualKlingId = when (selectedModelLower) {
-                                    "fal-ai/kling-video/o3/4k/text-to-video" -> "fal-ai/kling-video/o3/4k/text-to-video"
-                                    "fal-ai/kling-video/o3/4k/image-to-video" -> "fal-ai/kling-video/o3/4k/image-to-video"
-                                    "fal-ai/kling-video/o3/4k/reference-to-video" -> "fal-ai/kling-video/o3/4k/reference-to-video"
-                                    "fal-ai/kling-video/o3/standard/text-to-video" -> "fal-ai/kling-video/o3/standard/text-to-video"
-                                    "fal-ai/kling-video/o3/standard/image-to-video" -> "fal-ai/kling-video/o3/standard/image-to-video"
-                                    "fal-ai/kling-video/o3/standard/reference-to-video" -> "fal-ai/kling-video/o3/standard/reference-to-video"
-                                    "fal-ai/kling-video/o3/pro/text-to-video" -> "fal-ai/kling-video/o3/pro/text-to-video"
-                                    "fal-ai/kling-video/o3/pro/image-to-video" -> "fal-ai/kling-video/o3/pro/image-to-video"
-                                    "fal-ai/kling-video/o1/reference-to-video" -> "fal-ai/kling-video/o1/reference-to-video"
-                                    "fal-ai/kling-video/o1/standard/reference-to-video" -> "fal-ai/kling-video/o1/standard/reference-to-video"
-                                    "fal-ai/kling-video/v1/standard/ai-avatar" -> "fal-ai/kling-video/v1/standard/ai-avatar"
-                                    "fal-ai/kling-video/v1/pro/ai-avatar" -> "fal-ai/kling-video/v1/pro/ai-avatar"
-                                    "fal-ai/kling-video/ai-avatar/v2/standard" -> "fal-ai/kling-video/ai-avatar/v2/standard"
-                                    "fal-ai/kling-video/ai-avatar/v2/pro" -> "fal-ai/kling-video/ai-avatar/v2/pro"
-                                    "fal-ai/kling-video/o3/pro/reference-to-video" -> "fal-ai/kling-video/o3/pro/reference-to-video"
-                                    "fal-ai/kling-video/v3/4k/text-to-video" -> "fal-ai/kling-video/v3/4k/text-to-video"
-                                    "fal-ai/kling-video/v3/4k/image-to-video" -> "fal-ai/kling-video/v3/4k/image-to-video"
-                                    "kling" -> "fal-ai/kling"
-                                    "kling-video" -> "fal-ai/kling-video"
-                                    "klingv21" -> "fal-ai/kling/v2.1/image-to-video"
-                                    "klingimage" -> "fal-ai/kling/v1.6/image-to-video"
-                                    "kling v2.6 standard" -> "fal-ai/kling/v2.6/standard"
-                                    "kling v2.6 pro" -> "fal-ai/kling-video/v2.6/pro/text-to-video"
-                                    "kling v3 standard" -> "fal-ai/kling-video/v3/standard/text-to-video"
-                                    "kling v3 pro" -> "fal-ai/kling-video/v3/pro/text-to-video"
-                                    "kling-video/v3/turbo/pro/text-to-video" -> "fal-ai/kling-video/v3/turbo/pro/text-to-video"
-                                    "kling-video/v3/turbo/standard/text-to-video" -> "fal-ai/kling-video/v3/turbo/standard/text-to-video"
-                                    "kling-2.5-turbo/pro/text-to-video" -> "fal-ai/kling-video/v2.5-turbo/pro/text-to-video"
-                                    "kling-2.5-turbo/standard/image-to-video" -> "fal-ai/kling-2.5-turbo/standard/image-to-video"
-                                    else -> null
-                                }
-
-                                if (uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Veo" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "PixVerse" && uiState.selectedVideoProvider != "Alibaba" && uiState.selectedVideoProvider != "Minimax" && !uiState.selectedVideoModel.lowercase().contains("minimax") && !uiState.selectedVideoModel.contains("grok-imagine-video") && !uiState.selectedVideoModel.contains("luma") && !uiState.selectedVideoModel.contains("happy-horse") && !uiState.selectedVideoModel.contains("wan-3.0")) {
-                                    Text(
-                                        text = if (actualKlingId != null) "${uiState.selectedVideoModel} ($actualKlingId)" else uiState.selectedVideoModel,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                }
-                                Text(
-                                    text = description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
-
-
-                            }
-                        }
-                    }
-                }
-
-
-            }
-        }
+        VideoModeProviderModelCard(
+            selectedVideoMode = uiState.selectedVideoMode,
+            selectedVideoProvider = uiState.selectedVideoProvider,
+            selectedVideoModel = uiState.selectedVideoModel,
+            isSubscribed = uiState.isSubscribed,
+            onModeChange = onModeChange,
+            onProviderChange = onProviderChange,
+            onModelChange = onModelChange
+        )
 
         // Image Selection for Image to Video mode
-        if (uiState.selectedVideoMode == "Image to Video" && !isKlingO3Reference && !isKlingO1Reference) {
+        if (uiState.selectedVideoMode == "Image to Video" && !isKlingO3Reference && !isKlingO1Reference && !(isLumaRayI2V && lumaUseKeyframes)) {
             VideoReferenceImagePickerCard(
                 selectedVideoProvider = uiState.selectedVideoProvider,
                 selectedVideoModel = uiState.selectedVideoModel,
@@ -9602,614 +7890,76 @@ fun EddieVideoGeneratorView(
             )
         }
 
-        promptInputCard()
+        VideoPromptInputCard(
+            prompt = prompt,
+            onPromptChange = { prompt = it },
+            shuffledQuickPrompts = shuffledQuickPrompts,
+            useStoryboard = useStoryboard,
+            onUseStoryboardChange = { useStoryboard = it },
+            storyboardShots = storyboardShots,
+            isKlingV3Standard = isKlingV3Standard,
+            isKlingV3Pro = isKlingV3Pro,
+            isKlingV3TurboPro = isKlingV3TurboPro,
+            isKlingV3TurboStandard = isKlingV3TurboStandard,
+            isKlingO3_4k = isKlingO3_4k,
+            isKlingO3Standard = isKlingO3Standard,
+            isKlingO3Pro = isKlingO3Pro,
+            isKlingO3Reference = isKlingO3Reference,
+            isKlingV3_4k = isKlingV3_4k,
+            isKlingV4 = isKlingV4,
+            isKlingV4T2V = isKlingV4T2V,
+            isKlingV4Flash = isKlingV4Flash,
+            isKlingV4FlashT2V = isKlingV4FlashT2V,
+            isKlingO1 = isKlingO1,
+            isKlingO1Reference = isKlingO1Reference,
+            isKlingAvatarV2 = isKlingAvatarV2
+        )
 
         if (uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video" && !isKlingAvatarV2) {
-            var styleDropdownExpanded by remember { mutableStateOf(false) }
-            val selectedStyleEntry = styles.firstOrNull { it.first == selectedStyle } ?: styles.first()
-            val selectedStyleSummary = buildString {
-                append(selectedStyleEntry.first)
-                if (selectedStyleEntry.second) append(" [PRO]")
-            }
-
-            Column {
-                Text(
-                    text = "Select Cinematic Style",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = styleDropdownExpanded,
-                    onExpandedChange = { styleDropdownExpanded = !styleDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedStyleSummary,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Cinematic Style") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.Star,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = styleDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("video_studio_style_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = styleDropdownExpanded,
-                        onDismissRequest = { styleDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        styles.forEach { (styleName, isPro) ->
-                            val isSelected = selectedStyle == styleName
-                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                    .testTag("video_studio_style_option_$styleName"),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = styleName,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        if (isPro) {
-                                            Surface(
-                                                color = badgeColor,
-                                                shape = RoundedCornerShape(4.dp)
-                                            ) {
-                                                Text(
-                                                    text = "PRO",
-                                                    color = badgeTextColor,
-                                                    fontSize = 8.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Star,
-                                        contentDescription = null,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    styleDropdownExpanded = false
-                                    selectedStyle = styleName
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+            VideoCinematicStyleDropdown(
+                styles = styles,
+                selectedStyle = selectedStyle,
+                isSubscribed = uiState.isSubscribed,
+                onSelectStyle = { selectedStyle = it }
+            )
         }
 
         if (uiState.selectedVideoProvider == "OpenAI") {
-            val openAiSizes = if (uiState.selectedVideoModel.lowercase().trim() == "sora 2") {
-                listOf(
-                    "720x1280" to false to "Portrait (Vertical)",
-                    "1280x720" to false to "Landscape (Horizontal)"
-                )
-            } else if (uiState.selectedVideoModel.lowercase().trim() == "sora 2 pro") {
-                listOf(
-                    "720x1280" to false to "Portrait (Vertical)",
-                    "1280x720" to false to "Landscape (Horizontal)",
-                    "1024x1792" to true to "HD Portrait pro",
-                    "1792x1024" to true to "HD Landscape pro",
-                    "1080x1920" to true to "FHD Portrait pro",
-                    "1920x1080" to true to "FHD Landscape pro"
-                )
-            } else {
-                listOf(
-                    "720x1280" to false to "Portrait (Vertical)",
-                    "1280x720" to false to "Landscape (Horizontal)",
-                    "1024x1792" to true to "HD Portrait pro",
-                    "1792x1024" to true to "HD Landscape pro"
-                )
-            }
-            var openAiSizeDropdownExpanded by remember { mutableStateOf(false) }
-            val selectedOpenAiEntry = openAiSizes.firstOrNull { it.first.first == selectedOpenAiSize } ?: openAiSizes.first()
-            val selectedOpenAiSummary = buildString {
-                append(selectedOpenAiEntry.first.first)
-                if (selectedOpenAiEntry.first.second) append(" [PRO]")
-                if (selectedOpenAiEntry.second.isNotBlank()) append(" • ${selectedOpenAiEntry.second}")
-            }
-
-            Column {
-                Text(
-                    text = "Video Size",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = openAiSizeDropdownExpanded,
-                    onExpandedChange = { openAiSizeDropdownExpanded = !openAiSizeDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedOpenAiSummary,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Video Resolution / Size") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = openAiSizeDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("video_studio_openai_size_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = openAiSizeDropdownExpanded,
-                        onDismissRequest = { openAiSizeDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        openAiSizes.forEach { item ->
-                            val sizeOpt = item.first.first
-                            val isPro = item.first.second
-                            val label = item.second
-                            val isSelected = selectedOpenAiSize == sizeOpt
-                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                    .testTag("video_studio_openai_size_option_$sizeOpt"),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 2.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = sizeOpt,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                                                ),
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                            if (isPro) {
-                                                Surface(
-                                                    color = badgeColor,
-                                                    shape = RoundedCornerShape(4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "PRO",
-                                                        color = badgeTextColor,
-                                                        fontSize = 8.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (label.isNotBlank()) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Build,
-                                        contentDescription = null,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    openAiSizeDropdownExpanded = false
-                                    selectedOpenAiSize = sizeOpt
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+            OpenAiVideoSizeDropdown(
+                selectedVideoModel = uiState.selectedVideoModel,
+                selectedOpenAiSize = selectedOpenAiSize,
+                isSubscribed = uiState.isSubscribed,
+                onSelectOpenAiSize = { selectedOpenAiSize = it }
+            )
         } else if (aspectRatios.isNotEmpty() && !isKlingV3Standard && !isKlingV3Pro && !isKlingV26Pro && !isKlingV25TurboStandard && !isKlingV25TurboPro && !isKlingV3TurboStandard && !isKlingV3TurboPro && !isKlingV3_4k && (!isKlingO3Standard || isKlingO3StandardT2V) && (!isKlingO3Pro || isKlingO3ProT2V) && !isKlingO3_4k && (!isKlingV4 || isKlingV4T2V) && (!isKlingV4Flash || isKlingV4FlashT2V) && !isKlingO1 && !isKlingAvatarV2 && uiState.selectedVideoModel != "fal-ai/pixverse/v5.6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/v6/image-to-video" && uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video") {
-            var aspectRatioDropdownExpanded by remember { mutableStateOf(false) }
-            val selectedAspectEntry = aspectRatios.firstOrNull { it.first.first == selectedAspectRatio } ?: aspectRatios.first()
-            val selectedAspectSummary = buildString {
-                append(selectedAspectEntry.first.first)
-                if (selectedAspectEntry.first.second) append(" [PRO]")
-                if (selectedAspectEntry.second.isNotBlank()) append(" • ${selectedAspectEntry.second}")
-            }
-
-            Column {
-                Text(
-                    text = "Video Aspect Ratio",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = aspectRatioDropdownExpanded,
-                    onExpandedChange = { aspectRatioDropdownExpanded = !aspectRatioDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedAspectSummary,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Video Aspect Ratio") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = aspectRatioDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("video_studio_aspect_ratio_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = aspectRatioDropdownExpanded,
-                        onDismissRequest = { aspectRatioDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        aspectRatios.forEach { item ->
-                            val ratioPair = item.first
-                            val ratio = ratioPair.first
-                            val isPro = ratioPair.second
-                            val label = item.second
-                            val isSelected = selectedAspectRatio == ratio
-                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = ratio,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                                                ),
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                            if (isPro) {
-                                                Surface(
-                                                    color = badgeColor,
-                                                    shape = RoundedCornerShape(4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "PRO",
-                                                        color = badgeTextColor,
-                                                        fontSize = 8.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (label.isNotBlank()) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                },
-                                onClick = {
-                                    selectedAspectRatio = ratio
-                                    aspectRatioDropdownExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+            VideoAspectRatioDropdown(
+                aspectRatios = aspectRatios,
+                selectedAspectRatio = selectedAspectRatio,
+                isSubscribed = uiState.isSubscribed,
+                onSelectAspectRatio = { selectedAspectRatio = it }
+            )
         }
 
         if (resolutions.isNotEmpty() && uiState.selectedVideoProvider != "OpenAI") {
-            var resolutionDropdownExpanded by remember { mutableStateOf(false) }
-            val selectedResolutionEntry = resolutions.firstOrNull { it.first.first == selectedResolution } ?: resolutions.first()
-            val selectedResolutionSummary = buildString {
-                append(selectedResolutionEntry.first.first)
-                if (selectedResolutionEntry.first.second) append(" [PRO]")
-                if (selectedResolutionEntry.second.isNotBlank()) append(" • ${selectedResolutionEntry.second}")
-            }
-
-            Column {
-                Text(
-                    text = "Video Resolution",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video") {
-                    Text(
-                        text = "Your request will cost 80 credit per 6 second video generation, and a 150 credit per 10 second video generation.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                } else if ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video") {
-                    Text(
-                        text = "Your request will cost 140 credit per video generation.",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-                }
-
-                ExposedDropdownMenuBox(
-                    expanded = resolutionDropdownExpanded,
-                    onExpandedChange = { resolutionDropdownExpanded = !resolutionDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedResolutionSummary,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Video Resolution") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = resolutionDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("video_studio_resolution_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = resolutionDropdownExpanded,
-                        onDismissRequest = { resolutionDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        resolutions.forEach { item ->
-                            val res = item.first.first
-                            val isPro = item.first.second
-                            val label = item.second
-                            val isSelected = selectedResolution == res
-                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                    .testTag("video_studio_resolution_option_$res"),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 2.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = res,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                                                ),
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                            if (isPro) {
-                                                Surface(
-                                                    color = badgeColor,
-                                                    shape = RoundedCornerShape(4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "PRO",
-                                                        color = badgeTextColor,
-                                                        fontSize = 8.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (label.isNotBlank()) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.Build,
-                                        contentDescription = null,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    resolutionDropdownExpanded = false
-                                    selectedResolution = res
-                                }
-                            )
-                        }
-                    }
-                }
-            }
+            VideoResolutionDropdown(
+                resolutions = resolutions,
+                selectedResolution = selectedResolution,
+                selectedVideoProvider = uiState.selectedVideoProvider,
+                selectedVideoModel = uiState.selectedVideoModel,
+                isSubscribed = uiState.isSubscribed,
+                onSelectResolution = { selectedResolution = it }
+            )
         }
 
         if (durations.isNotEmpty()) {
-            var durationDropdownExpanded by remember { mutableStateOf(false) }
-            val selectedDurationEntry = durations.firstOrNull { it.first.first == selectedDuration } ?: durations.first()
-            val selectedDurationSummary = buildString {
-                append(selectedDurationEntry.first.first)
-                if (selectedDurationEntry.first.second) append(" [PRO]")
-                if (selectedDurationEntry.second.isNotBlank()) append(" • ${selectedDurationEntry.second}")
-            }
+            VideoDurationDropdown(
+                durations = durations,
+                selectedDuration = selectedDuration,
+                isSubscribed = uiState.isSubscribed,
+                onSelectDuration = { selectedDuration = it }
+            )
 
-            Column {
-                Text(
-                    text = "Video Duration",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = durationDropdownExpanded,
-                    onExpandedChange = { durationDropdownExpanded = !durationDropdownExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedDurationSummary,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Video Duration") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = durationDropdownExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("video_studio_duration_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = durationDropdownExpanded,
-                        onDismissRequest = { durationDropdownExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        durations.forEach { item ->
-                            val dur = item.first.first
-                            val isPro = item.first.second
-                            val label = item.second
-                            val isSelected = selectedDuration == dur
-                            val badgeColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.primary else Color(0xFFFFB100)
-                            val badgeTextColor = if (uiState.isSubscribed) MaterialTheme.colorScheme.onPrimary else Color(0xFF111111)
-
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected)
-                                    .testTag("video_studio_duration_option_$dur"),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 2.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = dur,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
-                                                ),
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                            )
-                                            if (isPro) {
-                                                Surface(
-                                                    color = badgeColor,
-                                                    shape = RoundedCornerShape(4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "PRO",
-                                                        color = badgeTextColor,
-                                                        fontSize = 8.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (label.isNotBlank()) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
-                                        contentDescription = null,
-                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    durationDropdownExpanded = false
-                                    selectedDuration = dur
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (isHunyuan15Video || isKlingV4 || isKlingV4Flash || isKlingO1 || isKlingO1Reference || isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingV26Pro || isKlingV25TurboStandard || isKlingV25TurboPro || isKlingV3_4k || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isBytedance || uiState.selectedVideoProvider == "PixVerse" || isGrokImagineVideo || isLumaRayVideo || isAlibabaVideo || ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video"))) {
+            if (isMinimaxH3 || isHunyuan15Video || isKlingV4 || isKlingV4Flash || isKlingO1 || isKlingO1Reference || isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingV26Pro || isKlingV25TurboStandard || isKlingV25TurboPro || isKlingV3_4k || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isBytedance || uiState.selectedVideoProvider == "PixVerse" || isGrokImagineVideo || isLumaRayVideo || isAlibabaVideo || ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video"))) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(
                     modifier = Modifier
@@ -10267,7 +8017,9 @@ fun EddieVideoGeneratorView(
                                 isKlingV4T2V = isKlingV4T2V,
                                 isKlingV4Flash = isKlingV4Flash,
                                 isKlingO1 = isKlingO1 || isKlingO1Reference,
-                                isKlingO1StandardReference = isKlingO1StandardReference
+                                isKlingO1StandardReference = isKlingO1StandardReference,
+                                isMinimaxH3 = isMinimaxH3,
+                                isMinimaxH3Lora = isMinimaxH3Lora
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -10417,12 +8169,71 @@ fun EddieVideoGeneratorView(
 
         if (isLumaRayVideo) {
             LumaRayEngineParametersCard(
+                isImageToVideo = isLumaRayI2V,
+                useKeyframes = lumaUseKeyframes,
+                onUseKeyframesChange = { useKf ->
+                    lumaUseKeyframes = useKf
+                    if (useKf) {
+                        lumaLoop = false
+                        lumaEndImageUrl = ""
+                        if (lumaKeyframes.isEmpty()) {
+                            val initialImg = (uiState.generatedImages + uploadedImages).find { it.id == selectedImageId }?.imageUrl ?: ""
+                            lumaKeyframes.add(LumaKeyframeInput(imageUrl = initialImg, frameIndexText = "0"))
+                        }
+                    } else {
+                        selectedDuration = "5s"
+                    }
+                },
+                endImageUrl = lumaEndImageUrl,
+                onEndImageUrlChange = { url ->
+                    lumaEndImageUrl = url
+                    if (url.isNotBlank() && lumaLoop) lumaLoop = false
+                },
+                onUploadEndImage = {
+                    klingV4UploadTarget = "luma_end"
+                    galleryLauncher.launch("image/*")
+                },
+                keyframes = lumaKeyframes,
+                onAddKeyframe = {
+                    if (lumaKeyframes.size < 64) {
+                        val maxFrame = if (selectedDuration.contains("10")) 240 else 120
+                        val used = lumaKeyframes.mapNotNull { it.frameIndexText.trim().toIntOrNull() }.toSet()
+                        val candidate = when {
+                            0 !in used -> 0
+                            maxFrame !in used -> maxFrame
+                            else -> (0..maxFrame).firstOrNull { it !in used } ?: 0
+                        }
+                        lumaKeyframes.add(LumaKeyframeInput(imageUrl = "", frameIndexText = candidate.toString()))
+                    }
+                },
+                onUpdateKeyframeUrl = { idx, url ->
+                    if (idx in lumaKeyframes.indices) {
+                        lumaKeyframes[idx] = lumaKeyframes[idx].copy(imageUrl = url)
+                    }
+                },
+                onUpdateKeyframeIndex = { idx, frameText ->
+                    if (idx in lumaKeyframes.indices) {
+                        lumaKeyframes[idx] = lumaKeyframes[idx].copy(frameIndexText = frameText)
+                    }
+                },
+                onUploadKeyframeImage = { idx ->
+                    klingV4UploadTarget = "luma_kf_$idx"
+                    galleryLauncher.launch("image/*")
+                },
+                onRemoveKeyframe = { idx ->
+                    if (idx in lumaKeyframes.indices && lumaKeyframes.size > 1) {
+                        lumaKeyframes.removeAt(idx)
+                    }
+                },
+                availableImages = uiState.generatedImages + uploadedImages,
                 loop = lumaLoop,
                 onLoopChange = { lumaLoop = it },
                 hdr = lumaHdr,
                 onHdrChange = { lumaHdr = it },
                 exrExport = lumaExrExport,
                 onExrExportChange = { lumaExrExport = it },
+                enableSafetyChecker = lumaEnableSafetyChecker,
+                onEnableSafetyCheckerChange = { lumaEnableSafetyChecker = it },
                 selectedResolution = selectedResolution,
                 onResolutionChange = { selectedResolution = it },
                 selectedDuration = selectedDuration,
@@ -10468,6 +8279,50 @@ fun EddieVideoGeneratorView(
                 endImageUrl = minimaxEndImageUrl,
                 onEndImageUrlChange = { minimaxEndImageUrl = it },
                 showEndImageUrl = uiState.selectedVideoModel != "fal-ai/minimax/hailuo-2.3/standard/image-to-video" && uiState.selectedVideoModel != "fal-ai/minimax/hailuo-2.3/pro/image-to-video" && uiState.selectedVideoModel != "fal-ai/minimax/hailuo-02/standard/text-to-video" && uiState.selectedVideoModel != "fal-ai/minimax/hailuo-02/pro/text-to-video" && uiState.selectedVideoModel != "fal-ai/minimax/hailuo-2.3/standard/text-to-video" && uiState.selectedVideoModel != "fal-ai/minimax/hailuo-2.3/pro/text-to-video"
+            )
+        }
+
+        if (isMinimaxH3) {
+            MiniMaxH3ParametersCard(
+                isImageToVideo = isMinimaxH3I2V,
+                endImageUrl = minimaxEndImageUrl,
+                onEndImageUrlChange = { minimaxEndImageUrl = it },
+                onUploadEndImage = {
+                    klingV4UploadTarget = "minimax_h3_end"
+                    galleryLauncher.launch("image/*")
+                },
+                isLoraModel = isMinimaxH3Lora,
+                loras = minimaxH3Loras,
+                onAddLora = { minimaxH3Loras.add(MinimaxLoraInput()) },
+                onUpdateLoraPath = { idx, path ->
+                    if (idx in minimaxH3Loras.indices) {
+                        minimaxH3Loras[idx] = minimaxH3Loras[idx].copy(path = path)
+                    }
+                },
+                onUpdateLoraScale = { idx, scale ->
+                    if (idx in minimaxH3Loras.indices) {
+                        minimaxH3Loras[idx] = minimaxH3Loras[idx].copy(scale = scale)
+                    }
+                },
+                onRemoveLora = { idx ->
+                    if (idx in minimaxH3Loras.indices) {
+                        minimaxH3Loras.removeAt(idx)
+                    }
+                },
+                promptExpansionMode = minimaxH3PromptExpansionMode,
+                onPromptExpansionModeChange = { minimaxH3PromptExpansionMode = it },
+                seedText = seedText,
+                onSeedTextChange = { seedText = it },
+                enableSafetyChecker = autoFix,
+                onEnableSafetyCheckerChange = { autoFix = it },
+                syncMode = minimaxH3SyncMode,
+                onSyncModeChange = { minimaxH3SyncMode = it },
+                targetAudioUrl = minimaxH3TargetAudioUrl,
+                onTargetAudioUrlChange = { minimaxH3TargetAudioUrl = it },
+                onUploadTargetAudio = {
+                    audioPickerTarget = "minimax_h3_audio"
+                    audioPickerLauncher.launch("audio/*")
+                }
             )
         }
 
@@ -10622,7 +8477,10 @@ fun EddieVideoGeneratorView(
                 tokenRatePerSecond = if (isKlingAvatarV2Pro || isKlingAvatarV1Pro) 35 else 25,
                 audioUrl = klingAvatarAudioUrl,
                 onAudioUrlChange = { klingAvatarAudioUrl = it },
-                onUploadAudio = { audioPickerLauncher.launch("audio/*") },
+                onUploadAudio = {
+                    audioPickerTarget = "kling_avatar"
+                    audioPickerLauncher.launch("audio/*")
+                },
                 enableSafetyChecker = autoFix,
                 onEnableSafetyCheckerChange = { autoFix = it }
             )
@@ -10767,6 +8625,19 @@ fun EddieVideoGeneratorView(
             selectedImageId.isNotBlank()
         } else if ((isSeedance25Flash || isSeedance25Us || isSeedance20Fast || isSeedance20Us) && uiState.selectedVideoMode == "Image to Video") {
             prompt.isNotBlank() && selectedImageId.isNotBlank()
+        } else if (isLumaRayI2V) {
+            if (lumaUseKeyframes) {
+                val maxFrame = if (selectedDuration.contains("10")) 240 else 120
+                val parsedIdxs = lumaKeyframes.mapNotNull { it.frameIndexText.trim().toIntOrNull() }
+                prompt.isNotBlank() &&
+                    lumaKeyframes.size in 1..64 &&
+                    lumaKeyframes.all { it.imageUrl.isNotBlank() } &&
+                    parsedIdxs.size == lumaKeyframes.size &&
+                    parsedIdxs.all { it in 0..maxFrame } &&
+                    parsedIdxs.distinct().size == parsedIdxs.size
+            } else {
+                prompt.isNotBlank() && selectedImageId.isNotBlank()
+            }
         } else {
             prompt.isNotBlank()
         }
@@ -10792,7 +8663,7 @@ fun EddieVideoGeneratorView(
                 }
                 val selectedImgUrl = if (isAlibabaHappyHorseRef) {
                     refImageUrlsParam.firstOrNull()
-                } else if (isKlingO1Reference) {
+                } else if (isKlingO1Reference || (isLumaRayI2V && lumaUseKeyframes)) {
                     null
                 } else {
                     (uiState.generatedImages + uploadedImages).find { it.id == selectedImageId }?.imageUrl
@@ -10831,8 +8702,23 @@ fun EddieVideoGeneratorView(
                     alibabaEndImageUrl
                 } else if ((isSeedance25Flash || isSeedance25Us || isSeedance20Fast || isSeedance20Us) && uiState.selectedVideoMode == "Image to Video" && seedanceEndImageUrl.isNotBlank()) {
                     seedanceEndImageUrl
+                } else if (isLumaRayI2V && !lumaUseKeyframes && lumaEndImageUrl.isNotBlank()) {
+                    lumaEndImageUrl.trim()
+                } else if (isMinimaxH3I2V && minimaxEndImageUrl.isNotBlank()) {
+                    minimaxEndImageUrl.trim()
                 } else {
                     null
+                }
+
+                val lumaKeyframesParam = if (isLumaRayI2V && lumaUseKeyframes) {
+                    lumaKeyframes.map { it.imageUrl.trim() }
+                } else {
+                    emptyList()
+                }
+                val lumaKeyframeIndexesParam = if (isLumaRayI2V && lumaUseKeyframes) {
+                    lumaKeyframes.mapNotNull { it.frameIndexText.trim().toIntOrNull() }
+                } else {
+                    emptyList()
                 }
 
                 val elementsJsonParam = if ((isKlingV3Standard || isKlingV3Pro || isKlingO3Reference) && klingElements.isNotEmpty()) {
@@ -10892,6 +8778,9 @@ fun EddieVideoGeneratorView(
                     lumaLoop,
                     if (isKlingV4) klingHdr else lumaHdr,
                     lumaExrExport,
+                    lumaKeyframesParam,
+                    lumaKeyframeIndexesParam,
+                    lumaEnableSafetyChecker,
                     if (isKlingAvatarV2) klingAvatarAudioUrl.trim() else "",
                     false,
                     null,
@@ -10902,7 +8791,23 @@ fun EddieVideoGeneratorView(
                     seedanceCodec,
                     seedanceOutputFormat,
                     seedanceReturnLastFrame,
-                    seedanceDraft
+                    seedanceDraft,
+                    minimaxH3PromptExpansionMode,
+                    minimaxH3SyncMode,
+                    if (isMinimaxH3) minimaxH3TargetAudioUrl.trim().ifBlank { null } else null,
+                    if (isMinimaxH3Lora && minimaxH3Loras.any { it.path.isNotBlank() }) {
+                        val array = org.json.JSONArray()
+                        minimaxH3Loras.filter { it.path.isNotBlank() }.forEach { lora ->
+                            val obj = org.json.JSONObject().apply {
+                                put("path", lora.path.trim())
+                                put("scale", lora.scale.toDouble())
+                            }
+                            array.put(obj)
+                        }
+                        array.toString()
+                    } else {
+                        null
+                    }
                 )
             },
             enabled = isFormValid && !uiState.videoGenIsLoading,
@@ -14987,9 +12892,13 @@ fun getLumaVideoCostHint(
     isKlingV4T2V: Boolean = false,
     isKlingV4Flash: Boolean = false,
     isKlingO1: Boolean = false,
-    isKlingO1StandardReference: Boolean = false
+    isKlingO1StandardReference: Boolean = false,
+    isMinimaxH3: Boolean = false,
+    isMinimaxH3Lora: Boolean = false
 ): String {
     return when {
+        isMinimaxH3Lora -> "Video costs 25 credit per second at 480p, 30 credit per second at 768p, 50 credit per second at 2K and 60 credit per second at 4K."
+        isMinimaxH3 -> "Video costs 20 credit per second at 480p, 25 credit per second at 768p, 40 credit per second at 2K and 50 credit per second at 4K."
         isKlingO1StandardReference -> "Your request will cost 30 credit / second."
         isKlingO1 -> "Your request will cost 35 credit / second."
         isKlingV4Flash -> "Video costs 30 credit per second at 720p."
@@ -15012,7 +12921,7 @@ fun getLumaVideoCostHint(
         isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/reference-to-video") -> "For every second of 720p video you generated, you will be charged 45 credit. For 1080p video you will be charged 80 credit."
         isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") -> "For every second of 720p video you generate, you will be charged 45 credits/second. For 1080p video you will be charged 80 credits/second."
         isAlibabaVideo -> "For every second of 720p video you generate, you will be charged 45 credits/second. For 1080p video you will be charged 80 credits/second."
-        isLumaRayVideo && uiState.selectedVideoMode == "Image to Video" -> "For 5s video your request will cost 45 credit for 540p, 85 credit for 720p and 310 credit for 1080p. 10s is not available for image-to-video (start-frame requirement). HDR (5s) costs 160 credit at 720p and 610 credit at 1080p; HDR + EXR (5s) costs 235 credit at 720p and 920 credit at 1080p (540p not available in HDR). For 275 credit you can run this model approximately 6 times (540p/5s)."
+        isLumaRayVideo && uiState.selectedVideoMode == "Image to Video" -> "For 5s video your request will cost 45 credit for 540p, 85 credit for 720p and 310 credit for 1080p (10s unlocked with Multi-Keyframe mode at 2x rate). HDR (5s) costs 160 credit at 720p and 610 credit at 1080p; HDR + EXR (5s) costs 235 credit at 720p and 920 credit at 1080p (540p not available in HDR)."
         isLumaRayVideo -> "For 5s video your request will cost 150 credit for 540p, 275 credit for 720p and 525 credit for 1080p. For 10s, 275 credit at 540p, 525 credit at 720p and 1100 credit at 1080p. For 275 credit you can run this model approximately 2 times (540p/5s)"
         isGrokImagineVideo -> "For 6s 480p video your request will cost 85 credit. At an output resolution of 480p every second costs 20 credit, 720p costs 25 credit, and 1080p costs 35 credit."
         uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel == "fal-ai/pixverse/v5.5/text-to-video" -> "For a 5s video in single-clip mode without audio, your request will cost 45 credit for 360p and 540p, 55 credit for 720p, and 110 credit for 1080p. Enabling audio adds 20 credit, and multi-clip mode adds 30 credit (or 45 credit with audio). For 8-second videos, costs double; for 10-second videos, costs are 2.2x the 5-second base (1080p not supported for 10s). For 250 credit you can run this model with approximately 2 times"
@@ -15074,3 +12983,220 @@ fun getVeoSoraVideoCostHint(
         else -> "For every second of video you generated, you will be charged 60 credit (audio off) or 120 credit (audio on)."
     }
 }
+
+internal fun resolveVideoModelDescription(
+    provider: String,
+    model: String,
+    mode: String
+): String? {
+    val mLower = model.lowercase().trim()
+    return when (provider) {
+        "Alibaba" -> when {
+            mLower.contains("wan-3.0-prime/image-to-video") ->
+                "Alibaba's Wan 3.0 Prime image-to-video flagship — animate start and optional end frames with native audio, prompt expansion, thinking mode, and smart duration."
+            mLower.contains("wan-3.0-prime") ->
+                "Alibaba's Wan 3.0 Prime flagship text-to-video engine with native audio, prompt expansion, enhanced thinking mode, and smart duration."
+            mLower.contains("wan-3.0/image-to-video") ->
+                "Alibaba's Wan 3.0 image-to-video engine — animate start and optional end frames with native audio, prompt expansion, thinking mode, and smart duration."
+            mLower.contains("wan-3.0") ->
+                "Alibaba's Wan 3.0 text-to-video engine with native audio, intelligent prompt expansion, enhanced thinking mode, and smart duration."
+            mLower.contains("happy-horse/v1.1/reference-to-video") ->
+                "Alibaba's Happy Horse v1.1 Reference — select 1–9 reference images and reference them in your prompt as character1..character9."
+            mLower.contains("happy-horse/v1.1/image-to-video") ->
+                "Alibaba's Happy Horse v1.1 image-to-video model — animate a reference image (JPEG/JPG/PNG/BMP/WEBP, min 300px, ratio 1:2.5–2.5:1, max 20MB) at 720p or 1080p for 3–15s."
+            mLower.contains("happy-horse/v1.1") ->
+                "Alibaba's Happy Horse v1.1 text-to-video model — generate 720p or 1080p videos (3–15s) across 9 aspect ratios including 21:9, 9:21, 5:4, and 4:5."
+            mLower.contains("happy-horse/reference-to-video") ->
+                "Alibaba's Happy Horse Reference — select 1–9 reference images and reference them in your prompt as character1..character9."
+            mLower.contains("happy-horse") -> {
+                if (mode == "Image to Video") {
+                    "Alibaba's #1-ranked Happy Horse 1.0 — generate 1080p video with synchronized native audio and multilingual lip-sync from text prompts or images"
+                } else {
+                    "Generate 1080p video with synchronized native audio. Aspect ratios: 16:9, 9:16, 1:1, 4:3, 3:4. Duration: 3–15s."
+                }
+            }
+            else -> "Alibaba video generation model powered by FalAI."
+        }
+        "Veo" -> when (mLower) {
+            "fal-ai/veo3.1" -> "Veo 3.1 is the latest state-of-the art video generation model from Google DeepMind"
+            "fal-ai/veo3.1/lite" -> "Veo 3.1 Lite balances practical utility with professional capabilities, supporting Text-to-Video and Image-to-Video"
+            "fal-ai/veo3.1/fast" -> "Generate videos from your image prompts using Veo 3.1 fast."
+            "veo3" -> "Veo 3 by Google, the most advanced AI video generation model in the world. With sound on!"
+            "veo3-fast" -> "Faster and more cost effective version of Google's Veo 3.1!"
+            else -> null
+        }
+        "FalAI", "Kling", "Xai", "Minimax" -> when (mLower) {
+            "minimax/h3/image-to-video/lora" -> "MiniMax H3 LoRA image-to-video: Generate 480P/768P native or 2K/4K upscaled videos with custom LoRA adapters, optional first/last frames (image_url / end_image_url), adaptive or fixed aspect ratios, prompt expansion, soundtrack audio pinning (max 15 MB), seed, safety checker, and sync base64 output."
+            "minimax/h3/text-to-video/lora", "h3 lora" -> "MiniMax H3 LoRA text-to-video: Generate 480P/768P native or 2K/4K upscaled videos with custom LoRA adapters, aspect ratios (21:9–9:16), configurable prompt expansion, optional soundtrack audio pinning (max 15 MB), seed, safety checker, and sync base64 output."
+            "minimax/h3/image-to-video" -> "MiniMax H3 image-to-video: Generate 480P/768P native or 2K/4K upscaled videos with optional first frame (image_url) and/or last frame (end_image_url), prompt expansion, soundtrack audio pinning (max 15 MB), seed, safety checker, and sync base64 output."
+            "minimax/h3/text-to-video", "h3" -> "MiniMax H3 text-to-video: Generate 480P/768P native or 2K/4K upscaled videos with aspect ratios (21:9–9:16), configurable prompt expansion, optional soundtrack audio pinning (max 15 MB), seed, safety checker, and sync base64 output."
+            "fal-ai/minimax/hailuo-02/pro/text-to-video" -> "Advanced video generation model with 1080p resolution"
+            "fal-ai/minimax/hailuo-02/standard/image-to-video" -> "Realistic dynamic video generation from images."
+            "fal-ai/minimax/hailuo-02/standard/text-to-video" -> "Advanced video generation model with 768p resolution"
+            "fal-ai/minimax/hailuo-2.3/pro/text-to-video" -> "Advanced text-to-video generation model with 1080p resolution"
+            "fal-ai/minimax/hailuo-2.3/standard/text-to-video" -> "Advanced text-to-video generation model with 768p resolution"
+            "fal-ai/minimax/hailuo-2.3/standard/image-to-video" -> "Advanced image-to-video generation model with 768p resolution"
+            "fal-ai/minimax/hailuo-2.3/pro/image-to-video" -> "Advanced image-to-video generation model with 1080p resolution"
+            "fal-ai/minimax/hailuo-02/pro/image-to-video" -> "Advanced image-to-video generation model with 1080p resolution"
+            "fal-ai/veo3.1" -> "Veo 3.1 is the latest state-of-the art video generation model from Google DeepMind"
+            "fal-ai/veo3.1/lite" -> "Veo 3.1 Lite balances practical utility with professional capabilities, supporting Text-to-Video and Image-to-Video"
+            "fal-ai/veo3.1/fast" -> "Generate videos from your image prompts using Veo 3.1 fast."
+            "veo3" -> "Veo 3 by Google, the most advanced AI video generation model in the world. With sound on!"
+            "veo3-fast" -> "Faster and more cost effective version of Google's Veo 3.1!"
+            "veed" -> "Highly creative, artistic short-video synthesis model on Fal.Ai with customizable canvas style and high visual clarity."
+            "kling" -> "Advanced physical simulation model on Fal.Ai known for highly accurate real-world physics and complex body movements."
+            "kling-video" -> "High-speed rendering Kling model designed for cinematic, smooth frames and complex camera motion sequences."
+            "luma-dream-machine", "luma/agent/ray/v3.2/text-to-video" -> "Luma Ray 3.2 generates cinematic video from a text prompt, with control over resolution, duration, and seamless looping, plus reference images to lock in subject and style."
+            "luma/agent/ray/v3.2/image-to-video" -> "Luma Ray 3.2 animates a first/last frame (image_url + optional end_image_url) or 1–64 multi-keyframes (keyframes + keyframe_indexes, unlocking 10s and HDR) with resolution (540p/720p/1080p), loop, HDR/EXR export, and safety checker."
+            "minimax" -> "State-of-the-art cinematic engine on Fal.Ai providing life-like human expressions and smooth, detailed background landscapes."
+            "haiper" -> "An expressive AI model on Fal.Ai designed to capture physics-based actions, stylized transitions, and lively character expressions."
+            "hunyuan-video", "fal-ai/hunyuan-video-v1.5/image-to-video" -> "Hunyuan Video 1.5 is Tencent's latest and best video model"
+            "fal-ai/kling-video/o3/4k/reference-to-video",
+            "kling o3 4k reference" -> "Kling O3 4K Reference: Generate 4K single or multi-shot videos with start/end frames, reference images (@Image1..@Image7), custom elements (@Element1..), native audio, 3–15s duration, and 16:9/9:16/1:1 aspect ratio."
+            "fal-ai/kling-video/o3/4k/text-to-video",
+            "fal-ai/kling-video/o3/4k/image-to-video",
+            "fal-ai/kling-video/v3/4k/text-to-video",
+            "fal-ai/kling-video/v3/4k/image-to-video",
+            "kling o3 4k",
+            "kling v3 4k" -> "Kling's Native 4K is a video generation model that directly outputs professional-grade 4K video in one step, eliminating the need for post-production upscaling"
+            "fal-ai/kling-video/o3/standard/text-to-video" -> "Kling O3 Standard text-to-video: Generate single or multi-shot videos with native audio, customizable or intelligent shot structure, 3–15s duration, 16:9/9:16/1:1 aspect ratio, and safety checker."
+            "fal-ai/kling-video/o3/standard/reference-to-video",
+            "kling o3 standard reference" -> "Kling O3 Standard Reference: Generate single or multi-shot videos with start/end frames, reference images (@Image1..@Image4), custom elements (@Element1..), native audio, 3–15s duration, and 16:9/9:16/1:1 aspect ratio."
+            "fal-ai/kling-video/o3/standard/image-to-video",
+            "kling o3 standard" -> "Generate a video by taking a start frame and an end frame, animating the transition between them while following text-driven style and scene guidance"
+            "fal-ai/kling-video/o3/pro/text-to-video" -> "Kling O3 Pro text-to-video: Generate single or multi-shot videos with native audio, customizable or intelligent shot structure, 3–15s duration, 16:9/9:16/1:1 aspect ratio, and safety checker."
+            "fal-ai/kling-video/o3/pro/reference-to-video",
+            "kling o3 pro reference" -> "Kling O3 Pro Reference: Generate single or multi-shot videos with start/end frames, reference images (@Image1..@Image4), custom elements (@Element1..), native audio, 3–15s duration, and 16:9/9:16/1:1 aspect ratio."
+            "fal-ai/kling-video/o3/pro/image-to-video",
+            "kling o3 pro" -> "Generate a video by taking a start frame and an end frame, animating the transition between them while following text-driven style and scene guidance."
+            "fal-ai/kling-video/v2.6/pro/image-to-video",
+            "fal-ai/kling-video/v2.6/pro/text-to-video",
+            "kling v2.6 pro" -> "Kling 2.6 Pro: Top-tier image-to-video with cinematic visuals, fluid motion, and native audio generation."
+            "fal-ai/kling-video/v3/turbo/standard/image-to-video",
+            "kling-video/v3/turbo/standard/text-to-video",
+            "kling v3 turbo standard" -> "Kling 3.0 Turbo Standard animates a first and last frame reference image into 720P video with native audio, delivering quick, affordable image-driven motion for fast turnaround"
+            "fal-ai/kling-video/v3/turbo/pro/image-to-video",
+            "kling-video/v3/turbo/pro/text-to-video",
+            "kling v3 turbo pro" -> "Generate high quality 1080p videos from images using Kling's Turbo 3.0 model, with improved lipsync and multishot generation capabilities."
+            "kling v2.6 standard" -> "Standard Kling v2.6 engine on Fal.Ai. Balanced speed and texture synthesis to animate input images realistically."
+            "fal-ai/kling-video/v3/pro/image-to-video",
+            "fal-ai/kling-video/v3/pro/text-to-video",
+            "kling v3 pro" -> "Kling 3.0 Pro: Top-tier image-to-video with cinematic visuals, fluid motion, and native audio generation, with custom element support."
+            "fal-ai/kling-video/v3/standard/image-to-video",
+            "fal-ai/kling-video/v3/standard/text-to-video",
+            "kling v3 standard" -> "Kling 3.0 Standard: Top-tier image-to-video with cinematic visuals, fluid motion, and native audio generation, with custom element support."
+            "klingv21" -> "Robust image-to-video capabilities powered by Kling v2.1 with refined character animations and cinematic camera flows."
+            "klingimage" -> "High-fidelity Kling v1.6 image animation engine, generating natural, fluid motion from static visual references."
+            "xai/grok-imagine-video/image-to-video" -> "xAI's advanced Grok Imagine video generator on Fal.AI, bringing images to life with superb texture detail and camera panning."
+            "xai/grok-imagine-video/v1.5/image-to-video" -> "Generate videos from images with audio using xAI's Grok Imagine 1.5 Video model."
+            "xai/grok-imagine-video/text-to-video" -> "Generate videos with audio from text using Grok Imagine Video"
+            "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
+            "fal-ai/kling-video/v2.5-turbo/pro/text-to-video",
+            "kling-2.5-turbo/pro/text-to-video",
+            "kling v2.5 turbo pro" -> "Kling 2.5 Turbo Pro: Top-tier image-to-video generation with unparalleled motion fluidity, cinematic visuals, and exceptional prompt precision."
+            "fal-ai/kling-video/v2.5-turbo/standard/image-to-video",
+            "fal-ai/kling-2.5-turbo/standard/image-to-video",
+            "kling-2.5-turbo/standard/image-to-video",
+            "kling v2.5 turbo standard" -> "Kling 2.5 Turbo Standard: Top-tier image-to-video generation with unparalleled motion fluidity, cinematic visuals, and exceptional prompt precision."
+            "fal-ai/kling-video/o1/image-to-video",
+            "kling o1" -> "Kling O1 image-to-video: Animate between start (@Image1) and optional end (@Image2) frames with prompt guidance, 3–10s duration, and safety checker."
+            "fal-ai/kling-video/o1/standard/image-to-video",
+            "kling o1 standard" -> "Kling O1 Standard image-to-video: Animate between start (@Image1) and optional end (@Image2) frames with prompt guidance, 3–10s duration, and safety checker."
+            "fal-ai/kling-video/o1/reference-to-video",
+            "kling o1 reference" -> "Kling O1 Reference-to-Video: Combine up to 7 total elements (@Element1, @Element2...) and reference images (@Image1, @Image2...) with 3–10s duration, 16:9 / 9:16 / 1:1 aspect ratio, and safety checker."
+            "fal-ai/kling-video/o1/standard/reference-to-video",
+            "kling o1 standard reference" -> "Kling O1 Standard Reference-to-Video: Combine up to 7 total elements (@Element1, @Element2...) and reference images (@Image1, @Image2...) with 3–10s duration, 16:9 / 9:16 / 1:1 aspect ratio, and safety checker."
+            "fal-ai/kling-video/v1/standard/ai-avatar",
+            "kling avatar v1 standard" -> "Kling Avatar v1 Standard: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 25 credit/second."
+            "fal-ai/kling-video/v1/pro/ai-avatar",
+            "kling avatar v1 pro" -> "Kling Avatar v1 Pro: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 35 credit/second."
+            "fal-ai/kling-video/ai-avatar/v2/standard",
+            "kling avatar v2 standard" -> "Kling Avatar v2 Standard: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 25 credit/second."
+            "fal-ai/kling-video/ai-avatar/v2/pro",
+            "kling avatar v2 pro" -> "Kling Avatar v2 Pro: Generate talking avatar videos from an avatar image (image_url), audio file (audio_url), prompt (default \".\"), and safety checker. Costs 35 credit/second."
+            "kling/v4/flash/text-to-video" -> "Kling V4 Flash text-to-video: Fast 720p generation from a text prompt with 3–20s duration and customizable aspect ratios."
+            "kling/v4/flash/image-to-video",
+            "v4 flash",
+            "kling v4 flash" -> "Kling V4 Flash image-to-video: Fast 720p generation from a first-frame image with optional prompt and 3–20s duration. Does not take an end frame."
+            "kling/v4/text-to-video" -> "Kling V4 text-to-video: Generate videos from single or multi-shot prompts with 3–30s duration, 720p/1080p/4K resolution, 10-bit HDR, and customizable aspect ratios."
+            "kling/v4/image-to-video",
+            "kling v4" -> "Kling V4 image-to-video: Animate start, middle keyframes (up to 8), and optional end frames with optional single or multi-shot prompts, 3–30s duration, 720p/1080p/4K resolution, and 10-bit HDR."
+            else -> null
+        }
+        "Bytedance" -> when (mLower) {
+            "bytedance/seedance-2.5/us/text-to-video" -> "Seedance 2.5 US (Text-to-Video): High-quality US-endpoint ByteDance model supporting 480p–4K, 480p Draft preview (returns draft_id for 14-day upgrade), 4–30s durations, native audio, bitrate, codec (H264/H265), MP4/MOV output, and last-frame return."
+            "bytedance/seedance-2.5/us/image-to-video" -> "Seedance 2.5 US (Image-to-Video): High-quality US-endpoint ByteDance image-to-video model supporting start & optional end frames, 480p–4K, 480p Draft preview (returns draft_id for 14-day upgrade), 4–30s or auto durations, native audio, bitrate, codec (H264/H265), MP4/MOV output, and last-frame return."
+            "bytedance/seedance-2.5/flash/text-to-video" -> "Seedance 2.5 Flash (Text-to-Video): Fast ByteDance text-to-video model supporting 4–30s durations, native audio, bitrate, codec (H264/H265), output format (MP4/MOV), and last-frame return."
+            "bytedance/seedance-2.5/flash/image-to-video" -> "Bytedance 2.5 Flash (Image-to-Video): Animate starting and optional ending frames into 480p/720p video (4–30s or auto) with synchronized audio, bitrate mode, codec (auto/H264/H265), MP4/MOV output, and last-frame return."
+            "bytedance/seedance-2.0/fast/text-to-video" -> "Seedance 2.0 Fast (Text-to-Video): Fast ByteDance text-to-video model supporting 480p/720p, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
+            "bytedance/seedance-2.0/us/text-to-video" -> "Seedance 2.0 US (Text-to-Video): US-endpoint ByteDance model supporting 480p–4K, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
+            "bytedance/seedance-2.0/us/image-to-video" -> "Seedance 2.0 US (Image-to-Video): US-endpoint ByteDance image-to-video model supporting start & optional end frames, 480p–4K, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
+            "bytedance/seedance-2.0/fast/image-to-video" -> "Seedance 2.0 Fast (Image-to-Video): Fast ByteDance image-to-video model supporting starting & optional ending frames, 480p/720p, 4–15s or auto durations, native audio, bitrate mode, codec (auto/H264/H265), and last-frame return."
+            else -> "Seedance 2.0: ByteDance's next generation AI video generation model."
+        }
+        "OpenAI" -> when (mLower) {
+            "sora 2" -> {
+                if (mode == "Image to Video") {
+                    "Image-to-video endpoint for Sora 2, OpenAI's state-of-the-art video model capable of creating richly detailed, dynamic clips with audio from natural language or images."
+                } else {
+                    "Text-to-video endpoint for Sora 2, OpenAI's state-of-the-art video model capable of creating richly detailed, dynamic clips with audio from natural language or images."
+                }
+            }
+            "sora 2 pro" -> {
+                if (mode == "Image to Video") {
+                    "Image-to-video endpoint for Sora 2 Pro, OpenAI's state-of-the-art video model capable of creating richly detailed, dynamic clips with audio from natural language or images."
+                } else {
+                    "OpenAI's high-tier cinematic model with extreme temporal consistency, highly detailed scenery, and production-grade rendering precision."
+                }
+            }
+            else -> null
+        }
+        "PixVerse" -> when (mLower) {
+            "fal-ai/pixverse/v6/text-to-video" -> "PixVerse V6 Cinematic delivers film-grade video outputs with multi-shot consistency, advanced camera/lens controls, and native synchronized audio."
+            "fal-ai/pixverse/v6/transition" -> "PixVerse V6 Transition turns static start frames into dynamic cinematic video sequences with high spatial consistency and smooth camera flow."
+            "fal-ai/pixverse/v6/image-to-video" -> "Pixverse's latest V6 Model"
+            "fal-ai/pixverse/v5.5/text-to-video" -> "Generate high quality video clips from text and image prompts using PixVerse v5.5"
+            "fal-ai/pixverse/v5.6/text-to-video" -> "Use the latest pixverse v5.6 model to turn your texts into amazing videos."
+            "fal-ai/pixverse/v5.6/image-to-video" -> "Use the latest pixverse v5.6 model to turn your texts and images into amazing videos"
+            "fal-ai/pixverse/c1/image-to-video" -> "Animate images into cinematic videos with PixVerse C1, supporting 1080p resolution and native audio generation."
+            else -> "Cinematic AI video generator by PixVerse, running on serverless Fal.ai backend infrastructure."
+        }
+        else -> null
+    }
+}
+
+internal fun resolveActualKlingModelId(model: String): String? {
+    return when (model.lowercase().trim()) {
+        "fal-ai/kling-video/o3/4k/text-to-video" -> "fal-ai/kling-video/o3/4k/text-to-video"
+        "fal-ai/kling-video/o3/4k/image-to-video" -> "fal-ai/kling-video/o3/4k/image-to-video"
+        "fal-ai/kling-video/o3/4k/reference-to-video" -> "fal-ai/kling-video/o3/4k/reference-to-video"
+        "fal-ai/kling-video/o3/standard/text-to-video" -> "fal-ai/kling-video/o3/standard/text-to-video"
+        "fal-ai/kling-video/o3/standard/image-to-video" -> "fal-ai/kling-video/o3/standard/image-to-video"
+        "fal-ai/kling-video/o3/standard/reference-to-video" -> "fal-ai/kling-video/o3/standard/reference-to-video"
+        "fal-ai/kling-video/o3/pro/text-to-video" -> "fal-ai/kling-video/o3/pro/text-to-video"
+        "fal-ai/kling-video/o3/pro/image-to-video" -> "fal-ai/kling-video/o3/pro/image-to-video"
+        "fal-ai/kling-video/o1/reference-to-video" -> "fal-ai/kling-video/o1/reference-to-video"
+        "fal-ai/kling-video/o1/standard/reference-to-video" -> "fal-ai/kling-video/o1/standard/reference-to-video"
+        "fal-ai/kling-video/v1/standard/ai-avatar" -> "fal-ai/kling-video/v1/standard/ai-avatar"
+        "fal-ai/kling-video/v1/pro/ai-avatar" -> "fal-ai/kling-video/v1/pro/ai-avatar"
+        "fal-ai/kling-video/ai-avatar/v2/standard" -> "fal-ai/kling-video/ai-avatar/v2/standard"
+        "fal-ai/kling-video/ai-avatar/v2/pro" -> "fal-ai/kling-video/ai-avatar/v2/pro"
+        "fal-ai/kling-video/o3/pro/reference-to-video" -> "fal-ai/kling-video/o3/pro/reference-to-video"
+        "fal-ai/kling-video/v3/4k/text-to-video" -> "fal-ai/kling-video/v3/4k/text-to-video"
+        "fal-ai/kling-video/v3/4k/image-to-video" -> "fal-ai/kling-video/v3/4k/image-to-video"
+        "kling" -> "fal-ai/kling"
+        "kling-video" -> "fal-ai/kling-video"
+        "klingv21" -> "fal-ai/kling/v2.1/image-to-video"
+        "klingimage" -> "fal-ai/kling/v1.6/image-to-video"
+        "kling v2.6 standard" -> "fal-ai/kling/v2.6/standard"
+        "kling v2.6 pro" -> "fal-ai/kling-video/v2.6/pro/text-to-video"
+        "kling v3 standard" -> "fal-ai/kling-video/v3/standard/text-to-video"
+        "kling v3 pro" -> "fal-ai/kling-video/v3/pro/text-to-video"
+        "kling-video/v3/turbo/pro/text-to-video" -> "fal-ai/kling-video/v3/turbo/pro/text-to-video"
+        "kling-video/v3/turbo/standard/text-to-video" -> "fal-ai/kling-video/v3/turbo/standard/text-to-video"
+        "kling-2.5-turbo/pro/text-to-video" -> "fal-ai/kling-video/v2.5-turbo/pro/text-to-video"
+        "kling-2.5-turbo/standard/image-to-video" -> "fal-ai/kling-2.5-turbo/standard/image-to-video"
+        else -> null
+    }
+}
+

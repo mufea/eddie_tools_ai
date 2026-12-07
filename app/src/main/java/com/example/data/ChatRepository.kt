@@ -1978,6 +1978,28 @@ class ChatRepository {
     suspend fun downloadFile(urlStr: String, destinationFile: java.io.File): Boolean {
         return withContext(Dispatchers.IO) {
             try {
+                if (urlStr.startsWith("data:", ignoreCase = true)) {
+                    val cleanB64 = urlStr.substringAfter("base64,", "")
+                    if (cleanB64.isBlank()) return@withContext false
+                    val decoded = android.util.Base64.decode(cleanB64, android.util.Base64.DEFAULT)
+                    destinationFile.parentFile?.mkdirs()
+                    destinationFile.writeBytes(decoded)
+                    return@withContext true
+                }
+                if (urlStr.startsWith("file://")) {
+                    val srcPath = android.net.Uri.parse(urlStr).path ?: return@withContext false
+                    val srcFile = java.io.File(srcPath)
+                    if (!srcFile.exists()) return@withContext false
+                    destinationFile.parentFile?.mkdirs()
+                    if (srcFile.canonicalPath != destinationFile.canonicalPath) {
+                        srcFile.inputStream().use { input ->
+                            destinationFile.outputStream().use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                    }
+                    return@withContext true
+                }
                 val request = Request.Builder()
                     .url(urlStr)
                     .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
@@ -2021,6 +2043,68 @@ class ChatRepository {
         return imageUrl
     }
 
+    private fun resolveAudioToDataUrlOrKeep(audioUrl: String, maxBytes: Long = 15L * 1024L * 1024L): String {
+        if (audioUrl.startsWith("content://") || audioUrl.startsWith("file://")) {
+            val context = com.example.AppContextProvider.context
+            val uri = android.net.Uri.parse(audioUrl)
+            val mimeType = context.contentResolver.getType(uri) ?: "audio/mpeg"
+            context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                val bytes = inputStream.readBytes()
+                if (bytes.size.toLong() > maxBytes) {
+                    throw IllegalArgumentException("Audio file exceeds maximum ${(maxBytes / (1024 * 1024))} MB limit.")
+                }
+                val base64Str = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+                return "data:$mimeType;base64,$base64Str"
+            } ?: throw IllegalStateException("Unable to read selected audio file.")
+        }
+        return audioUrl
+    }
+
+    private fun saveBase64VideoDataUriToFile(rawVideoOrDataUri: String): String {
+        val cleanB64 = if (rawVideoOrDataUri.startsWith("data:", ignoreCase = true)) {
+            rawVideoOrDataUri.substringAfter("base64,", "")
+        } else {
+            rawVideoOrDataUri
+        }
+        if (cleanB64.isBlank()) {
+            throw IllegalStateException("Empty base64 video payload received.")
+        }
+        val bytes = android.util.Base64.decode(cleanB64, android.util.Base64.DEFAULT)
+        val videosDir = java.io.File(com.example.AppContextProvider.context.filesDir, "generated_videos")
+        if (!videosDir.exists()) {
+            videosDir.mkdirs()
+        }
+        val outFile = java.io.File(
+            videosDir,
+            "minimax_h3_${System.currentTimeMillis()}_${java.util.UUID.randomUUID()}.mp4"
+        )
+        outFile.writeBytes(bytes)
+        return "file://${outFile.absolutePath}"
+    }
+
+    private fun extractVideoOutputUrlOrSaveBase64(json: JSONObject): String? {
+        val videoObj = json.optJSONObject("video")
+        val candidateUrl = videoObj?.optString("url")
+            ?.ifBlank { videoObj.optString("data") }
+            ?.ifBlank { json.optString("video_url") }
+            ?.ifBlank { json.optString("url") }
+            ?: json.optString("video_url").ifBlank { json.optString("url") }
+        if (candidateUrl.isNotBlank()) {
+            return if (candidateUrl.startsWith("data:", ignoreCase = true)) {
+                saveBase64VideoDataUriToFile(candidateUrl)
+            } else {
+                candidateUrl
+            }
+        }
+        val b64Fallback = json.optString("video_base64")
+            .ifBlank { json.optString("b64_video") }
+            .ifBlank { json.optString("data") }
+        if (b64Fallback.isNotBlank() && !b64Fallback.startsWith("{")) {
+            return saveBase64VideoDataUriToFile(b64Fallback)
+        }
+        return null
+    }
+
     suspend fun generateFalVideo(
         prompt: String,
         imageUrl: String?,
@@ -2051,6 +2135,9 @@ class ChatRepository {
         lumaLoop: Boolean = false,
         lumaHdr: Boolean = false,
         lumaExrExport: Boolean = false,
+        lumaKeyframes: List<String> = emptyList(),
+        lumaKeyframeIndexes: List<Int> = emptyList(),
+        lumaEnableSafetyChecker: Boolean = true,
         soraDeleteVideo: Boolean = true,
         soraModelSnapshot: String = "sora-2",
         soraDetectAndBlockIp: Boolean = false,
@@ -2066,6 +2153,10 @@ class ChatRepository {
         seedanceOutputFormat: String = "mp4",
         seedanceReturnLastFrame: Boolean = false,
         seedanceDraft: Boolean = false,
+        minimaxPromptExpansionMode: String = "balanced",
+        minimaxSyncMode: Boolean = false,
+        minimaxTargetAudioUrl: String? = null,
+        minimaxLorasJson: String? = null,
         customBaseUrl: String? = null,
         onLogMessage: (String) -> Unit = {}
     ): String {
@@ -2134,6 +2225,10 @@ class ChatRepository {
                     "bytedance/seedance-2.0/fast/image-to-video" -> "bytedance/seedance-2.0/fast/image-to-video"
                     "bytedance/seedance-2.0/us/text-to-video" -> "bytedance/seedance-2.0/us/text-to-video"
                     "bytedance/seedance-2.0/us/image-to-video" -> "bytedance/seedance-2.0/us/image-to-video"
+                    "minimax/h3/text-to-video", "h3" -> "minimax/h3/text-to-video"
+                    "minimax/h3/text-to-video/lora", "h3 lora" -> "minimax/h3/text-to-video/lora"
+                    "minimax/h3/image-to-video" -> "minimax/h3/image-to-video"
+                    "minimax/h3/image-to-video/lora" -> "minimax/h3/image-to-video/lora"
                     else -> {
                         if (model.contains("/")) "fal-ai/$model" else "fal-ai/veo3.1/lite"
                     }
@@ -2228,6 +2323,10 @@ class ChatRepository {
             val isLumaRay = actualModel.contains("luma/agent/ray") || actualModel.contains("luma-dream-machine")
             val isAlibaba = actualModel.contains("happy-horse") || actualModel.contains("wan-3.0")
             val isSora2 = actualModel.lowercase().trim().contains("sora-2")
+            val isMinimaxH3 = actualModel.equals("minimax/h3/text-to-video", ignoreCase = true) ||
+                actualModel.equals("minimax/h3/text-to-video/lora", ignoreCase = true) ||
+                actualModel.equals("minimax/h3/image-to-video", ignoreCase = true) ||
+                actualModel.equals("minimax/h3/image-to-video/lora", ignoreCase = true)
             val isMinimaxHailuo = actualModel.contains("minimax/hailuo-02") || actualModel.contains("minimax/hailuo-2.3")
             
             val jsonBody = JSONObject().apply {
@@ -2253,6 +2352,78 @@ class ChatRepository {
                             val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl)
                             onLogMessage("> Image size/format resolved successfully! Binding to payload.\n")
                             put("image_url", resolvedImg)
+                        }
+                    }
+                } else if (isMinimaxH3) {
+                    put("prompt", prompt)
+
+                    val durClean = duration.replace("s", "").replace(" seconds", "").trim()
+                    val durVal = (durClean.toIntOrNull() ?: 5).coerceAtLeast(1)
+                    put("duration", durVal)
+
+                    val resToUse = when (resolution.uppercase().trim()) {
+                        "480P", "768P", "2K", "4K" -> resolution.uppercase().trim()
+                        else -> "2K"
+                    }
+                    put("resolution", resToUse)
+
+                    if (seed != null) {
+                        put("seed", seed)
+                    }
+                    put("enable_safety_checker", autoFix)
+                    put("sync_mode", minimaxSyncMode)
+
+                    val expansionMode = when (minimaxPromptExpansionMode.lowercase().trim()) {
+                        "disabled", "fast", "balanced", "quality" -> minimaxPromptExpansionMode.lowercase().trim()
+                        else -> "balanced"
+                    }
+                    put("prompt_expansion_mode", expansionMode)
+
+                    if (!minimaxTargetAudioUrl.isNullOrBlank()) {
+                        onLogMessage("> Resolving target_audio_url for MiniMax H3...\n")
+                        val resolvedAudio = resolveAudioToDataUrlOrKeep(minimaxTargetAudioUrl.trim(), maxBytes = 15L * 1024L * 1024L)
+                        put("target_audio_url", resolvedAudio)
+                        onLogMessage("> target_audio_url bound successfully.\n")
+                    }
+
+                    val isH3I2V = actualModel.equals("minimax/h3/image-to-video", ignoreCase = true) ||
+                        actualModel.equals("minimax/h3/image-to-video/lora", ignoreCase = true)
+                    val isH3Lora = actualModel.equals("minimax/h3/text-to-video/lora", ignoreCase = true) ||
+                        actualModel.equals("minimax/h3/image-to-video/lora", ignoreCase = true)
+
+                    if (isH3I2V) {
+                        if (!imageUrl.isNullOrBlank()) {
+                            onLogMessage("> Resolving image_url for MiniMax H3 Image-to-Video...\n")
+                            val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl.trim())
+                            put("image_url", resolvedImg)
+                            onLogMessage("> image_url bound successfully.\n")
+                        }
+                        if (!endImageUrl.isNullOrBlank()) {
+                            onLogMessage("> Resolving end_image_url for MiniMax H3 Image-to-Video...\n")
+                            val resolvedEndImg = resolveImageToDataUrlOrKeep(endImageUrl.trim())
+                            put("end_image_url", resolvedEndImg)
+                            onLogMessage("> end_image_url bound successfully.\n")
+                        }
+                        if (isH3Lora) {
+                            val aspectToUse = when (aspectRatio.trim()) {
+                                "adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16" -> aspectRatio.trim()
+                                else -> "adaptive"
+                            }
+                            put("aspect_ratio", aspectToUse)
+                        }
+                    } else {
+                        val aspectToUse = when (aspectRatio.trim()) {
+                            "21:9", "16:9", "4:3", "1:1", "3:4", "9:16" -> aspectRatio.trim()
+                            else -> "16:9"
+                        }
+                        put("aspect_ratio", aspectToUse)
+                    }
+
+                    if (isH3Lora && !minimaxLorasJson.isNullOrBlank()) {
+                        runCatching { org.json.JSONArray(minimaxLorasJson) }.getOrNull()?.let { lorasArr ->
+                            if (lorasArr.length() > 0) {
+                                put("loras", lorasArr)
+                            }
                         }
                     }
                 } else if (isMinimaxHailuo) {
@@ -2485,38 +2656,103 @@ class ChatRepository {
                     }
                 } else if (isLumaRay) {
                     put("prompt", prompt)
-                    
+
                     val aspectToUse = when (aspectRatio) {
                         "3:4", "4:3", "1:1", "9:16", "16:9", "21:9" -> aspectRatio
                         else -> "16:9"
                     }
                     put("aspect_ratio", aspectToUse)
-                    
+
                     val resToUse = when (resolution) {
                         "540p", "720p", "1080p" -> resolution
                         else -> "540p"
                     }
                     put("resolution", resToUse)
-                    
+
                     val durClean = duration.replace("s", "").replace(" seconds", "").trim()
-                    val durToUse = if (durClean == "10" || durClean == "10s") "10s" else "5s"
-                    put("duration", durToUse)
-                    
-                    put("loop", lumaLoop)
-                    put("hdr", lumaHdr)
-                    put("exr_export", lumaExrExport)
-                    
-                    if (isImageToVideo) {
-                        onLogMessage("> Resolving reference image to web-compatible format...\n")
-                        val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl!!)
-                        onLogMessage("> Image size/format resolved successfully! Binding to payload.\n")
-                        put("image_url", resolvedImg)
-                        
-                        if (!endImageUrl.isNullOrBlank()) {
-                            onLogMessage("> Resolving reference end image to web-compatible format...\n")
-                            val resolvedEndImg = resolveImageToDataUrlOrKeep(endImageUrl)
-                            onLogMessage("> End image resolved successfully! Binding to payload as end_image_url.\n")
-                            put("end_image_url", resolvedEndImg)
+                    val isLumaI2V = actualModel.contains("luma/agent/ray/v3.2/image-to-video")
+
+                    if (isLumaI2V) {
+                        val usingKeyframes = lumaKeyframes.isNotEmpty()
+                        if (usingKeyframes) {
+                            if (lumaKeyframes.size !in 1..64) {
+                                throw Exception("Luma Ray 3.2 keyframes must contain between 1 and 64 images.")
+                            }
+                            if (lumaKeyframes.size != lumaKeyframeIndexes.size) {
+                                throw Exception("Luma Ray 3.2 keyframes and keyframe_indexes must have the same length.")
+                            }
+                            val durToUse = if (durClean == "10" || durClean == "10s") "10s" else "5s"
+                            val maxFrame = if (durToUse == "10s") 240 else 120
+                            if (lumaKeyframeIndexes.any { it < 0 || it > maxFrame }) {
+                                throw Exception("Luma Ray 3.2 keyframe_indexes must be between 0 and $maxFrame for $durToUse.")
+                            }
+                            if (lumaKeyframeIndexes.distinct().size != lumaKeyframeIndexes.size) {
+                                throw Exception("Luma Ray 3.2 keyframe_indexes must be unique.")
+                            }
+
+                            val kfArray = org.json.JSONArray()
+                            lumaKeyframes.forEachIndexed { idx, rawKf ->
+                                onLogMessage("> Resolving keyframe ${idx + 1}/${lumaKeyframes.size} (frame ${lumaKeyframeIndexes[idx]})...\n")
+                                kfArray.put(resolveImageToDataUrlOrKeep(rawKf))
+                            }
+                            val kfIdxArray = org.json.JSONArray()
+                            lumaKeyframeIndexes.forEach { kfIdxArray.put(it) }
+
+                            val effectiveHdr = lumaHdr && (resToUse == "720p" || resToUse == "1080p")
+                            put("duration", durToUse)
+                            put("loop", false)
+                            put("hdr", effectiveHdr)
+                            put("exr_export", lumaExrExport && effectiveHdr)
+                            put("keyframes", kfArray)
+                            put("keyframe_indexes", kfIdxArray)
+                            put("enable_safety_checker", lumaEnableSafetyChecker)
+                            onLogMessage("> Bound ${lumaKeyframes.size} keyframes and keyframe_indexes to payload.\n")
+                        } else {
+                            if (imageUrl.isNullOrBlank()) {
+                                throw Exception("First frame image (image_url) or keyframes is required for Luma Ray 3.2 Image-to-Video.")
+                            }
+                            val hasEndImage = !endImageUrl.isNullOrBlank()
+                            val effectiveLoop = lumaLoop && !lumaHdr && !hasEndImage
+                            val effectiveHdr = lumaHdr && (resToUse == "720p" || resToUse == "1080p") && !effectiveLoop
+
+                            put("duration", "5s")
+                            put("loop", effectiveLoop)
+                            put("hdr", effectiveHdr)
+                            put("exr_export", lumaExrExport && effectiveHdr)
+                            put("enable_safety_checker", lumaEnableSafetyChecker)
+
+                            onLogMessage("> Resolving first frame image to web-compatible format...\n")
+                            val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl)
+                            onLogMessage("> First frame resolved successfully! Binding to image_url.\n")
+                            put("image_url", resolvedImg)
+
+                            if (hasEndImage) {
+                                onLogMessage("> Resolving last frame image to web-compatible format...\n")
+                                val resolvedEndImg = resolveImageToDataUrlOrKeep(endImageUrl!!)
+                                onLogMessage("> Last frame resolved successfully! Binding to end_image_url.\n")
+                                put("end_image_url", resolvedEndImg)
+                            }
+                        }
+                    } else {
+                        val durToUse = if (durClean == "10" || durClean == "10s") "10s" else "5s"
+                        put("duration", durToUse)
+                        put("loop", lumaLoop)
+                        put("hdr", lumaHdr)
+                        put("exr_export", lumaExrExport)
+                        if (actualModel.contains("luma/agent/ray/v3.2")) {
+                            put("enable_safety_checker", lumaEnableSafetyChecker)
+                        }
+                        if (isImageToVideo && !imageUrl.isNullOrBlank()) {
+                            onLogMessage("> Resolving reference image to web-compatible format...\n")
+                            val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl)
+                            onLogMessage("> Image size/format resolved successfully! Binding to payload.\n")
+                            put("image_url", resolvedImg)
+                            if (!endImageUrl.isNullOrBlank()) {
+                                onLogMessage("> Resolving reference end image to web-compatible format...\n")
+                                val resolvedEndImg = resolveImageToDataUrlOrKeep(endImageUrl)
+                                onLogMessage("> End image resolved successfully! Binding to payload as end_image_url.\n")
+                                put("end_image_url", resolvedEndImg)
+                            }
                         }
                     }
                 } else if (isByteDance) {
@@ -2782,19 +3018,9 @@ class ChatRepository {
                                 onLogMessage("> Last frame image returned: $lastFrameUrl\n")
                             }
 
-                            // Let's locate the generated video URL
-                            val videoObj = resultJson.optJSONObject("video")
-                            if (videoObj != null) {
-                                val url = videoObj.optString("url")
-                                if (url.isNotBlank()) {
-                                    return@withContext url
-                                }
-                            }
-                            
-                            // Let's check "video_url" or "url" keys directly
-                            val directUrl = resultJson.optString("video_url").ifBlank { resultJson.optString("url") }
-                            if (directUrl.isNotBlank()) {
-                                return@withContext directUrl
+                            val extractedVideoUrl = extractVideoOutputUrlOrSaveBase64(resultJson)
+                            if (!extractedVideoUrl.isNullOrBlank()) {
+                                return@withContext extractedVideoUrl
                             }
                             
                             throw IllegalStateException("No video URL found in completed Fal.ai response: $resultBody")
@@ -2804,16 +3030,9 @@ class ChatRepository {
                     }
                 } else {
                     // Try direct video output if sync mode was used
-                    val videoObj = responseJson.optJSONObject("video")
-                    if (videoObj != null) {
-                        val url = videoObj.optString("url")
-                        if (url.isNotBlank()) {
-                            return@withContext url
-                        }
-                    }
-                    val directUrl = responseJson.optString("video_url").ifBlank { responseJson.optString("url") }
-                    if (directUrl.isNotBlank()) {
-                        return@withContext directUrl
+                    val extractedDirectUrl = extractVideoOutputUrlOrSaveBase64(responseJson)
+                    if (!extractedDirectUrl.isNullOrBlank()) {
+                        return@withContext extractedDirectUrl
                     }
                     throw IllegalStateException("Failed to parse async status/response URLs from Fal.ai: $bodyStr")
                 }

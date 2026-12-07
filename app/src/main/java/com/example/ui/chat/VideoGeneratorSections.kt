@@ -86,7 +86,9 @@ fun VideoReferenceImagePickerCard(
                     text = when {
                         isHappyHorseRefSelection -> "Select Reference Images (${selectedReferenceImageIds.size}/9):"
                         mLowerSel.contains("ai-avatar") -> "Select Avatar Image (image_url):"
+                        mLowerSel == "minimax/h3/image-to-video" || mLowerSel == "minimax/h3/image-to-video/lora" -> "Select First Frame Image (Optional · image_url):"
                         mLowerSel.contains("seedance-2.5/flash/image-to-video") || mLowerSel.contains("seedance-2.5/us/image-to-video") || mLowerSel.contains("seedance-2.0/fast/image-to-video") || mLowerSel.contains("seedance-2.0/us/image-to-video") -> "Select Starting Frame Image (image_url):"
+                        mLowerSel.contains("luma/agent/ray/v3.2/image-to-video") -> "Select First Frame Image (image_url):"
                         isKlingO1 -> "Select Start Image (First Frame · @Image1):"
                         isKlingV4 || isKlingV4Flash -> "Select Start Image (First Frame):"
                         else -> "Select Reference Image:"
@@ -100,6 +102,10 @@ fun VideoReferenceImagePickerCard(
                 text = when {
                     mLowerSel.contains("ai-avatar") ->
                         "The image to use as your avatar. Accepts: JPEG, JPG, PNG, WEBP."
+                    mLowerSel == "minimax/h3/image-to-video" || mLowerSel == "minimax/h3/image-to-video/lora" ->
+                        "Optional first frame image (tap selected image again to clear). Output canvas follows it, or End Image if omitted, or 16:9 T2V if both are omitted."
+                    mLowerSel.contains("luma/agent/ray/v3.2/image-to-video") ->
+                        "URL of the image used as the first frame of the video. Mutually exclusive with Multi-Keyframe mode."
                     mLowerSel.contains("seedance-2.5/flash/image-to-video") || mLowerSel.contains("seedance-2.5/us/image-to-video") || mLowerSel.contains("seedance-2.0/fast/image-to-video") || mLowerSel.contains("seedance-2.0/us/image-to-video") ->
                         "The starting frame image to animate. Supported formats: JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, HEIF. Max 30 MB."
                     isKlingO1 ->
@@ -187,6 +193,8 @@ fun VideoReferenceImagePickerCard(
                                     } else {
                                         Toast.makeText(context, "Maximum 9 reference images allowed.", Toast.LENGTH_SHORT).show()
                                     }
+                                } else if (mLowerSel == "minimax/h3/image-to-video" || mLowerSel == "minimax/h3/image-to-video/lora") {
+                                    onSelectImageId(if (selectedImageId == img.id) "" else img.id)
                                 } else {
                                     onSelectImageId(img.id)
                                 }
@@ -1250,3 +1258,344 @@ fun VideoCollectionSection(
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VideoPromptInputCard(
+    prompt: String,
+    onPromptChange: (String) -> Unit,
+    shuffledQuickPrompts: List<String>,
+    useStoryboard: Boolean,
+    onUseStoryboardChange: (Boolean) -> Unit,
+    storyboardShots: SnapshotStateList<Pair<MutableState<String>, MutableState<String>>>,
+    isKlingV3Standard: Boolean,
+    isKlingV3Pro: Boolean,
+    isKlingV3TurboPro: Boolean,
+    isKlingV3TurboStandard: Boolean,
+    isKlingO3_4k: Boolean,
+    isKlingO3Standard: Boolean,
+    isKlingO3Pro: Boolean,
+    isKlingO3Reference: Boolean,
+    isKlingV3_4k: Boolean,
+    isKlingV4: Boolean,
+    isKlingV4T2V: Boolean,
+    isKlingV4Flash: Boolean,
+    isKlingV4FlashT2V: Boolean,
+    isKlingO1: Boolean,
+    isKlingO1Reference: Boolean,
+    isKlingAvatarV2: Boolean
+) {
+    val supportsStoryboard = isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro ||
+        isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro ||
+        isKlingO3Reference || isKlingV3_4k || isKlingV4
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Describe Your Video Storyline",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+
+            if (supportsStoryboard) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = !useStoryboard,
+                        onClick = { onUseStoryboardChange(false) },
+                        label = { Text("Single Prompt") }
+                    )
+                    FilterChip(
+                        selected = useStoryboard,
+                        onClick = { onUseStoryboardChange(true) },
+                        label = { Text("Multi-shot Storyboard") }
+                    )
+                }
+            }
+
+            if (supportsStoryboard && useStoryboard) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val totalDuration = storyboardShots.sumOf { it.second.value.toIntOrNull() ?: 5 }
+                    val maxStoryboardDuration = if (isKlingV4) 30 else 15
+                    val durationOutOfRange = if (isKlingV4) (totalDuration < 3 || totalDuration > 30) else totalDuration > 15
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Total Storyboard Duration: ${totalDuration}s / ${maxStoryboardDuration}s",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = if (durationOutOfRange) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "${storyboardShots.size} / 6 Shots",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (durationOutOfRange) {
+                        Text(
+                            text = if (isKlingV4) {
+                                "Total duration of storyboard shots must be between 3 and 30 seconds."
+                            } else {
+                                "Total duration of all storyboard shots must not exceed 15 seconds."
+                            },
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
+
+                    storyboardShots.forEachIndexed { index, shot ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Shot #${index + 1}",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (storyboardShots.size > 1) {
+                                        IconButton(
+                                            onClick = { storyboardShots.removeAt(index) },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Remove Shot",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                OutlinedTextField(
+                                    value = shot.first.value,
+                                    onValueChange = { shot.first.value = it },
+                                    placeholder = { Text("Prompt for shot #${index + 1}...") },
+                                    modifier = Modifier.fillMaxWidth().height(70.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    textStyle = MaterialTheme.typography.bodyMedium
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Duration: ",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+
+                                    val durationOptions = if (isKlingV4) {
+                                        (1..30).map { it.toString() }
+                                    } else {
+                                        listOf("3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15")
+                                    }
+                                    var expandedDurationDropdown by remember { mutableStateOf(false) }
+
+                                    Box {
+                                        OutlinedButton(
+                                            onClick = { expandedDurationDropdown = true },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(32.dp),
+                                            shape = RoundedCornerShape(6.dp)
+                                        ) {
+                                            Text("${shot.second.value} seconds", style = MaterialTheme.typography.bodySmall)
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Icon(
+                                                imageVector = Icons.Default.ArrowDropDown,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = expandedDurationDropdown,
+                                            onDismissRequest = { expandedDurationDropdown = false },
+                                            shape = ThemedDropdownDefaults.MenuShape,
+                                            containerColor = ThemedDropdownDefaults.containerColor(),
+                                            tonalElevation = 0.dp,
+                                            shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                                            border = ThemedDropdownDefaults.border()
+                                        ) {
+                                            durationOptions.forEach { sOpt ->
+                                                val isSel = shot.second.value == sOpt
+                                                DropdownMenuItem(
+                                                    modifier = ThemedDropdownDefaults.itemModifier(isSel),
+                                                    colors = ThemedDropdownDefaults.itemColors(isSel),
+                                                    text = { Text("$sOpt seconds") },
+                                                    onClick = {
+                                                        expandedDurationDropdown = false
+                                                        shot.second.value = sOpt
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (storyboardShots.size < 6) {
+                        OutlinedButton(
+                            onClick = {
+                                storyboardShots.add(mutableStateOf("") to mutableStateOf("5"))
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.Add, contentDescription = "Add Shot")
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Storyboard Shot")
+                        }
+                    }
+                }
+            } else {
+                if (isKlingO1) {
+                    Text(
+                        text = "Use @Image1 to reference the start frame, @Image2 to reference the end frame.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                } else if (isKlingO1Reference) {
+                    Text(
+                        text = "Take @Element1, @Element2 to reference elements and @Image1, @Image2 to reference images in order.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                } else if (isKlingO3Reference) {
+                    Text(
+                        text = "Reference style images as @Image1, @Image2 and elements as @Element1, @Element2. Either Prompt or Multi-shot Storyboard is required (not both).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                } else if (isKlingAvatarV2) {
+                    Text(
+                        text = "Prompt for video generation (default value: \".\").",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+                OutlinedTextField(
+                    value = prompt,
+                    onValueChange = onPromptChange,
+                    placeholder = {
+                        Text(
+                            when {
+                                isKlingO1 -> "Example: Smoothly transition from @Image1 to @Image2 as the camera orbits..."
+                                isKlingO1Reference -> "Example: @Element1 walking beside @Element2 in the visual style of @Image1..."
+                                isKlingO3Reference -> "Example: @Element1 walking along a sunlit boardwalk in the style of @Image1..."
+                                isKlingAvatarV2 -> "Default: . (Describe expressions, gestures, or camera movement...)"
+                                isKlingV4FlashT2V -> "Describe the video scene, motion, and camera movement..."
+                                isKlingV4Flash -> "Optional: Describe the shot..."
+                                isKlingV4T2V -> "Describe the video scene, motion, and camera movement..."
+                                isKlingV4 -> "Optional: Describe the motion, or leave empty to animate frames automatically..."
+                                else -> "Example: Drone camera slowly gliding over tropical beach waves during a golden sunset at dusk..."
+                            }
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().height(100.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                    )
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            var videoQuickPromptExpanded by remember { mutableStateOf(false) }
+            val matchedVideoQuickPrompt = shuffledQuickPrompts.firstOrNull { it == prompt }
+            ExposedDropdownMenuBox(
+                expanded = videoQuickPromptExpanded,
+                onExpandedChange = { videoQuickPromptExpanded = !videoQuickPromptExpanded },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OutlinedTextField(
+                    value = matchedVideoQuickPrompt ?: "Choose a quick inspiration prompt...",
+                    onValueChange = {},
+                    readOnly = true,
+                    singleLine = true,
+                    label = { Text("Quick Inspiration") },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoQuickPromptExpanded)
+                    },
+                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
+                    shape = ThemedDropdownDefaults.AnchorShape,
+                    textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                        .testTag("video_quick_inspiration_dropdown")
+                )
+                ExposedDropdownMenu(
+                    expanded = videoQuickPromptExpanded,
+                    onDismissRequest = { videoQuickPromptExpanded = false },
+                    shape = ThemedDropdownDefaults.MenuShape,
+                    containerColor = ThemedDropdownDefaults.containerColor(),
+                    tonalElevation = 0.dp,
+                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
+                    border = ThemedDropdownDefaults.border()
+                ) {
+                    shuffledQuickPrompts.forEach { text ->
+                        val isSelected = prompt == text
+                        DropdownMenuItem(
+                            modifier = ThemedDropdownDefaults.itemModifier(isSelected),
+                            colors = ThemedDropdownDefaults.itemColors(isSelected),
+                            text = {
+                                Text(
+                                    text = text,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    ),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            onClick = {
+                                onPromptChange(text)
+                                videoQuickPromptExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
