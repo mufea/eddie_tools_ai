@@ -381,6 +381,33 @@ class FirestoreSyncRepository(
         }
     }
 
+    suspend fun deleteMessage(messageId: String): Result<Unit> =
+        deleteDocument("messages", messageId)
+
+    suspend fun deleteMessagesByIds(messageIds: List<String>): Result<Unit> {
+        val validIds = messageIds.filter { isValidDocId(it) }.distinct()
+        if (validIds.isEmpty()) return Result.success(Unit)
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/messages"
+        return try {
+            val uid = requireUserId()
+            val colRef = db.collection("users").document(uid).collection("messages")
+            docPath = colRef.path
+            for (chunk in validIds.chunked(450)) {
+                val batch = db.batch()
+                chunk.forEach { msgId ->
+                    batch.delete(colRef.document(msgId))
+                }
+                batch.commit().await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docPath)
+            Result.failure(e)
+        }
+    }
+
     suspend fun saveGeneratedImage(
         id: String,
         prompt: String,

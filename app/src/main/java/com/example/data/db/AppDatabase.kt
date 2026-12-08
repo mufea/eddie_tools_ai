@@ -12,7 +12,14 @@ data class ChatSessionEntity(
     val title: String,
     val timestamp: Long = System.currentTimeMillis(),
     val modelValue: String = "openai",
-    val userEmail: String? = null
+    val userEmail: String? = null,
+    val isPinned: Boolean = false
+)
+
+data class ChatMessageSearchHit(
+    val sessionId: String,
+    val text: String,
+    val timestamp: Long
 )
 
 @Entity(
@@ -99,10 +106,10 @@ data class TokenUsageEntity(
 
 @Dao
 interface ChatDao {
-    @Query("SELECT * FROM chat_sessions ORDER BY timestamp DESC")
+    @Query("SELECT * FROM chat_sessions ORDER BY isPinned DESC, timestamp DESC")
     fun getAllSessions(): Flow<List<ChatSessionEntity>>
 
-    @Query("SELECT * FROM chat_sessions WHERE userEmail = :email ORDER BY timestamp DESC")
+    @Query("SELECT * FROM chat_sessions WHERE userEmail = :email ORDER BY isPinned DESC, timestamp DESC")
     fun getSessionsForUser(email: String): Flow<List<ChatSessionEntity>>
 
     // Use Upsert so session updates do not trigger DELETE + CASCADE on chat_messages
@@ -112,11 +119,38 @@ interface ChatDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSessionIfAbsent(session: ChatSessionEntity)
 
+    @Query("UPDATE chat_sessions SET isPinned = :isPinned WHERE id = :sessionId")
+    suspend fun updateSessionPinned(sessionId: String, isPinned: Boolean)
+
     @Query("DELETE FROM chat_sessions WHERE id = :sessionId")
     suspend fun deleteSessionById(sessionId: String)
 
     @Query("SELECT * FROM chat_messages WHERE sessionId = :sessionId ORDER BY timestamp ASC")
     fun getMessagesForSession(sessionId: String): Flow<List<ChatMessageEntity>>
+
+    @Query(
+        """
+        SELECT m.sessionId AS sessionId, m.text AS text, m.timestamp AS timestamp
+        FROM chat_messages m
+        INNER JOIN chat_sessions s ON s.id = m.sessionId
+        WHERE LOWER(m.text) LIKE '%' || LOWER(:query) || '%'
+        ORDER BY m.timestamp DESC
+        LIMIT 60
+        """
+    )
+    suspend fun searchMessagesByContent(query: String): List<ChatMessageSearchHit>
+
+    @Query(
+        """
+        SELECT m.sessionId AS sessionId, m.text AS text, m.timestamp AS timestamp
+        FROM chat_messages m
+        INNER JOIN chat_sessions s ON s.id = m.sessionId
+        WHERE s.userEmail = :email AND LOWER(m.text) LIKE '%' || LOWER(:query) || '%'
+        ORDER BY m.timestamp DESC
+        LIMIT 60
+        """
+    )
+    suspend fun searchMessagesByContentForUser(email: String, query: String): List<ChatMessageSearchHit>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessageInternal(message: ChatMessageEntity)
@@ -136,6 +170,15 @@ interface ChatDao {
 
     @Query("UPDATE chat_messages SET isBookmarked = :isBookmarked WHERE id = :messageId")
     suspend fun updateMessageBookmark(messageId: String, isBookmarked: Boolean)
+
+    @Query("UPDATE chat_messages SET text = :newText WHERE id = :messageId")
+    suspend fun updateMessageText(messageId: String, newText: String)
+
+    @Query("DELETE FROM chat_messages WHERE id = :messageId")
+    suspend fun deleteMessageById(messageId: String)
+
+    @Query("DELETE FROM chat_messages WHERE id IN (:messageIds)")
+    suspend fun deleteMessagesByIds(messageIds: List<String>)
 
     @Query("SELECT * FROM chat_messages WHERE isBookmarked = 1 ORDER BY timestamp DESC")
     fun getBookmarkedMessages(): Flow<List<ChatMessageEntity>>
@@ -225,7 +268,7 @@ interface ChatDao {
         UserMemoryEntity::class,
         TokenUsageEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -238,6 +281,12 @@ abstract class AppDatabase : RoomDatabase() {
         private val MIGRATION_9_10 = object : androidx.room.migration.Migration(9, 10) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE generated_music ADD COLUMN model TEXT NOT NULL DEFAULT 'Unknown'")
+            }
+        }
+
+        private val MIGRATION_10_11 = object : androidx.room.migration.Migration(10, 11) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE chat_sessions ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0")
             }
         }
 
@@ -256,7 +305,7 @@ abstract class AppDatabase : RoomDatabase() {
                         AppDatabase::class.java,
                         "ai_chat_database"
                     )
-                    .addMigrations(MIGRATION_9_10)
+                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11)
                     .allowMainThreadQueries()
                     .fallbackToDestructiveMigration()
                     .build()
@@ -269,7 +318,7 @@ abstract class AppDatabase : RoomDatabase() {
                             AppDatabase::class.java,
                             "ai_chat_database"
                         )
-                        .addMigrations(MIGRATION_9_10)
+                        .addMigrations(MIGRATION_9_10, MIGRATION_10_11)
                         .allowMainThreadQueries()
                         .fallbackToDestructiveMigration()
                         .build()

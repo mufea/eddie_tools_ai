@@ -236,6 +236,7 @@ data class AppStrings(
     val files: String,
     val imageEngine: String,
     val searchingGoogleRealtime: String,
+    val readingWebsiteContent: String,
     val actionAutomationTitle: String,
     val openEmailDraft: String,
     val sendToWhatsApp: String,
@@ -367,7 +368,39 @@ data class AppStrings(
     val renderingMasterpiece: String,
     val synthesizingCanvas: String,
     val aiDrawingLines: String,
-    val thinkingLabel: String
+    val thinkingLabel: String,
+
+    // Message Actions & Rich Markdown
+    val edit: String,
+    val regenerate: String,
+    val regenerateSameModel: String,
+    val regenerateSwitchModel: String,
+    val editMessageTitle: String,
+    val saveAndResend: String,
+    val copyCode: String,
+    val codeCopied: String,
+    val liveWebSearchFoundFormat: String,
+    val liveWebSearchUnavailable: String,
+
+    // Follow-up Chips, Prompt Templates, Export, Pin & Multi-Image
+    val promptTemplates: String,
+    val promptTemplatesSubtitle: String,
+    val followUpSummarize: String,
+    val followUpExample: String,
+    val followUpTranslateEn: String,
+    val followUpExplainCode: String,
+    val exportChat: String,
+    val exportChatTitle: String,
+    val exportChatSubtitle: String,
+    val exportSaveDownloads: String,
+    val exportShareFile: String,
+    val exportSuccessFormat: String,
+    val pinChat: String,
+    val unpinChat: String,
+    val pinnedSectionLabel: String,
+    val messageMatchLabel: String,
+    val multiImagesReadyFormat: String,
+    val addMorePhotos: String
 )
 
 val LocalAppStrings = staticCompositionLocalOf { EnglishAppStrings }

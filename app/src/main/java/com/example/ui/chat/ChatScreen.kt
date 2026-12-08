@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Delete
@@ -190,6 +191,10 @@ fun ChatScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAddModelDialog by remember { mutableStateOf(false) }
+    var showPromptTemplatesSheet by remember { mutableStateOf(false) }
+    var showExportChatDialog by remember { mutableStateOf(false) }
+    var editingMessageId by remember { mutableStateOf<String?>(null) }
+    var editingMessageDraft by remember { mutableStateOf("") }
     var historyPage by remember { mutableStateOf(0) }
 
     // TTS Engine Setup
@@ -339,15 +344,22 @@ fun ChatScreen(
     }
 
     val chatGalleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            val fileName = getFileName(context, uri)
-            val bitmap = decodeSampledBitmapFromUri(context, uri, 1024, 1024)
-            if (bitmap != null) {
-                viewModel.attachImageToChat(bitmap, fileName)
-            } else {
-                Toast.makeText(context, "Failed to load selected image.", Toast.LENGTH_SHORT).show()
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 4)
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            scope.launch(Dispatchers.IO) {
+                val decodedItems = uris.take(4).mapNotNull { uri ->
+                    val fileName = getFileName(context, uri)
+                    val bitmap = decodeSampledBitmapFromUri(context, uri, 1024, 1024)
+                    if (bitmap != null) bitmap to fileName else null
+                }
+                withContext(Dispatchers.Main) {
+                    if (decodedItems.isNotEmpty()) {
+                        viewModel.attachMultipleImagesToChat(decodedItems)
+                    } else {
+                        Toast.makeText(context, "Failed to load selected image(s).", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
         }
     }
@@ -444,6 +456,12 @@ fun ChatScreen(
                 onDeleteSession = { sessionId ->
                     viewModel.deleteSession(sessionId)
                 },
+                onTogglePinSession = { sessionId ->
+                    viewModel.togglePinSession(sessionId)
+                },
+                onSearchQueryChange = { query ->
+                    viewModel.searchChatMessages(query)
+                },
                 onOpenInstructions = { showInstructionDialog = true },
                 onOpenMemories = { showMemoriesDialog = true },
                 onOpenBookmarks = { showBookmarksDialog = true },
@@ -517,7 +535,9 @@ fun ChatScreen(
                     onOpenAddModelDialog = { showAddModelDialog = true },
                     onBackToChat = { activeTab = "chat" },
                     isRefreshingModels = uiState.isRefreshingModels,
-                    onRefreshModels = { viewModel.fetchDynamicModelsFromProxy() }
+                    onRefreshModels = { viewModel.fetchDynamicModelsFromProxy() },
+                    canExportChat = uiState.messages.isNotEmpty(),
+                    onExportChatClick = { showExportChatDialog = true }
                 )
             }
         ) { paddingValues ->
@@ -549,9 +569,15 @@ fun ChatScreen(
                             onSelectPreset = { presetText ->
                                 inputText = presetText
                             },
+                            onOpenTemplatesClick = {
+                                showPromptTemplatesSheet = true
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     } else {
+                        val switchableModels = remember(uiState.availableModels, uiState.customModels) {
+                            (uiState.availableModels + uiState.customModels).distinctBy { it.apiValue }
+                        }
                         LazyColumn(
                             state = listState,
                             modifier = Modifier
@@ -561,7 +587,7 @@ fun ChatScreen(
                             contentPadding = PaddingValues(vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            itemsIndexed(uiState.messages) { index, message ->
+                            itemsIndexed(uiState.messages, key = { _, item -> item.id }) { index, message ->
                                 val precedingUserText = remember(index, uiState.messages) {
                                     if (message.role == Role.USER) {
                                         message.text
@@ -575,6 +601,9 @@ fun ChatScreen(
                                 ChatMessageBubble(
                                     message = message,
                                     isSpeaking = currentlySpeakingMessageId == message.id,
+                                    selectedModel = uiState.selectedModel,
+                                    switchableModels = switchableModels,
+                                    isBusy = uiState.isLoading || uiState.isReadingAttachment,
                                     onSpeakClick = { speakText(message.id, message.text, precedingUserText) },
                                     onCopyClick = { copyToClipboard(message.text) },
                                     onShareClick = { shareMessage(message.text) },
@@ -583,14 +612,87 @@ fun ChatScreen(
                                         viewModel.toggleBookmark(message.id, newBookmarkState)
                                         val feedbackMsg = if (newBookmarkState) strings.messageSavedBookmark else strings.messageRemovedBookmark
                                         Toast.makeText(context, feedbackMsg, Toast.LENGTH_SHORT).show()
-                                    }
+                                    },
+                                    onEditClick = if (message.role == Role.USER) {
+                                        {
+                                            val raw = message.text.trim()
+                                            val editableText = if (
+                                                (raw.startsWith("[Image:") || raw.startsWith("[Images (") || raw.startsWith("[File:")) &&
+                                                raw.contains("\n")
+                                            ) {
+                                                raw.substringAfter("\n").trim()
+                                            } else {
+                                                raw
+                                            }
+                                            editingMessageId = message.id
+                                            editingMessageDraft = editableText
+                                        }
+                                    } else null,
+                                    onRegenerateClick = if (message.role == Role.MODEL) {
+                                        { overrideModel ->
+                                            viewModel.regenerateResponse(message.id, overrideModel)
+                                        }
+                                    } else null
                                 )
+                                if (index == uiState.messages.lastIndex &&
+                                    message.role == Role.MODEL &&
+                                    !uiState.isLoading &&
+                                    !message.text.contains("[IMAGE_URL]")
+                                ) {
+                                    FollowUpSuggestionsBar(
+                                        latestModelText = message.text,
+                                        onChipClick = { followUp ->
+                                            viewModel.sendMessage(followUp)
+                                        }
+                                    )
+                                }
                             }
 
                             if (uiState.isLoading) {
                                 item {
                                     TypingIndicator(uiState = uiState)
                                 }
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = uiState.isReadingUrl,
+                        enter = fadeIn() + slideInVertically(initialOffsetY = { 10 }),
+                        exit = fadeOut() + slideOutVertically(targetOffsetY = { 10 })
+                    ) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .testTag("reading_website_banner"),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                            ),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = if (uiState.readingUrlTarget.isNotBlank()) {
+                                        "${strings.readingWebsiteContent} (${uiState.readingUrlTarget})"
+                                    } else {
+                                        strings.readingWebsiteContent
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -771,11 +873,13 @@ fun ChatScreen(
                         },
                         attachedImageBitmap = uiState.pendingAttachmentBitmap,
                         attachedImageLabel = uiState.pendingAttachmentLabel,
+                        attachedImages = uiState.pendingAttachedImages,
                         attachedFileName = uiState.pendingAttachmentFileName,
                         attachedFileMeta = uiState.pendingAttachmentFileMeta,
                         isReadingAttachment = uiState.isReadingAttachment,
                         attachmentError = uiState.pendingAttachmentError,
                         onClearAttachment = { viewModel.clearChatAttachment() },
+                        onRemoveAttachedImage = { imgId -> viewModel.removeAttachedImage(imgId) },
                         onClearAttachmentError = { viewModel.clearChatAttachmentError() },
                         onCameraClick = {
                             try {
@@ -808,6 +912,9 @@ fun ChatScreen(
                             } catch (e: Exception) {
                                 viewModel.failFileAttachment("Tidak dapat membuka pemilih file di perangkat ini.")
                             }
+                        },
+                        onOpenTemplatesClick = {
+                            showPromptTemplatesSheet = true
                         }
                     )
                 }
@@ -1878,16 +1985,85 @@ fun ChatScreen(
             }
         )
     }
+
+    val activeEditId = editingMessageId
+    if (activeEditId != null) {
+        AlertDialog(
+            onDismissRequest = { editingMessageId = null },
+            title = {
+                Text(
+                    text = strings.editMessageTitle,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = editingMessageDraft,
+                    onValueChange = { editingMessageDraft = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 100.dp, max = 240.dp)
+                        .testTag("edit_message_input"),
+                    maxLines = 8,
+                    shape = RoundedCornerShape(12.dp)
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmedDraft = editingMessageDraft.trim()
+                        if (trimmedDraft.isNotEmpty()) {
+                            viewModel.editUserMessageAndResend(activeEditId, trimmedDraft)
+                            editingMessageId = null
+                        }
+                    },
+                    enabled = editingMessageDraft.trim().isNotEmpty(),
+                    modifier = Modifier.testTag("confirm_edit_resend_button")
+                ) {
+                    Text(strings.saveAndResend)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingMessageId = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
+    }
+
+    if (showPromptTemplatesSheet) {
+        PromptTemplatesSheet(
+            onDismiss = { showPromptTemplatesSheet = false },
+            onSelectTemplate = { templateText ->
+                inputText = templateText
+                showPromptTemplatesSheet = false
+            }
+        )
+    }
+
+    if (showExportChatDialog) {
+        ExportChatDialog(
+            sessionTitle = uiState.currentSession.title,
+            modelName = uiState.selectedModel.displayName,
+            messages = uiState.messages,
+            onDismiss = { showExportChatDialog = false }
+        )
+    }
 }
 
 @Composable
 fun ChatMessageBubble(
     message: ChatMessage,
     isSpeaking: Boolean = false,
+    selectedModel: AiModel? = null,
+    switchableModels: List<AiModel> = emptyList(),
+    isBusy: Boolean = false,
     onSpeakClick: () -> Unit = {},
     onCopyClick: () -> Unit,
     onShareClick: () -> Unit,
-    onBookmarkClick: () -> Unit
+    onBookmarkClick: () -> Unit,
+    onEditClick: (() -> Unit)? = null,
+    onRegenerateClick: ((AiModel?) -> Unit)? = null
 ) {
     val strings = LocalAppStrings.current
     val isUser = message.role == Role.USER
@@ -2100,6 +2276,26 @@ fun ChatMessageBubble(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (onEditClick != null) {
+                    TextButton(
+                        onClick = onEditClick,
+                        enabled = !isBusy,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier
+                            .height(28.dp)
+                            .testTag("edit_message_button")
+                    ) {
+                        Text(
+                            text = strings.edit,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isBusy) {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
                 TextButton(
                     onClick = onCopyClick,
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
@@ -2124,13 +2320,119 @@ fun ChatMessageBubble(
                 }
             }
         } else {
+            var showRegenerateMenu by remember { mutableStateOf(false) }
+            val alternativeModels = remember(switchableModels, selectedModel) {
+                switchableModels.filter { it.apiValue != selectedModel?.apiValue }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(top = 2.dp, start = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (onRegenerateClick != null) {
+                    Box {
+                        TextButton(
+                            onClick = { showRegenerateMenu = true },
+                            enabled = !isBusy,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier
+                                .height(30.dp)
+                                .testTag("regenerate_message_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = strings.regenerate,
+                                modifier = Modifier.size(13.dp),
+                                tint = if (isBusy) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = strings.regenerate,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (isBusy) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                }
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showRegenerateMenu,
+                            onDismissRequest = { showRegenerateMenu = false },
+                            modifier = Modifier.widthIn(min = 230.dp, max = 300.dp)
+                        ) {
+                            val currentModelLabel = selectedModel?.displayName ?: "Current"
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = strings.regenerateSameModel.replace("{model}", currentModelLabel),
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                },
+                                onClick = {
+                                    showRegenerateMenu = false
+                                    onRegenerateClick(null)
+                                },
+                                modifier = Modifier.testTag("regenerate_same_model_item")
+                            )
+
+                            if (alternativeModels.isNotEmpty()) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(vertical = 4.dp),
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                                )
+                                Text(
+                                    text = strings.regenerateSwitchModel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                )
+                                alternativeModels.take(12).forEach { modelOption ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = modelOption.displayName,
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = modelOption.provider,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            showRegenerateMenu = false
+                                            onRegenerateClick(modelOption)
+                                        },
+                                        modifier = Modifier.testTag("regenerate_model_${modelOption.apiValue}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 TextButton(
                     onClick = onCopyClick,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
@@ -3029,33 +3331,8 @@ fun MarkdownText(
     color: Color = Color.Unspecified,
     style: TextStyle = MaterialTheme.typography.bodyLarge
 ) {
-    val parts = text.split("(?<=\\*\\*)|(?=\\*\\*)|(?<=`)|(?=`)".toRegex())
-    val annotatedString = buildAnnotatedString {
-        var isBold = false
-        var isCode = false
-        for (part in parts) {
-            when (part) {
-                "**" -> if (!isCode) isBold = !isBold else append(part)
-                "`" -> isCode = !isCode
-                else -> when {
-                    isCode -> withStyle(
-                        style = SpanStyle(
-                            fontFamily = JetBrainsMonoFontFamily,
-                            fontWeight = FontWeight.Medium
-                        )
-                    ) {
-                        append(part)
-                    }
-                    isBold -> withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
-                        append(part)
-                    }
-                    else -> append(part)
-                }
-            }
-        }
-    }
-    Text(
-        text = annotatedString,
+    RichMarkdownContent(
+        text = text,
         modifier = modifier,
         color = color,
         style = style

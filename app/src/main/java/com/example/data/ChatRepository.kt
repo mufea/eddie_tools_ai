@@ -902,11 +902,33 @@ class ChatRepository {
         providerKeys: Map<String, String> = emptyMap(),
         providerUrls: Map<String, String> = emptyMap()
     ): String {
+        return sendMultiVisionRequest(
+            bitmaps = listOf(bitmap),
+            prompt = prompt,
+            provider = provider,
+            model = model,
+            providerKeys = providerKeys,
+            providerUrls = providerUrls
+        )
+    }
+
+    suspend fun sendMultiVisionRequest(
+        bitmaps: List<android.graphics.Bitmap>,
+        prompt: String,
+        provider: String = "OpenAI",
+        model: String = "gpt-4o-mini",
+        providerKeys: Map<String, String> = emptyMap(),
+        providerUrls: Map<String, String> = emptyMap()
+    ): String {
+        if (bitmaps.isEmpty()) return "No images provided for analysis."
         return withContext(Dispatchers.IO) {
-            // Convert Bitmap to Base64
-            val outputStream = java.io.ByteArrayOutputStream()
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, outputStream)
-            val base64Data = android.util.Base64.encodeToString(outputStream.toByteArray(), android.util.Base64.NO_WRAP)
+            val quality = if (bitmaps.size > 1) 72 else 80
+            val encodedImages = bitmaps.take(4).map { bmp ->
+                val scaled = scaleBitmapIfNeeded(bmp, if (bitmaps.size > 1) 896 else 1024)
+                val outputStream = java.io.ByteArrayOutputStream()
+                scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, outputStream)
+                android.util.Base64.encodeToString(outputStream.toByteArray(), android.util.Base64.NO_WRAP)
+            }
 
             val normalizedProvider = when (val raw = provider.lowercase().trim().ifBlank { "openai" }) {
                 "google" -> "gemini"
@@ -938,7 +960,14 @@ class ChatRepository {
                     val messagesArray = JSONArray().apply {
                         put(JSONObject().apply {
                             put("role", "system")
-                            put("content", "You are an expert AI Vision & Image Analyzer. Analyze images thoroughly and answer accurately.")
+                            put(
+                                "content",
+                                if (encodedImages.size > 1) {
+                                    "You are an expert AI Vision & Multi-Image Analyzer. Compare, synthesize, and extract details across all ${encodedImages.size} attached images accurately."
+                                } else {
+                                    "You are an expert AI Vision & Image Analyzer. Analyze images thoroughly and answer accurately."
+                                }
+                            )
                         })
                         put(JSONObject().apply {
                             put("role", "user")
@@ -947,12 +976,14 @@ class ChatRepository {
                                     put("type", "text")
                                     put("text", prompt)
                                 })
-                                put(JSONObject().apply {
-                                    put("type", "image_url")
-                                    put("image_url", JSONObject().apply {
-                                        put("url", "data:image/jpeg;base64,$base64Data")
+                                encodedImages.forEach { base64Data ->
+                                    put(JSONObject().apply {
+                                        put("type", "image_url")
+                                        put("image_url", JSONObject().apply {
+                                            put("url", "data:image/jpeg;base64,$base64Data")
+                                        })
                                     })
-                                })
+                                }
                             }
                             put("content", contentArray)
                         })
@@ -1006,6 +1037,19 @@ class ChatRepository {
                 "Error Vision Proxy API: ${BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), customUrl)}"
             }
         }
+    }
+
+    private fun scaleBitmapIfNeeded(
+        bitmap: android.graphics.Bitmap,
+        maxDimension: Int
+    ): android.graphics.Bitmap {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w <= maxDimension && h <= maxDimension) return bitmap
+        val ratio = minOf(maxDimension.toFloat() / w, maxDimension.toFloat() / h)
+        val newW = (w * ratio).toInt().coerceAtLeast(1)
+        val newH = (h * ratio).toInt().coerceAtLeast(1)
+        return android.graphics.Bitmap.createScaledBitmap(bitmap, newW, newH, true)
     }
 
     suspend fun generateOpenAiImage(

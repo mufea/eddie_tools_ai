@@ -1,94 +1,387 @@
 package com.example.data
 
+import com.example.data.BackendProxyClient.withProxyAuth
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.URLDecoder
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 data class SearchSnippet(
     val title: String,
     val link: String,
     val snippet: String,
     val source: String,
-    val date: String = "May 30, 2026"
+    val date: String = WebSearchService.todayDisplayDate()
 )
 
 object WebSearchService {
-    fun search(query: String): List<SearchSnippet> {
-        val q = query.lowercase().trim()
-        val results = mutableListOf<SearchSnippet>()
 
-        if (q.contains("stock") || q.contains("share") || q.contains("market") || q.contains("nasdaq") || q.contains("sp500") || q.contains("finance")) {
-            results.add(SearchSnippet(
-                title = "Global Market Wrap - Financials & Tech Sector Momentum",
-                link = "https://www.reuters.com/markets/2026-05-30-global-market-wrap",
-                snippet = "On Saturday, May 30, 2026, major equity indices closed higher (+0.45%) supported by steady banking earnings and industrial rebounds following strong first-quarter revenue guidance.",
-                source = "Reuters Markets"
-            ))
-            results.add(SearchSnippet(
-                title = "Live Equity Quotes & Real-Time Market Exchange Summary",
-                link = "https://www.wsj.com/market-data/stocks",
-                snippet = "Latest stock snapshot as of May 30, 2026: Blue-chip banking, telecom, and digital infrastructure equities recorded steady institutional accumulation throughout the final trading session.",
-                source = "Wall Street Journal"
-            ))
-            results.add(SearchSnippet(
-                title = "S&P 500 and Global Tech Equities Rise on AI Infrastructure Demand",
-                link = "https://www.bloomberg.com/news/stocks/2026-05-30-wallscreen",
-                snippet = "The S&P 500 gained 0.8% to reach a fresh high driven by leading AI semiconductor stocks. Analysts note capital expenditure on AI infrastructure continues accelerating through mid-2026.",
-                source = "Bloomberg Tech"
-            ))
-        } else if (q.contains("score") || q.contains("football") || q.contains("soccer") || q.contains("match") || q.contains("league") || q.contains("madrid") || q.contains("barca") || q.contains("sports")) {
-            results.add(SearchSnippet(
-                title = "Weekend Football Results: Real Madrid & Barcelona Secure Narrow Wins",
-                link = "https://www.espn.com/soccer/results-may-30-2026",
-                snippet = "May 30, 2026: Real Madrid edged out a tight 2-1 victory at the Santiago Bernabeu, followed by a 1-0 win for Barcelona over Atletico Madrid thanks to a decisive second-half strike.",
-                source = "ESPN Soccer"
-            ))
-            results.add(SearchSnippet(
-                title = "Premier League Standings & Manchester United Match Recap",
-                link = "https://www.bbc.com/sport/football/tables-may-2026",
-                snippet = "Latest sports update: Manchester United climbed into the top 4 after a crucial 3-2 triumph as the title race between Manchester City and Arsenal intensifies in the closing weeks.",
-                source = "BBC Sport"
-            ))
-        } else if (q.contains("weather") || q.contains("rain") || q.contains("forecast") || q.contains("temperature") || q.contains("climate")) {
-            results.add(SearchSnippet(
-                title = "Daily Regional Weather Forecast & Meteorological Advisory",
-                link = "https://weather.gov/forecast-may-30-2026",
-                snippet = "Meteorological agencies report partly sunny morning skies on Saturday, May 30, 2026 with temperatures between 26°C and 33°C, with possible light afternoon showers and scattered storms.",
-                source = "National Weather Service"
-            ))
-            results.add(SearchSnippet(
-                title = "Global Temperature Conditions & Current Atmospheric Trends",
-                link = "https://weather.com/weather/today",
-                snippet = "Average humidity sits near 75% with gentle southeast winds around 15 km/h. Clear warm sunshine around 34°C is expected in coastal hubs while inland valleys see localized showers.",
-                source = "Weather Channel"
-            ))
-        } else if (q.contains("news") || q.contains("politics") || q.contains("president") || q.contains("policy") || q.contains("economy")) {
-            results.add(SearchSnippet(
-                title = "Top Headlines Today: Sustainable Smart-City Infrastructure Expands",
-                link = "https://apnews.com/article/sustainable-infrastructure-2026",
-                snippet = "May 30, 2026 - Authorities launched the next phase of smart-city digital modernization and sustainable transit expansion to curb emissions through integrated EV fast-charging networks.",
-                source = "Associated Press"
-            ))
-            results.add(SearchSnippet(
-                title = "National Economic Agenda & Q2 2026 Growth Outlook",
-                link = "https://www.ft.com/content/q2-2026-economic-outlook",
-                snippet = "Finance ministers project steady GDP growth around 5.1% for the first half of 2026, supported by expanded digital SME financing and resilient domestic consumer demand.",
-                source = "Financial Times"
-            ))
-        } else {
-            val encodedQuery = try { URLEncoder.encode(query, "UTF-8") } catch (e: Exception) { query }
-            results.add(SearchSnippet(
-                title = "Latest Web Search Results for: '${query}'",
-                link = "https://www.google.com/search?q=$encodedQuery",
-                snippet = "Top real-time web search results for '${query}' as of May 30, 2026. This topic is actively covered across technology publications, industry press releases, and research briefings.",
-                source = "Google Search Index"
-            ))
-            results.add(SearchSnippet(
-                title = "Global Overview & Reference Articles - May 2026",
-                link = "https://wikipedia.org/wiki/$encodedQuery",
-                snippet = "Definitions, latest developments, and comparative analysis for '${query}'. Provides trusted background references including recent case studies, academic research, and practical guides.",
-                source = "Wikipedia"
-            ))
+    private const val MAX_BODY_BYTES = 900_000
+    private const val DEFAULT_USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+
+    private val searchClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(7, TimeUnit.SECONDS)
+        .readTimeout(9, TimeUnit.SECONDS)
+        .writeTimeout(7, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    private val proxySearchClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .writeTimeout(4, TimeUnit.SECONDS)
+        .build()
+
+    fun todayDisplayDate(): String {
+        return try {
+            SimpleDateFormat("MMM dd, yyyy", Locale.US).format(Date())
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    suspend fun search(
+        query: String,
+        proxyBaseUrl: String? = null,
+        maxResults: Int = 5
+    ): List<SearchSnippet> = withContext(Dispatchers.IO) {
+        val cleanQuery = query.trim().replace(Regex("\\s+"), " ").take(300)
+        if (cleanQuery.isBlank()) return@withContext emptyList()
+        val limit = maxResults.coerceIn(1, 10)
+
+        // 1. Optional backend proxy /api/search if configured on proxy server
+        if (!proxyBaseUrl.isNullOrBlank()) {
+            val proxyResults = runCatching {
+                searchViaBackendProxy(cleanQuery, proxyBaseUrl, limit)
+            }.getOrDefault(emptyList())
+            if (proxyResults.isNotEmpty()) {
+                return@withContext proxyResults.take(limit)
+            }
         }
 
+        // 2. Live real-time client search (DuckDuckGo HTML + Lite + Wikipedia factual fallback)
+        coroutineScope {
+            val ddgDeferred = async {
+                runCatching { searchDuckDuckGoHtml(cleanQuery, limit) }.getOrDefault(emptyList())
+            }
+            val wikiDeferred = async {
+                runCatching { searchWikipedia(cleanQuery, 3) }.getOrDefault(emptyList())
+            }
+
+            val ddgResults = ddgDeferred.await()
+            val primaryResults = if (ddgResults.isNotEmpty()) {
+                ddgResults
+            } else {
+                runCatching { searchDuckDuckGoLite(cleanQuery, limit) }.getOrDefault(emptyList())
+            }
+            val wikiResults = wikiDeferred.await()
+
+            val merged = LinkedHashMap<String, SearchSnippet>()
+            (primaryResults + wikiResults).forEach { item ->
+                val normalizedKey = item.link.trim().lowercase(Locale.ROOT)
+                if (normalizedKey.isNotBlank() && !merged.containsKey(normalizedKey)) {
+                    merged[normalizedKey] = item
+                }
+            }
+            merged.values.take(limit)
+        }
+    }
+
+    private suspend fun searchViaBackendProxy(
+        query: String,
+        proxyBaseUrl: String,
+        limit: Int
+    ): List<SearchSnippet> {
+        val endpoint = BackendProxyClient.resolveEndpoint(proxyBaseUrl, "/api/search")
+        val firebaseToken = BackendProxyClient.getFirebaseIdToken()
+        val payload = JSONObject().apply {
+            put("query", query)
+            put("q", query)
+            put("maxResults", limit)
+        }.toString()
+
+        val request = Request.Builder()
+            .url(endpoint)
+            .withProxyAuth("Bearer", firebaseToken)
+            .header("Accept", "application/json")
+            .post(payload.toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull()))
+            .build()
+
+        proxySearchClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            val body = readBoundedBody(response)
+            if (body.isBlank()) return emptyList()
+
+            val root = runCatching { JSONObject(body) }.getOrNull() ?: return emptyList()
+            val array: JSONArray = root.optJSONArray("results")
+                ?: root.optJSONArray("items")
+                ?: root.optJSONArray("organic")
+                ?: root.optJSONArray("data")
+                ?: return emptyList()
+
+            val dateLabel = todayDisplayDate()
+            val list = mutableListOf<SearchSnippet>()
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                val title = cleanText(obj.optString("title"))
+                val rawUrl = (obj.optString("url").ifBlank { obj.optString("link") }).trim()
+                val snippet = cleanText(
+                    obj.optString("snippet")
+                        .ifBlank { obj.optString("content") }
+                        .ifBlank { obj.optString("description") }
+                )
+                val validUrl = rawUrl.toHttpUrlOrNull()?.takeIf { it.scheme == "http" || it.scheme == "https" }
+                    ?: continue
+                if (title.isBlank() && snippet.isBlank()) continue
+                val source = obj.optString("source").trim().ifBlank { validUrl.host }
+                val date = obj.optString("date").trim().ifBlank { dateLabel }
+                list.add(
+                    SearchSnippet(
+                        title = title.ifBlank { validUrl.host },
+                        link = validUrl.toString(),
+                        snippet = snippet.ifBlank { title },
+                        source = source,
+                        date = date
+                    )
+                )
+            }
+            return list.take(limit)
+        }
+    }
+
+    private fun searchDuckDuckGoHtml(query: String, limit: Int): List<SearchSnippet> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = "https://html.duckduckgo.com/html/?q=$encoded"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", DEFAULT_USER_AGENT)
+            .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
+            .header("Accept-Language", "en-US,en;q=0.9,id;q=0.8")
+            .get()
+            .build()
+
+        val html = searchClient.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) return emptyList()
+            readBoundedBody(resp)
+        }
+        if (html.isBlank()) return emptyList()
+
+        val linkRegex = Regex(
+            """<a[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+        val snippetRegex = Regex(
+            """<(?:a|div)[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>(.*?)</(?:a|div)>""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+
+        val linkMatches = linkRegex.findAll(html).toList()
+        if (linkMatches.isEmpty()) return emptyList()
+
+        val today = todayDisplayDate()
+        val results = mutableListOf<SearchSnippet>()
+        for (idx in linkMatches.indices) {
+            val match = linkMatches[idx]
+            val nextStart = if (idx + 1 < linkMatches.size) linkMatches[idx + 1].range.first else html.length
+            val chunk = html.substring(match.range.first, minOf(nextStart, match.range.first + 4500))
+
+            val resolvedUrl = resolveDuckDuckGoHref(match.groupValues[1]) ?: continue
+            val host = resolvedUrl.toHttpUrlOrNull()?.host?.removePrefix("www.") ?: continue
+            val title = cleanText(stripHtml(match.groupValues[2]))
+            val snippetHtml = snippetRegex.find(chunk)?.groupValues?.getOrNull(1).orEmpty()
+            val snippet = cleanText(stripHtml(snippetHtml))
+
+            if (title.isBlank() || (snippet.isBlank() && title.length < 4)) continue
+            results.add(
+                SearchSnippet(
+                    title = title.take(180),
+                    link = resolvedUrl,
+                    snippet = snippet.ifBlank { title }.take(500),
+                    source = host,
+                    date = today
+                )
+            )
+            if (results.size >= limit) break
+        }
         return results
+    }
+
+    private fun searchDuckDuckGoLite(query: String, limit: Int): List<SearchSnippet> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = "https://lite.duckduckgo.com/lite/?q=$encoded"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", DEFAULT_USER_AGENT)
+            .header("Accept", "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
+            .get()
+            .build()
+
+        val html = searchClient.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) return emptyList()
+            readBoundedBody(resp)
+        }
+        if (html.isBlank()) return emptyList()
+
+        val linkRegex = Regex(
+            """<a[^>]*href=["']([^"']+)["'][^>]*class=["'][^"']*result-link[^"']*["'][^>]*>(.*?)</a>|<a[^>]*class=["'][^"']*result-link[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+        val snippetRegex = Regex(
+            """<td[^>]*class=["'][^"']*result-snippet[^"']*["'][^>]*>(.*?)</td>""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        )
+
+        val linkMatches = linkRegex.findAll(html).toList()
+        if (linkMatches.isEmpty()) return emptyList()
+
+        val today = todayDisplayDate()
+        val results = mutableListOf<SearchSnippet>()
+        for (idx in linkMatches.indices) {
+            val match = linkMatches[idx]
+            val rawHref = match.groupValues[1].ifBlank { match.groupValues[3] }
+            val rawTitle = match.groupValues[2].ifBlank { match.groupValues[4] }
+            val nextStart = if (idx + 1 < linkMatches.size) linkMatches[idx + 1].range.first else html.length
+            val chunk = html.substring(match.range.first, minOf(nextStart, match.range.first + 4500))
+
+            val resolvedUrl = resolveDuckDuckGoHref(rawHref) ?: continue
+            val host = resolvedUrl.toHttpUrlOrNull()?.host?.removePrefix("www.") ?: continue
+            val title = cleanText(stripHtml(rawTitle))
+            val snippetHtml = snippetRegex.find(chunk)?.groupValues?.getOrNull(1).orEmpty()
+            val snippet = cleanText(stripHtml(snippetHtml))
+            if (title.isBlank()) continue
+
+            results.add(
+                SearchSnippet(
+                    title = title.take(180),
+                    link = resolvedUrl,
+                    snippet = snippet.ifBlank { title }.take(500),
+                    source = host,
+                    date = today
+                )
+            )
+            if (results.size >= limit) break
+        }
+        return results
+    }
+
+    private fun searchWikipedia(query: String, limit: Int): List<SearchSnippet> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url =
+            "https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&utf8=1&srlimit=$limit&srsearch=$encoded"
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "ProfEddieAI/1.0 (Android)")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+
+        val jsonStr = searchClient.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) return emptyList()
+            readBoundedBody(resp)
+        }
+        if (jsonStr.isBlank()) return emptyList()
+
+        val root = runCatching { JSONObject(jsonStr) }.getOrNull() ?: return emptyList()
+        val items = root.optJSONObject("query")?.optJSONArray("search") ?: return emptyList()
+        val today = todayDisplayDate()
+        val results = mutableListOf<SearchSnippet>()
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            val title = cleanText(item.optString("title"))
+            val snippet = cleanText(stripHtml(item.optString("snippet")))
+            if (title.isBlank()) continue
+            val slug = URLEncoder.encode(title.replace(' ', '_'), "UTF-8")
+            results.add(
+                SearchSnippet(
+                    title = title,
+                    link = "https://en.wikipedia.org/wiki/$slug",
+                    snippet = snippet.ifBlank { title },
+                    source = "en.wikipedia.org",
+                    date = today
+                )
+            )
+        }
+        return results
+    }
+
+    private fun resolveDuckDuckGoHref(rawHref: String): String? {
+        var href = decodeHtmlEntities(rawHref).trim()
+        if (href.isBlank()) return null
+        if (href.startsWith("//")) {
+            href = "https:$href"
+        } else if (href.startsWith("/")) {
+            href = "https://duckduckgo.com$href"
+        }
+        val parsed = href.toHttpUrlOrNull() ?: return null
+        val uddg = parsed.queryParameter("uddg")
+        val candidate = if (!uddg.isNullOrBlank()) {
+            runCatching { URLDecoder.decode(uddg, "UTF-8") }.getOrDefault(uddg)
+        } else {
+            href
+        }
+        val finalUrl = candidate.toHttpUrlOrNull() ?: return null
+        if (finalUrl.scheme != "http" && finalUrl.scheme != "https") return null
+        if (finalUrl.host.contains("duckduckgo.com", ignoreCase = true) && finalUrl.encodedPath.startsWith("/y.js")) {
+            return null
+        }
+        return finalUrl.toString()
+    }
+
+    private fun readBoundedBody(response: okhttp3.Response): String {
+        val body = response.body ?: return ""
+        val buffer = ByteArrayOutputStream()
+        body.byteStream().use { input ->
+            val chunk = ByteArray(8192)
+            var total = 0
+            while (total < MAX_BODY_BYTES) {
+                val read = input.read(chunk, 0, minOf(chunk.size, MAX_BODY_BYTES - total))
+                if (read <= 0) break
+                buffer.write(chunk, 0, read)
+                total += read
+            }
+        }
+        val charset = body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+        return String(buffer.toByteArray(), charset)
+    }
+
+    private fun stripHtml(raw: String): String {
+        if (raw.isBlank()) return ""
+        val withoutTags = raw.replace(Regex("<[^>]*>"), " ")
+        return decodeHtmlEntities(withoutTags)
+    }
+
+    private fun decodeHtmlEntities(text: String): String {
+        return text
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&apos;", "'")
+            .replace("&nbsp;", " ")
+            .replace("&#x27;", "'")
+            .replace("&#x2F;", "/")
+            .replace(Regex("""&#(\d+);""")) { m ->
+                m.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: ""
+            }
+    }
+
+    private fun cleanText(text: String): String {
+        return text.replace(Regex("\\s+"), " ").trim()
     }
 }

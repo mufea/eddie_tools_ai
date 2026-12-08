@@ -173,10 +173,17 @@ val defaultTopUpPackages: List<ChatRepository.TopUpPackage> = listOf(
     )
 )
 
+data class ChatAttachedImage(
+    val id: String = UUID.randomUUID().toString(),
+    val bitmap: android.graphics.Bitmap,
+    val label: String
+)
+
 data class ChatSession(
     val id: String = UUID.randomUUID().toString(),
     val title: String = "New Conversation",
-    val messages: List<ChatMessage> = emptyList()
+    val messages: List<ChatMessage> = emptyList(),
+    val isPinned: Boolean = false
 )
 
 data class UserProfile(
@@ -347,6 +354,8 @@ data class ChatUiState(
     val isSearchingWeb: Boolean = false,
     val webSearchQueries: List<String> = emptyList(),
     val webSearchResultsSummary: String = "",
+    val isReadingUrl: Boolean = false,
+    val readingUrlTarget: String = "",
 
     // Smart Memory & Personalization (Rantai Konteks Panjang)
     val userMemories: List<com.example.data.db.UserMemoryEntity> = emptyList(),
@@ -461,14 +470,16 @@ data class ChatUiState(
     val soraDetectAndBlockIp: Boolean = false,
     val soraCharacterIds: String = "",
 
-    // Pending Main Chat Attachment (Camera / Gallery / Files)
+    // Pending Main Chat Attachment (Camera / Multi-Gallery / Files)
     val isReadingAttachment: Boolean = false,
+    val pendingAttachedImages: List<ChatAttachedImage> = emptyList(),
     val pendingAttachmentBitmap: android.graphics.Bitmap? = null,
     val pendingAttachmentLabel: String? = null,
     val pendingAttachmentFileName: String? = null,
     val pendingAttachmentFileContent: String? = null,
     val pendingAttachmentFileMeta: String? = null,
     val pendingAttachmentError: String? = null,
+    val messageSearchSnippets: Map<String, String> = emptyMap(),
 
     // Dynamic Top-Up Packages (synced from backend proxy)
     val topUpPackages: List<ChatRepository.TopUpPackage> = defaultTopUpPackages,
@@ -1066,9 +1077,10 @@ class ChatViewModel(
                                 ChatSession(
                                     id = entity.id,
                                     title = entity.title,
-                                    messages = existingMessages
+                                    messages = existingMessages,
+                                    isPinned = entity.isPinned || isSessionPinnedInPrefs(entity.id)
                                 )
-                            }
+                            }.sortedWith(compareByDescending<ChatSession> { it.isPinned })
 
                             _uiState.update { state ->
                                 val activeSessionId = if (state.currentSessionId.isBlank() || !mappedSessions.any { it.id == state.currentSessionId }) {
@@ -1338,7 +1350,8 @@ class ChatViewModel(
                                     title = doc.title,
                                     timestamp = doc.clientTimestamp,
                                     modelValue = doc.modelValue,
-                                    userEmail = userKey
+                                    userEmail = userKey,
+                                    isPinned = isSessionPinnedInPrefs(doc.id)
                                 )
                             )
                         }
@@ -2057,6 +2070,77 @@ class ChatViewModel(
         }
     }
 
+    private fun isSessionPinnedInPrefs(sessionId: String): Boolean {
+        return try {
+            val prefs = AppContextProvider.context.getSharedPreferences("eddie_prefs", Context.MODE_PRIVATE)
+            prefs.getStringSet("pinned_session_ids", emptySet())?.contains(sessionId) == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun setSessionPinnedInPrefs(sessionId: String, pinned: Boolean) {
+        try {
+            val prefs = AppContextProvider.context.getSharedPreferences("eddie_prefs", Context.MODE_PRIVATE)
+            val current = prefs.getStringSet("pinned_session_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
+            if (pinned) current.add(sessionId) else current.remove(sessionId)
+            prefs.edit().putStringSet("pinned_session_ids", current).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun togglePinSession(sessionId: String) {
+        val currentSession = _uiState.value.sessions.find { it.id == sessionId } ?: return
+        val nextPinned = !currentSession.isPinned
+        setSessionPinnedInPrefs(sessionId, nextPinned)
+        viewModelScope.launch {
+            chatDao.updateSessionPinned(sessionId, nextPinned)
+        }
+    }
+
+    private var messageSearchJob: Job? = null
+
+    fun searchChatMessages(query: String) {
+        messageSearchJob?.cancel()
+        val cleanQuery = query.trim()
+        if (cleanQuery.length < 2) {
+            _uiState.update { it.copy(messageSearchSnippets = emptyMap()) }
+            return
+        }
+        messageSearchJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            delay(180)
+            val hits = try {
+                val email = _uiState.value.currentUserProfile?.email
+                if (email.isNullOrBlank()) {
+                    chatDao.searchMessagesByContent(cleanQuery)
+                } else {
+                    chatDao.searchMessagesByContentForUser(email, cleanQuery)
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+
+            val snippetMap = LinkedHashMap<String, String>()
+            hits.forEach { hit ->
+                if (!snippetMap.containsKey(hit.sessionId)) {
+                    snippetMap[hit.sessionId] = buildSearchSnippet(hit.text, cleanQuery)
+                }
+            }
+            _uiState.update { it.copy(messageSearchSnippets = snippetMap) }
+        }
+    }
+
+    private fun buildSearchSnippet(fullText: String, query: String): String {
+        val singleLine = fullText.replace(Regex("\\s+"), " ").trim()
+        val idx = singleLine.indexOf(query, ignoreCase = true)
+        if (idx == -1) return singleLine.take(90)
+        val start = (idx - 24).coerceAtLeast(0)
+        val end = (idx + query.length + 56).coerceAtMost(singleLine.length)
+        val prefix = if (start > 0) "…" else ""
+        val suffix = if (end < singleLine.length) "…" else ""
+        return "$prefix${singleLine.substring(start, end)}$suffix"
+    }
+
     fun toggleBookmark(messageId: String, isBookmarked: Boolean) {
         viewModelScope.launch {
             chatDao.updateMessageBookmark(messageId, isBookmarked)
@@ -2089,11 +2173,20 @@ class ChatViewModel(
     }
 
     fun attachImageToChat(bitmap: android.graphics.Bitmap, label: String) {
+        attachMultipleImagesToChat(listOf(bitmap to label))
+    }
+
+    fun attachMultipleImagesToChat(items: List<Pair<android.graphics.Bitmap, String>>) {
+        if (items.isEmpty()) return
         _uiState.update { state ->
+            val merged = (state.pendingAttachedImages + items.map { (bmp, lbl) ->
+                ChatAttachedImage(bitmap = bmp, label = lbl)
+            }).take(4)
             state.copy(
                 isReadingAttachment = false,
-                pendingAttachmentBitmap = bitmap,
-                pendingAttachmentLabel = label,
+                pendingAttachedImages = merged,
+                pendingAttachmentBitmap = merged.firstOrNull()?.bitmap,
+                pendingAttachmentLabel = merged.firstOrNull()?.label,
                 pendingAttachmentFileName = null,
                 pendingAttachmentFileContent = null,
                 pendingAttachmentFileMeta = null,
@@ -2102,10 +2195,22 @@ class ChatViewModel(
         }
     }
 
+    fun removeAttachedImage(imageId: String) {
+        _uiState.update { state ->
+            val remaining = state.pendingAttachedImages.filterNot { it.id == imageId }
+            state.copy(
+                pendingAttachedImages = remaining,
+                pendingAttachmentBitmap = remaining.firstOrNull()?.bitmap,
+                pendingAttachmentLabel = remaining.firstOrNull()?.label
+            )
+        }
+    }
+
     fun startReadingFileAttachment(fileName: String) {
         _uiState.update { state ->
             state.copy(
                 isReadingAttachment = true,
+                pendingAttachedImages = emptyList(),
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = fileName,
@@ -2120,6 +2225,7 @@ class ChatViewModel(
         _uiState.update { state ->
             state.copy(
                 isReadingAttachment = false,
+                pendingAttachedImages = emptyList(),
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = fileName,
@@ -2134,6 +2240,7 @@ class ChatViewModel(
         _uiState.update { state ->
             state.copy(
                 isReadingAttachment = false,
+                pendingAttachedImages = emptyList(),
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = null,
@@ -2154,6 +2261,7 @@ class ChatViewModel(
         _uiState.update { state ->
             state.copy(
                 isReadingAttachment = false,
+                pendingAttachedImages = emptyList(),
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = null,
@@ -2167,12 +2275,15 @@ class ChatViewModel(
     fun sendMessage(prompt: String) {
         if (_uiState.value.isReadingAttachment) return
 
-        val attachedBitmap = _uiState.value.pendingAttachmentBitmap
-        val attachedLabel = _uiState.value.pendingAttachmentLabel
+        val attachedImages = _uiState.value.pendingAttachedImages.ifEmpty {
+            val single = _uiState.value.pendingAttachmentBitmap
+            val singleLbl = _uiState.value.pendingAttachmentLabel
+            if (single != null) listOf(ChatAttachedImage(bitmap = single, label = singleLbl ?: "Attached Image")) else emptyList()
+        }
         val attachedFileName = _uiState.value.pendingAttachmentFileName
         val attachedFileContent = _uiState.value.pendingAttachmentFileContent
 
-        if (prompt.isBlank() && attachedBitmap == null && attachedFileName == null) return
+        if (prompt.isBlank() && attachedImages.isEmpty() && attachedFileName == null) return
 
         if (attachedFileName != null && attachedFileContent.isNullOrBlank()) {
             failFileAttachment("Isi file '$attachedFileName' gagal dibaca atau kosong. Silakan pilih ulang file.")
@@ -2180,14 +2291,19 @@ class ChatViewModel(
         }
 
         // Clear pending attachment once submitted
-        if (attachedBitmap != null || attachedFileName != null) {
+        if (attachedImages.isNotEmpty() || attachedFileName != null) {
             clearChatAttachment()
         }
 
         val displayPrompt = when {
-            attachedBitmap != null -> {
-                val tag = "[Image: ${attachedLabel ?: "Attached Image"}]"
+            attachedImages.size == 1 -> {
+                val tag = "[Image: ${attachedImages.first().label}]"
                 if (prompt.isBlank()) "$tag\nAnalyze this image." else "$tag\n$prompt"
+            }
+            attachedImages.size > 1 -> {
+                val labels = attachedImages.joinToString(", ") { it.label }
+                val tag = "[Images (${attachedImages.size}): $labels]"
+                if (prompt.isBlank()) "$tag\nCompare and analyze these ${attachedImages.size} images." else "$tag\n$prompt"
             }
             attachedFileName != null -> {
                 val tag = "[File: $attachedFileName]"
@@ -2393,6 +2509,9 @@ class ChatViewModel(
                     firestoreSync?.upsertSession(sessionId, resolvedTitle, modelVal, ts)
                 }
 
+                // Capture conversation history strictly before this user message so newPrompt is not duplicated
+                val priorMessages = _uiState.value.messages.filterNot { it.id == userItemMessageId }
+
                 // 2. Insert user's query
                 val userMsgTs = System.currentTimeMillis()
                 chatDao.insertMessage(ChatMessageEntity(
@@ -2404,211 +2523,383 @@ class ChatViewModel(
                 ))
                 firestoreSync?.upsertMessage(userItemMessageId, sessionId, "USER", displayPrompt, false, userMsgTs)
 
-                // Set preliminary loading state
-                _uiState.update { state -> state.copy(isLoading = true) }
-
-                // Call API Repository
-                val keysMap = getActiveKeysMap()
-                val urlsMap = getActiveUrlsMap()
-
-                val responseText = if (attachedBitmap != null) {
-                    val visionPrompt = if (prompt.isBlank()) {
-                        "Analyze this image thoroughly and describe what you see."
-                    } else {
-                        prompt
-                    }
-                    val activeProvider = normalizeFeatureProvider(_uiState.value.selectedModel.provider)
-                    val activeModel = _uiState.value.selectedModel.apiValue.ifBlank { "gpt-5-2025-08-07" }
-                    repository.sendVisionRequest(
-                        bitmap = attachedBitmap,
-                        prompt = visionPrompt,
-                        provider = activeProvider,
-                        model = activeModel,
-                        providerKeys = keysMap,
-                        providerUrls = urlsMap
-                    )
-                } else {
-                    // 3. AI Agentic Web Search (Browsing Mandiri) Detection
-                    val cleanLower = prompt.lowercase().trim()
-                    val autoTriggerSearch = cleanLower.contains("search") || cleanLower.contains("browsing") ||
-                            cleanLower.contains("news") || cleanLower.contains("score") ||
-                            cleanLower.contains("weather") || cleanLower.contains("stock") ||
-                            cleanLower.contains("market")
-
-                    val searchActive = _uiState.value.isWebSearchEnabled || autoTriggerSearch
-                    var injectedPrompt = if (attachedFileName != null && attachedFileContent != null) {
-                        val maxChars = 24000
-                        val isTruncated = attachedFileContent.length > maxChars
-                        val truncatedContent = if (isTruncated) {
-                            attachedFileContent.take(maxChars) +
-                                "\n\n[Note: Document content truncated at $maxChars of ${attachedFileContent.length} total characters.]"
-                        } else {
-                            attachedFileContent
-                        }
-                        if (prompt.isBlank()) {
-                            "Please analyze, summarize, and highlight key insights from the attached file '$attachedFileName':\n\n$truncatedContent"
-                        } else {
-                            "Attached File ('$attachedFileName'):\n$truncatedContent\n\nUser Request: $prompt"
-                        }
-                    } else {
-                        prompt
-                    }
-                    var searchSummaryText = ""
-
-                    if (searchActive && prompt.isNotBlank()) {
-                        _uiState.update { state ->
-                            state.copy(
-                                isSearchingWeb = true,
-                                webSearchQueries = state.webSearchQueries + prompt
-                            )
-                        }
-                        delay(1200)
-
-                        val snippets = com.example.data.WebSearchService.search(prompt)
-                        if (snippets.isNotEmpty()) {
-                            searchSummaryText = snippets.joinToString("\n\n") {
-                                "[SOURCE: ${it.source}] - ${it.title} (${it.date})\nLink: ${it.link}\nSummary: ${it.snippet}"
-                            }
-                            injectedPrompt = "Here are the latest real-time Google search results (Today is Saturday, May 30, 2026) for the query '${prompt}':\n\n$searchSummaryText\n\nPlease use the latest data above to respond to the user's questions intelligently and accurately. Please include a brief search reference at the beginning of your response so the user knows you have performed a real-time Google Search exploration!\n\nUser Question: $injectedPrompt"
-                        }
-
-                        _uiState.update { state ->
-                            state.copy(
-                                isSearchingWeb = false,
-                                webSearchResultsSummary = "Successfully found ${snippets.size} search results from Google!"
-                            )
-                        }
-                    }
-
-                    // 4. Smart Memory Context Retrieval (Long-Term Personalization Context)
-                    val memories = _uiState.value.userMemories
-                    val memoryInstruct = if (memories.isNotEmpty()) {
-                        "\n\n[PERSONAL MEMORY SECURE AND PRIVATE THAT YOU REMEMBER ABOUT THE USER]:\n" +
-                        memories.joinToString("\n") { "- ${it.key}: ${it.content}" } +
-                        "\nUse the preferences or details above to respond in a friendly and helpful manner."
-                    } else {
-                        ""
-                    }
-
-                    val appLang = com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode)
-                    val languageInstruct = if (appLang != com.example.ui.i18n.AppLanguage.ENGLISH) {
-                        "\n\n[APP LANGUAGE PREFERENCE]: The user's selected app language is ${appLang.aiInstructionName}. Reply in ${appLang.aiInstructionName} by default unless the user writes in or requests another language."
-                    } else {
-                        ""
-                    }
-
-                    val finalSystemInstruction = _uiState.value.customSystemInstruction + languageInstruct + memoryInstruct
-
-                    // 5. Build prompt history
-                    val history = _uiState.value.messages
-
-                    // Let's call the repository API with the injected search/file payload & extended contextual system instruction
-                    repository.sendMessage(
-                        history = history,
-                        newPrompt = injectedPrompt,
-                        model = _uiState.value.selectedModel.apiValue,
-                        provider = _uiState.value.selectedModel.provider,
-                        customSystemInstruction = finalSystemInstruction,
-                        providerKeys = keysMap,
-                        providerUrls = urlsMap
-                    )
-                }
-
-                val modelItemMessageId = UUID.randomUUID().toString()
-
-                // Calculate and deduct tokens dynamically based on word count of the generated response text
-                var finalResponseText = responseText
-                if (isTokenBased) {
-                    val dynamicCost = calculateTextResponseTokenCost(selectedModel.apiValue, responseText)
-                    if (dynamicCost > 0.0) {
-                        val nextTokens = (_uiState.value.userTokens - dynamicCost).coerceAtLeast(0.0)
-                        _uiState.update { state -> state.copy(userTokens = nextTokens) }
-                        saveTokensToPrefs(nextTokens)
-                        
-                        val wordCount = countWords(responseText)
-                        logTokenUsage(
-                            featureType = "Text Generation",
-                            detail = "Model: ${selectedModel.displayName} ($wordCount words)",
-                            tokenCost = dynamicCost
-                        )
-                    }
-                }
-
-                // 6. Save model's response to Database
-                val modelMsgTs = System.currentTimeMillis()
-                chatDao.insertMessage(ChatMessageEntity(
-                    id = modelItemMessageId,
+                executeTextChatTurn(
                     sessionId = sessionId,
-                    role = "MODEL",
-                    text = finalResponseText,
-                    timestamp = modelMsgTs
-                ))
-                firestoreSync?.upsertMessage(modelItemMessageId, sessionId, "MODEL", finalResponseText, false, modelMsgTs)
-
-                // 7. AI Agentic Task Automation (Action-to-API) Detection
-                val cleanLower = prompt.lowercase().trim()
-                if (cleanLower.contains("email") || cleanLower.contains("letter") || cleanLower.contains("mail")) {
-                    val emailCleanBody = responseText.replace(Regex("<[^>]*>"), "")
-                    val extractedRecipient = if (cleanLower.contains("client")) "client@company.com" else "manager@company.com"
-                    _uiState.update { state ->
-                        state.copy(
-                            activeAutomationType = "EMAIL",
-                            activeAutomationPayload = "subject:Email Draft from Eddie AI|recipient:$extractedRecipient|body:$emailCleanBody",
-                            activeAutomationStatus = "Email draft automation detected! Ready to switch to Gmail."
-                        )
-                    }
-                } else if (cleanLower.contains("whatsapp") || cleanLower.contains(" wa ") || cleanLower.contains("send to wa") || cleanLower.contains("share to wa")) {
-                    val waCleanBody = responseText.replace(Regex("<[^>]*>"), "")
-                    _uiState.update { state ->
-                        state.copy(
-                            activeAutomationType = "WHATSAPP",
-                            activeAutomationPayload = waCleanBody,
-                            activeAutomationStatus = "WhatsApp Share Action Detected! Ready to launch WhatsApp."
-                        )
-                    }
-                }
-
-                // 8. Automatic Memory Extraction in Background
-                extractAndSaveMemoryInBg(prompt)
-
-                // Dismiss Loading
-                _uiState.update { state -> state.copy(isLoading = false) }
+                    prompt = prompt,
+                    conversationHistory = priorMessages,
+                    attachedBitmaps = attachedImages.map { it.bitmap },
+                    attachedFileName = attachedFileName,
+                    attachedFileContent = attachedFileContent
+                )
             } catch (e: Exception) {
-                _uiState.update { state -> state.copy(isLoading = false) }
-                val safeErr = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), _uiState.value.proxyBaseUrl)
-                val errorMsg = "Connection lost or timed out while contacting the server: $safeErr. Please check your internet connection and try again."
-                
-                if (sessionId.isBlank()) {
-                    val newSessionId = UUID.randomUUID().toString()
-                    sessionId = newSessionId
+                handleChatTurnError(sessionId, e)
+            }
+        }
+    }
+
+    fun regenerateResponse(modelMessageId: String, overrideModel: AiModel? = null) {
+        if (_uiState.value.isLoading || _uiState.value.isReadingAttachment) return
+        val sessionId = _uiState.value.currentSessionId
+        if (sessionId.isBlank()) return
+
+        val currentMessages = _uiState.value.messages
+        val targetIndex = currentMessages.indexOfFirst { it.id == modelMessageId }
+        if (targetIndex == -1) return
+
+        val precedingUserIndex = (targetIndex - 1 downTo 0).firstOrNull { idx ->
+            currentMessages[idx].role == Role.USER
+        } ?: return
+
+        if (overrideModel != null) {
+            selectModel(overrideModel)
+        }
+
+        val userMsg = currentMessages[precedingUserIndex]
+        val historyBeforeUser = currentMessages.subList(0, precedingUserIndex).toList()
+        val idsToDelete = currentMessages.subList(targetIndex, currentMessages.size).map { it.id }
+        val replayPrompt = stripAttachmentDisplayPrefix(userMsg.text).ifBlank { userMsg.text }
+
+        viewModelScope.launch {
+            try {
+                if (overrideModel != null) {
+                    val existingSession = _uiState.value.sessions.find { it.id == sessionId }
+                    val ts = System.currentTimeMillis()
+                    val title = existingSession?.title ?: "Conversation"
+                    chatDao.insertSession(
+                        ChatSessionEntity(
+                            id = sessionId,
+                            title = title,
+                            timestamp = ts,
+                            modelValue = overrideModel.apiValue,
+                            userEmail = activeUserScopeKey
+                        )
+                    )
+                    firestoreSync?.upsertSession(sessionId, title, overrideModel.apiValue, ts)
+                }
+
+                if (idsToDelete.isNotEmpty()) {
+                    chatDao.deleteMessagesByIds(idsToDelete)
+                    firestoreSync?.deleteMessagesByIds(idsToDelete)
+                }
+
+                executeTextChatTurn(
+                    sessionId = sessionId,
+                    prompt = replayPrompt,
+                    conversationHistory = historyBeforeUser
+                )
+            } catch (e: Exception) {
+                handleChatTurnError(sessionId, e)
+            }
+        }
+    }
+
+    fun editUserMessageAndResend(userMessageId: String, updatedPrompt: String) {
+        val cleanNewPrompt = updatedPrompt.trim()
+        if (cleanNewPrompt.isBlank() || _uiState.value.isLoading || _uiState.value.isReadingAttachment) return
+        val sessionId = _uiState.value.currentSessionId
+        if (sessionId.isBlank()) return
+
+        val currentMessages = _uiState.value.messages
+        val userIndex = currentMessages.indexOfFirst { it.id == userMessageId && it.role == Role.USER }
+        if (userIndex == -1) return
+
+        val originalMsg = currentMessages[userIndex]
+        val historyBeforeUser = currentMessages.subList(0, userIndex).toList()
+        val idsToDelete = if (userIndex + 1 < currentMessages.size) {
+            currentMessages.subList(userIndex + 1, currentMessages.size).map { it.id }
+        } else {
+            emptyList()
+        }
+
+        viewModelScope.launch {
+            try {
+                chatDao.updateMessageText(userMessageId, cleanNewPrompt)
+                firestoreSync?.upsertMessage(
+                    messageId = userMessageId,
+                    sessionId = sessionId,
+                    role = "USER",
+                    text = cleanNewPrompt,
+                    bookmarked = originalMsg.isBookmarked,
+                    clientTimestamp = originalMsg.timestamp
+                )
+
+                if (idsToDelete.isNotEmpty()) {
+                    chatDao.deleteMessagesByIds(idsToDelete)
+                    firestoreSync?.deleteMessagesByIds(idsToDelete)
+                }
+
+                executeTextChatTurn(
+                    sessionId = sessionId,
+                    prompt = cleanNewPrompt,
+                    conversationHistory = historyBeforeUser
+                )
+            } catch (e: Exception) {
+                handleChatTurnError(sessionId, e)
+            }
+        }
+    }
+
+    private fun stripAttachmentDisplayPrefix(rawText: String): String {
+        val trimmed = rawText.trim()
+        return if (
+            (trimmed.startsWith("[Image:") || trimmed.startsWith("[Images (") || trimmed.startsWith("[File:")) &&
+            trimmed.contains("\n")
+        ) {
+            trimmed.substringAfter("\n").trim()
+        } else {
+            trimmed
+        }
+    }
+
+    private suspend fun executeTextChatTurn(
+        sessionId: String,
+        prompt: String,
+        conversationHistory: List<ChatMessage>,
+        attachedBitmaps: List<android.graphics.Bitmap> = emptyList(),
+        attachedFileName: String? = null,
+        attachedFileContent: String? = null
+    ) {
+        val selectedModel = _uiState.value.selectedModel
+        _uiState.update { state -> state.copy(isLoading = true) }
+
+        val keysMap = getActiveKeysMap()
+        val urlsMap = getActiveUrlsMap()
+
+        val responseText = if (attachedBitmaps.isNotEmpty()) {
+            val visionPrompt = if (prompt.isBlank()) {
+                if (attachedBitmaps.size > 1) {
+                    "Analyze and compare these ${attachedBitmaps.size} images thoroughly."
+                } else {
+                    "Analyze this image thoroughly and describe what you see."
+                }
+            } else {
+                prompt
+            }
+            val activeProvider = normalizeFeatureProvider(selectedModel.provider)
+            val activeModel = selectedModel.apiValue.ifBlank { "gpt-5-2025-08-07" }
+            repository.sendMultiVisionRequest(
+                bitmaps = attachedBitmaps,
+                prompt = visionPrompt,
+                provider = activeProvider,
+                model = activeModel,
+                providerKeys = keysMap,
+                providerUrls = urlsMap
+            )
+        } else {
+            // 3. Automatic Website URL Reader & Real-Time Web Search
+            val detectedUrls = com.example.data.WebPageReaderService.extractUrls(prompt)
+            val cleanLower = prompt.lowercase().trim()
+            val autoTriggerSearch = cleanLower.contains("search") || cleanLower.contains("browsing") ||
+                cleanLower.contains("news") || cleanLower.contains("score") ||
+                cleanLower.contains("weather") || cleanLower.contains("stock") ||
+                cleanLower.contains("market") || cleanLower.contains("berita") ||
+                cleanLower.contains("harga") || cleanLower.contains("kurs") ||
+                cleanLower.contains("terbaru") || cleanLower.contains("terkini")
+
+            val searchActive = _uiState.value.isWebSearchEnabled || (autoTriggerSearch && detectedUrls.isEmpty())
+            var injectedPrompt = if (attachedFileName != null && attachedFileContent != null) {
+                val maxChars = 24000
+                val isTruncated = attachedFileContent.length > maxChars
+                val truncatedContent = if (isTruncated) {
+                    attachedFileContent.take(maxChars) +
+                        "\n\n[Note: Document content truncated at $maxChars of ${attachedFileContent.length} total characters.]"
+                } else {
+                    attachedFileContent
+                }
+                if (prompt.isBlank()) {
+                    "Please analyze, summarize, and highlight key insights from the attached file '$attachedFileName':\n\n$truncatedContent"
+                } else {
+                    "Attached File ('$attachedFileName'):\n$truncatedContent\n\nUser Request: $prompt"
+                }
+            } else {
+                prompt
+            }
+
+            if (detectedUrls.isNotEmpty()) {
+                _uiState.update { state ->
+                    state.copy(
+                        isReadingUrl = true,
+                        readingUrlTarget = detectedUrls.first()
+                    )
+                }
+                val pageResults = try {
+                    com.example.data.WebPageReaderService.fetchWebPages(detectedUrls)
+                } finally {
                     _uiState.update { state ->
-                        state.copy(currentSessionId = newSessionId)
-                    }
-                    try {
-                        chatDao.insertSession(ChatSessionEntity(
-                            id = newSessionId,
-                            title = "Connection Lost",
-                            modelValue = _uiState.value.selectedModel.apiValue,
-                            userEmail = _uiState.value.currentUserProfile?.email
-                        ))
-                    } catch (dbEx: Exception) {
-                        // Ignore DB errors
+                        state.copy(
+                            isReadingUrl = false,
+                            readingUrlTarget = ""
+                        )
                     }
                 }
-                
-                try {
-                    val errorItemMessageId = UUID.randomUUID().toString()
-                    chatDao.insertMessage(ChatMessageEntity(
-                        id = errorItemMessageId,
-                        sessionId = sessionId,
-                        role = "MODEL",
-                        text = errorMsg,
-                        timestamp = System.currentTimeMillis()
-                    ))
-                } catch (dbEx: Exception) {
-                    // Ignore DB errors
+
+                if (pageResults.isNotEmpty()) {
+                    val pagesDump = pageResults.joinToString("\n\n---\n\n") { page ->
+                        if (page.isSuccess) {
+                            buildString {
+                                appendLine("[LIVE WEBPAGE CONTENT]")
+                                appendLine("URL: ${page.finalUrl}")
+                                if (page.title.isNotBlank()) appendLine("Title: ${page.title}")
+                                if (page.metaDescription.isNotBlank()) appendLine("Meta Description: ${page.metaDescription}")
+                                appendLine("Extracted Page Text:")
+                                append(page.textContent)
+                            }
+                        } else {
+                            "[WEBPAGE FETCH FAILED]\nURL: ${page.url}\nReason: ${page.errorMessage}\nNote: Do NOT fabricate or guess the contents of this page; transparently explain why it could not be accessed."
+                        }
+                    }
+
+                    injectedPrompt = "The user included website link(s) in their message. Below is the live content retrieved directly from the URL(s):\n\n$pagesDump\n\nUse the retrieved webpage content above to answer, analyze, or summarize accurately for the user.\n\nUser Message: $injectedPrompt"
                 }
             }
+
+            if (searchActive && prompt.isNotBlank()) {
+                _uiState.update { state ->
+                    state.copy(
+                        isSearchingWeb = true,
+                        webSearchQueries = state.webSearchQueries + prompt
+                    )
+                }
+                val snippets = try {
+                    com.example.data.WebSearchService.search(
+                        query = prompt,
+                        proxyBaseUrl = _uiState.value.proxyBaseUrl,
+                        maxResults = 5
+                    )
+                } finally {
+                    _uiState.update { state ->
+                        state.copy(isSearchingWeb = false)
+                    }
+                }
+
+                val todayStr = com.example.data.WebSearchService.todayDisplayDate()
+                if (snippets.isNotEmpty()) {
+                    val searchSummaryText = snippets.joinToString("\n\n") {
+                        "[SOURCE: ${it.source}] - ${it.title} (${it.date})\nLink: ${it.link}\nSummary: ${it.snippet}"
+                    }
+                    injectedPrompt = "Here are live real-time web search results (retrieved $todayStr) for '${prompt}':\n\n$searchSummaryText\n\nPlease use the real-time search data above to answer accurately and include relevant source links or citations.\n\nUser Question: $injectedPrompt"
+                    _uiState.update { state ->
+                        state.copy(webSearchResultsSummary = "Found ${snippets.size} live web results!")
+                    }
+                } else {
+                    injectedPrompt = "Live web search did not return external results right now ($todayStr). Answer accurately using your verified knowledge and note if live real-time web data could not be retrieved.\n\nUser Question: $injectedPrompt"
+                    _uiState.update { state ->
+                        state.copy(webSearchResultsSummary = "Live web search unavailable right now.")
+                    }
+                }
+            }
+
+            // 4. Smart Memory Context Retrieval (Long-Term Personalization Context)
+            val memories = _uiState.value.userMemories
+            val memoryInstruct = if (memories.isNotEmpty()) {
+                "\n\n[PERSONAL MEMORY SECURE AND PRIVATE THAT YOU REMEMBER ABOUT THE USER]:\n" +
+                    memories.joinToString("\n") { "- ${it.key}: ${it.content}" } +
+                    "\nUse the preferences or details above to respond in a friendly and helpful manner."
+            } else {
+                ""
+            }
+
+            val appLang = com.example.ui.i18n.AppLanguage.fromCode(_uiState.value.appLanguageCode)
+            val languageInstruct = if (appLang != com.example.ui.i18n.AppLanguage.ENGLISH) {
+                "\n\n[APP LANGUAGE PREFERENCE]: The user's selected app language is ${appLang.aiInstructionName}. Reply in ${appLang.aiInstructionName} by default unless the user writes in or requests another language."
+            } else {
+                ""
+            }
+
+            val finalSystemInstruction = _uiState.value.customSystemInstruction + languageInstruct + memoryInstruct
+
+            // 5. Call Repository API with conversation history strictly prior to current user turn
+            repository.sendMessage(
+                history = conversationHistory,
+                newPrompt = injectedPrompt,
+                model = selectedModel.apiValue,
+                provider = selectedModel.provider,
+                customSystemInstruction = finalSystemInstruction,
+                providerKeys = keysMap,
+                providerUrls = urlsMap
+            )
+        }
+
+        val modelItemMessageId = UUID.randomUUID().toString()
+
+        // 6. Save model's response to Database
+        val modelMsgTs = System.currentTimeMillis()
+        chatDao.insertMessage(ChatMessageEntity(
+            id = modelItemMessageId,
+            sessionId = sessionId,
+            role = "MODEL",
+            text = responseText,
+            timestamp = modelMsgTs
+        ))
+        firestoreSync?.upsertMessage(modelItemMessageId, sessionId, "MODEL", responseText, false, modelMsgTs)
+
+        // 7. AI Agentic Task Automation (Action-to-API) Detection
+        val cleanLower = prompt.lowercase().trim()
+        if (cleanLower.contains("email") || cleanLower.contains("letter") || cleanLower.contains("mail")) {
+            val emailCleanBody = responseText.replace(Regex("<[^>]*>"), "")
+            val extractedRecipient = if (cleanLower.contains("client")) "client@company.com" else "manager@company.com"
+            _uiState.update { state ->
+                state.copy(
+                    activeAutomationType = "EMAIL",
+                    activeAutomationPayload = "subject:Email Draft from Eddie AI|recipient:$extractedRecipient|body:$emailCleanBody",
+                    activeAutomationStatus = "Email draft automation detected! Ready to switch to Gmail."
+                )
+            }
+        } else if (cleanLower.contains("whatsapp") || cleanLower.contains(" wa ") || cleanLower.contains("send to wa") || cleanLower.contains("share to wa")) {
+            val waCleanBody = responseText.replace(Regex("<[^>]*>"), "")
+            _uiState.update { state ->
+                state.copy(
+                    activeAutomationType = "WHATSAPP",
+                    activeAutomationPayload = waCleanBody,
+                    activeAutomationStatus = "WhatsApp Share Action Detected! Ready to launch WhatsApp."
+                )
+            }
+        }
+
+        // 8. Automatic Memory Extraction in Background
+        extractAndSaveMemoryInBg(prompt)
+
+        // Dismiss Loading
+        _uiState.update { state -> state.copy(isLoading = false, isReadingUrl = false, isSearchingWeb = false, readingUrlTarget = "") }
+    }
+
+    private suspend fun handleChatTurnError(initialSessionId: String, e: Exception) {
+        _uiState.update { state ->
+            state.copy(isLoading = false, isReadingUrl = false, isSearchingWeb = false, readingUrlTarget = "")
+        }
+        val safeErr = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), _uiState.value.proxyBaseUrl)
+        val errorMsg = "Connection lost or timed out while contacting the server: $safeErr. Please check your internet connection and try again."
+
+        var resolvedSessionId = initialSessionId
+        if (resolvedSessionId.isBlank()) {
+            val newSessionId = UUID.randomUUID().toString()
+            resolvedSessionId = newSessionId
+            _uiState.update { state ->
+                state.copy(currentSessionId = newSessionId)
+            }
+            try {
+                chatDao.insertSession(ChatSessionEntity(
+                    id = newSessionId,
+                    title = "Connection Lost",
+                    modelValue = _uiState.value.selectedModel.apiValue,
+                    userEmail = _uiState.value.currentUserProfile?.email
+                ))
+            } catch (_: Exception) {
+                // Ignore DB errors
+            }
+        }
+
+        try {
+            val errorItemMessageId = UUID.randomUUID().toString()
+            chatDao.insertMessage(ChatMessageEntity(
+                id = errorItemMessageId,
+                sessionId = resolvedSessionId,
+                role = "MODEL",
+                text = errorMsg,
+                timestamp = System.currentTimeMillis()
+            ))
+        } catch (_: Exception) {
+            // Ignore DB errors
         }
     }
 
@@ -7295,7 +7586,11 @@ class ChatViewModel(
             delay(850)
 
             val allResults = queries.flatMap { q ->
-                com.example.data.WebSearchService.search(q)
+                com.example.data.WebSearchService.search(
+                    query = q,
+                    proxyBaseUrl = _uiState.value.proxyBaseUrl,
+                    maxResults = 4
+                )
             }.distinctBy { "${it.source}|${it.title}" }
 
             val crawledSources = allResults.take(6)
