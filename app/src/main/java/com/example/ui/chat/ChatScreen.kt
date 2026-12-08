@@ -1783,7 +1783,7 @@ fun ChatScreen(
         var inputModelName by remember { mutableStateOf("") }
         var inputApiValue by remember { mutableStateOf("") }
         var selectedProvider by remember { mutableStateOf("OpenAI") }
-        val providerOptions = listOf("OpenAI", "Deepseek", "Anthropic", "Xai", "Custom")
+        val providerOptions = listOf("OpenAI", "Gemini", "Deepseek", "Anthropic", "Xai", "Custom")
 
         AlertDialog(
             onDismissRequest = { showAddModelDialog = false },
@@ -5183,33 +5183,16 @@ fun EddieImageGeneratorView(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Button(
+                        onClick = {
+                            editingImageItem = imageItem
+                            selectedImageForZoom = null
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("artwork_detail_edit_button")
                     ) {
-                        Button(
-                            onClick = {
-                                editingImageItem = imageItem
-                                selectedImageForZoom = null
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Edit Image", maxLines = 1)
-                        }
-                        Button(
-                            onClick = {
-                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Eddie AI Masterpiece")
-                                    putExtra(Intent.EXTRA_TEXT, "Look at this image I created in Eddie Art Studio:\n\nPrompt: ${imageItem.prompt}\nLink: ${imageItem.imageUrl}")
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, "Share Image"))
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Share", maxLines = 1)
-                        }
+                        Text("Edit Image", maxLines = 1, fontWeight = FontWeight.Bold)
                     }
                     Button(
                         onClick = {
@@ -5222,13 +5205,15 @@ fun EddieImageGeneratorView(
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("artwork_detail_download_button"),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     ) {
-                        Text("Download", maxLines = 1)
+                        Text("Download", maxLines = 1, fontWeight = FontWeight.Bold)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
                     TextButton(
@@ -5236,7 +5221,9 @@ fun EddieImageGeneratorView(
                             onDeleteImage(imageItem.id)
                             selectedImageForZoom = null
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("artwork_detail_delete_button")
                     ) {
                         Text("Delete Image", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                     }
@@ -5899,7 +5886,6 @@ fun SocialDistributionDialog(
 @Composable
 fun VideoPlayerDialog(
     videoItem: com.example.data.db.GeneratedVideoEntity,
-    chatViewModel: ChatViewModel,
     onDismissRequest: () -> Unit,
     onDeleteVideo: (String) -> Unit,
     onEditVideo: (() -> Unit)? = null
@@ -5914,7 +5900,6 @@ fun VideoPlayerDialog(
     var isPlaying by remember { mutableStateOf(true) }
     var currentProgress by remember { mutableStateOf(0f) }
     var forceVisualizerOnly by remember { mutableStateOf(false) }
-    var showSocialDialog by remember { mutableStateOf(false) }
 
     var isVideoPrepared by remember { mutableStateOf(false) }
     var hasVideoError by remember { mutableStateOf(false) }
@@ -6622,34 +6607,17 @@ fun VideoPlayerDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (onEditVideo != null) {
-                        Button(
-                            onClick = {
-                                onEditVideo()
-                                onDismissRequest()
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Edit Video", maxLines = 1)
-                        }
-                    }
+                if (onEditVideo != null) {
                     Button(
                         onClick = {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Eddie AI Cinematic Render")
-                                putExtra(Intent.EXTRA_TEXT, "Look at this cinematic AI video I created:\n\nPrompt: ${videoItem.prompt}\nSpecs: Style: ${videoItem.style}, Ratio: ${videoItem.aspectRatio}, Resolution: ${videoItem.resolution}, Duration: ${videoItem.duration}\nVideo Link: ${videoItem.videoUrl}")
-                            }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share Video"))
+                            onEditVideo()
+                            onDismissRequest()
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("video_player_edit_button")
                     ) {
-                        Text("Share", maxLines = 1)
+                        Text("Edit Video", maxLines = 1, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -6670,31 +6638,15 @@ fun VideoPlayerDialog(
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("video_player_download_button"),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 ) {
                     Text("Download Video", maxLines = 1, fontWeight = FontWeight.Bold)
-                }
-
-                // Social Publisher & Copywriter Button
-                Button(
-                    onClick = { showSocialDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Social Copywriter & Automate Publish", fontWeight = FontWeight.Bold)
-                    }
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
@@ -6704,7 +6656,9 @@ fun VideoPlayerDialog(
                         onDeleteVideo(videoItem.id)
                         onDismissRequest()
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("video_player_delete_button")
                 ) {
                     Text("Delete Video", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
@@ -6712,14 +6666,6 @@ fun VideoPlayerDialog(
         },
         dismissButton = null
     )
-
-    if (showSocialDialog) {
-        SocialDistributionDialog(
-            videoItem = videoItem,
-            chatViewModel = chatViewModel,
-            onDismissRequest = { showSocialDialog = false }
-        )
-    }
 }
 
 // Utility helper for deterministic animation offsets
@@ -8919,7 +8865,6 @@ fun EddieVideoGeneratorView(
     selectedVideoForPlay?.let { video ->
         VideoPlayerDialog(
             videoItem = video,
-            chatViewModel = chatViewModel,
             onDismissRequest = { selectedVideoForPlay = null },
             onDeleteVideo = { id ->
                 onDeleteVideo(id)

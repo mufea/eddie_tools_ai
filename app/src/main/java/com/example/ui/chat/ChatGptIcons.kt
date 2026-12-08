@@ -62,6 +62,14 @@ fun ChatProviderLogo(
                 modifier = modifier.size(size)
             )
         }
+        "gemini", "google" -> {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_gemini),
+                contentDescription = "Google Gemini",
+                tint = Color.Unspecified,
+                modifier = modifier.size(size)
+            )
+        }
         else -> {
             Icon(
                 imageVector = Icons.Default.Build,

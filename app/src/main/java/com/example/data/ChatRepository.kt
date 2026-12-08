@@ -732,6 +732,7 @@ class ChatRepository {
             val normalizedProvider = provider.lowercase().trim()
             val customUrl = when (normalizedProvider) {
                 "openai" -> providerUrls["OpenAI"] ?: providerUrls["openai"]
+                "gemini", "google" -> providerUrls["Gemini"] ?: providerUrls["gemini"] ?: providerUrls["Google"] ?: providerUrls["google"]
                 "deepseek" -> providerUrls["DeepSeek"] ?: providerUrls["Deepseek"] ?: providerUrls["deepseek"]
                 "claude", "anthropic" -> providerUrls["Claude"] ?: providerUrls["Anthropic"] ?: providerUrls["claude"] ?: providerUrls["anthropic"]
                 "xai" -> providerUrls["XAI"] ?: providerUrls["Xai"] ?: providerUrls["xai"]
@@ -744,10 +745,11 @@ class ChatRepository {
                     "gpt" -> "gpt-4o"
                     else -> resolvedModel
                 }
+                "gemini", "google" -> if (resolvedModel.isNotBlank() && !resolvedModel.equals("gemini", ignoreCase = true) && !resolvedModel.equals("google", ignoreCase = true)) resolvedModel else "gemini-4-hydrogen"
                 "deepseek" -> if (resolvedModel.isNotBlank() && !resolvedModel.equals("deepseek", ignoreCase = true)) resolvedModel else "deepseek-chat"
                 "claude", "anthropic" -> if (resolvedModel.isNotBlank() && !resolvedModel.equals("claude", ignoreCase = true) && !resolvedModel.equals("anthropic", ignoreCase = true)) resolvedModel else "claude-3-7-sonnet-20250219"
                 "xai" -> if (resolvedModel.isNotBlank() && !resolvedModel.equals("openai", ignoreCase = true) && !resolvedModel.equals("xai", ignoreCase = true)) resolvedModel else "grok-beta"
-                else -> if (resolvedModel.isNotBlank() && !resolvedModel.contains("gemini")) resolvedModel else "gpt-4o-mini"
+                else -> if (resolvedModel.isNotBlank()) resolvedModel else "gpt-4o-mini"
             }
 
             callOpenAiCompatible(
@@ -863,13 +865,22 @@ class ChatRepository {
         providerUrls: Map<String, String> = emptyMap()
     ): String {
         return withContext(Dispatchers.IO) {
-            val normalizedProvider = provider.lowercase().trim()
-            val customUrl = providerUrls[provider]?.trim()?.ifBlank { null }
-                ?: providerUrls["OpenAI"]?.trim()?.ifBlank { null }
+            val normalizedProvider = when (val raw = provider.lowercase().trim()) {
+                "google" -> "gemini"
+                else -> raw
+            }
+            val customUrl = when (normalizedProvider) {
+                "gemini" -> providerUrls["Gemini"] ?: providerUrls["gemini"] ?: providerUrls["Google"] ?: providerUrls["google"]
+                "anthropic", "claude" -> providerUrls["Anthropic"] ?: providerUrls["Claude"] ?: providerUrls["anthropic"] ?: providerUrls["claude"]
+                "deepseek" -> providerUrls["DeepSeek"] ?: providerUrls["Deepseek"] ?: providerUrls["deepseek"]
+                "xai", "grok" -> providerUrls["Xai"] ?: providerUrls["XAI"] ?: providerUrls["xai"]
+                else -> providerUrls["OpenAI"] ?: providerUrls["openai"]
+            }?.trim()?.ifBlank { null }
+                ?: providerUrls[provider]?.trim()?.ifBlank { null }
                 ?: BackendProxyClient.DEFAULT_PROXY_ROOT
             val targetModel = when (model) {
                 "gpt5.5", "gpt-5.5" -> "gpt-5.5"
-                "openai", "" -> "gpt-5-mini"
+                "openai", "" -> if (normalizedProvider == "gemini") "gemini-4-hydrogen" else "gpt-5-mini"
                 else -> model
             }
             callOpenAiCompatible(
@@ -897,8 +908,12 @@ class ChatRepository {
             bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, outputStream)
             val base64Data = android.util.Base64.encodeToString(outputStream.toByteArray(), android.util.Base64.NO_WRAP)
 
-            val normalizedProvider = provider.lowercase().trim().ifBlank { "openai" }
+            val normalizedProvider = when (val raw = provider.lowercase().trim().ifBlank { "openai" }) {
+                "google" -> "gemini"
+                else -> raw
+            }
             val customUrl = when (normalizedProvider) {
+                "gemini" -> providerUrls["Gemini"] ?: providerUrls["gemini"] ?: providerUrls["Google"] ?: providerUrls["google"]
                 "anthropic", "claude" -> providerUrls["Anthropic"] ?: providerUrls["Claude"] ?: providerUrls["anthropic"] ?: providerUrls["claude"]
                 "deepseek" -> providerUrls["DeepSeek"] ?: providerUrls["Deepseek"] ?: providerUrls["deepseek"]
                 "xai", "grok" -> providerUrls["Xai"] ?: providerUrls["XAI"] ?: providerUrls["xai"]

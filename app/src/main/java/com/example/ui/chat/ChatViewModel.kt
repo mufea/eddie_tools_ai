@@ -105,6 +105,24 @@ val defaultDynamicModels: List<AiModel> = listOf(
         isPro = false,
         tokenPrice = formatTokenCostPer250Words(0.6875),
         costPer250Words = 0.6875
+    ),
+    AiModel(
+        displayName = "Gemini 4 Hydrogen",
+        apiValue = "gemini-4-hydrogen",
+        subtitle = "Google Gemini flagship reasoning & generation model",
+        provider = "Gemini",
+        isPro = false,
+        tokenPrice = formatTokenCostPer250Words(0.5),
+        costPer250Words = 0.5
+    ),
+    AiModel(
+        displayName = "Gemini 3.5 Flash-Lite",
+        apiValue = "gemini-3.5-flash-lite",
+        subtitle = "Google Gemini ultra-fast lightweight model",
+        provider = "Gemini",
+        isPro = false,
+        tokenPrice = formatTokenCostPer250Words(0.05),
+        costPer250Words = 0.05
     )
 )
 
@@ -308,8 +326,8 @@ data class ChatUiState(
     val visionSelectedBitmap: android.graphics.Bitmap? = null,
     val visionResult: String = "",
     val visionIsLoading: Boolean = false,
-    val selectedVisionProvider: String = "OpenAI",
-    val selectedVisionModel: String = "gpt-4o-mini",
+    val selectedVisionProvider: String = "Auto",
+    val selectedVisionModel: String = "gpt-5-2025-08-07",
     
     // Document Intelligence
     val docSelectedUri: android.net.Uri? = null,
@@ -495,6 +513,7 @@ fun resolveActiveModelForTab(state: ChatUiState, activeTab: String): AiModel {
         return state.selectedModel
     }
     val normalizedProvider = when (rawProvider.trim().lowercase()) {
+        "gemini", "google" -> "Gemini"
         "anthropic", "claude" -> "Anthropic"
         "xai", "grok" -> "Xai"
         "deepseek" -> "Deepseek"
@@ -511,6 +530,8 @@ fun resolveActiveModelForTab(state: ChatUiState, activeTab: String): AiModel {
         "gpt-4.1-mini" -> "GPT-4.1 mini"
         "gpt-4.1-nano" -> "GPT-4.1 nano"
         "gpt-5-nano" -> "GPT-5 nano"
+        "gemini-4-hydrogen" -> "Gemini 4 Hydrogen"
+        "gemini-3.5-flash-lite" -> "Gemini 3.5 Flash-Lite"
         "claude-sonnet-5" -> "Claude Sonnet 5"
         "claude-opus-5" -> "Claude Opus 5"
         "deepseek-chat" -> "DeepSeek Chat"
@@ -569,6 +590,8 @@ class ChatViewModel(
         val proxy = BackendProxyClient.normalizeProxyRoot(_uiState.value.proxyBaseUrl)
         return mapOf(
             "OpenAI" to proxy,
+            "Gemini" to proxy,
+            "Google" to proxy,
             "DeepSeek" to proxy,
             "Deepseek" to proxy,
             "Claude" to proxy,
@@ -659,7 +682,9 @@ class ChatViewModel(
                 "ANTHROPIC_MODEL_OPUS",
                 "ANTHROPIC_MODEL_SONET",
                 "DEEPSEEK_MODEL",
-                "XAI_MODEL_GROK"
+                "XAI_MODEL_GROK",
+                "GEMINI_MODEL_HYDROGEN",
+                "GEMINI_MODEL_FLASH_LITE"
             )
 
             val result = repository.fetchDynamicModelConfigsFromProxy(url, params)
@@ -745,6 +770,26 @@ class ChatViewModel(
                     provider = "Xai",
                     defaultCostPer250Words = 0.6875
                 )?.let { newModels.add(it) }
+
+                val geminiHydrogen = buildProxyModel(
+                    key = "GEMINI_MODEL_HYDROGEN",
+                    displayName = "Gemini 4 Hydrogen",
+                    defaultApiValue = "gemini-4-hydrogen",
+                    defaultSubtitle = "Google Gemini flagship reasoning & generation model",
+                    provider = "Gemini",
+                    defaultCostPer250Words = 0.5
+                ) ?: defaultDynamicModels.firstOrNull { it.apiValue == "gemini-4-hydrogen" }
+                geminiHydrogen?.let { newModels.add(it) }
+
+                val geminiFlashLite = buildProxyModel(
+                    key = "GEMINI_MODEL_FLASH_LITE",
+                    displayName = "Gemini 3.5 Flash-Lite",
+                    defaultApiValue = "gemini-3.5-flash-lite",
+                    defaultSubtitle = "Google Gemini ultra-fast lightweight model",
+                    provider = "Gemini",
+                    defaultCostPer250Words = 0.05
+                ) ?: defaultDynamicModels.firstOrNull { it.apiValue == "gemini-3.5-flash-lite" }
+                geminiFlashLite?.let { newModels.add(it) }
 
                 if (newModels.isNotEmpty()) {
                     availableModels = newModels
@@ -1621,6 +1666,7 @@ class ChatViewModel(
 
     private fun normalizeFeatureProvider(provider: String): String {
         return when (provider.trim().lowercase()) {
+            "gemini", "google" -> "Gemini"
             "anthropic", "claude" -> "Anthropic"
             "xai", "grok" -> "Xai"
             "deepseek" -> "Deepseek"
@@ -1832,7 +1878,17 @@ class ChatViewModel(
                     )
                 )
             }
-            return if (list.isNotEmpty()) list else emptyList()
+            if (list.isNotEmpty()) {
+                defaultDynamicModels
+                    .filter { it.provider.equals("Gemini", ignoreCase = true) }
+                    .forEach { geminiDefault ->
+                        if (list.none { it.apiValue.equals(geminiDefault.apiValue, ignoreCase = true) }) {
+                            list.add(geminiDefault)
+                        }
+                    }
+                return list
+            }
+            return emptyList()
         } catch (e: Exception) {
             android.util.Log.e("ChatViewModel", "Error loading dynamic models", e)
             return emptyList()
@@ -2361,11 +2417,13 @@ class ChatViewModel(
                     } else {
                         prompt
                     }
+                    val activeProvider = normalizeFeatureProvider(_uiState.value.selectedModel.provider)
+                    val activeModel = _uiState.value.selectedModel.apiValue.ifBlank { "gpt-5-2025-08-07" }
                     repository.sendVisionRequest(
                         bitmap = attachedBitmap,
                         prompt = visionPrompt,
-                        provider = "OpenAI",
-                        model = "gpt-4o-mini",
+                        provider = activeProvider,
+                        model = activeModel,
                         providerKeys = keysMap,
                         providerUrls = urlsMap
                     )
@@ -3453,6 +3511,13 @@ class ChatViewModel(
             v.contains("grok") -> {
                 kotlin.math.ceil(words.toDouble() / 25.0) * 0.06875
             }
+            v.contains("gemini") -> {
+                if (v.contains("flash-lite") || v.contains("lite")) {
+                    kotlin.math.ceil(words.toDouble() / 25.0) * 0.005
+                } else {
+                    kotlin.math.ceil(words.toDouble() / 25.0) * 0.05
+                }
+            }
             v.contains("gpt-5") || v.contains("gpt5") -> {
                 kotlin.math.ceil(words.toDouble() / 25.0) * 0.25
             }
@@ -3463,7 +3528,7 @@ class ChatViewModel(
     fun getTextTokenCost(apiValue: String): Int {
         val v = apiValue.lowercase()
         return when {
-            v.contains("gpt") || v.contains("deepseek") || v.contains("claude") || v.contains("grok") -> 1
+            v.contains("gpt") || v.contains("deepseek") || v.contains("claude") || v.contains("grok") || v.contains("gemini") -> 1
             else -> 0
         }
     }
@@ -5744,6 +5809,7 @@ class ChatViewModel(
     fun selectCodeProvider(provider: String = "Auto") {
         val normalizedProvider = when (provider.trim().lowercase()) {
             "auto" -> "Auto"
+            "gemini", "google" -> "Gemini"
             "anthropic", "claude" -> "Anthropic"
             "xai", "grok" -> "Xai"
             "deepseek" -> "Deepseek"
@@ -5751,6 +5817,7 @@ class ChatViewModel(
         }
         val defaultModel = when (normalizedProvider) {
             "Auto" -> _uiState.value.selectedModel.apiValue
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -5773,22 +5840,13 @@ class ChatViewModel(
     private fun resolveCodeProviderAndModel(): Pair<String, String> {
         val state = _uiState.value
         if (state.codeSelectedProvider.equals("Auto", ignoreCase = true)) {
-            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
-                "anthropic", "claude" -> "Anthropic"
-                "xai", "grok" -> "Xai"
-                "deepseek" -> "Deepseek"
-                else -> "OpenAI"
-            }
+            val chatProvider = normalizeFeatureProvider(state.selectedModel.provider)
             val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
             return chatProvider to chatModel
         }
-        val activeProvider = when (state.codeSelectedProvider.trim().lowercase()) {
-            "anthropic", "claude" -> "Anthropic"
-            "xai", "grok" -> "Xai"
-            "deepseek" -> "Deepseek"
-            else -> "OpenAI"
-        }
+        val activeProvider = normalizeFeatureProvider(state.codeSelectedProvider)
         val defaultModel = when (activeProvider) {
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -6017,13 +6075,9 @@ class ChatViewModel(
 
     // 1. Voice Assistant (Conversational Voice AI)
     fun selectVoiceProvider(provider: String = "OpenAI") {
-        val normalizedProvider = when (provider.trim().lowercase()) {
-            "anthropic", "claude" -> "Anthropic"
-            "xai", "grok" -> "Xai"
-            "deepseek" -> "Deepseek"
-            else -> "OpenAI"
-        }
+        val normalizedProvider = normalizeFeatureProvider(provider)
         val defaultModel = when (normalizedProvider) {
+            "Gemini" -> "gemini-3.5-flash-lite"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -6058,20 +6112,16 @@ class ChatViewModel(
                 )
             }
             
-            val activeProvider = when (_uiState.value.selectedVoiceProvider.trim().lowercase()) {
-                "anthropic", "claude" -> "Anthropic"
-                "xai", "grok" -> "Xai"
-                "deepseek" -> "Deepseek"
-                else -> "OpenAI"
-            }
+            val activeProvider = normalizeFeatureProvider(_uiState.value.selectedVoiceProvider)
             val defaultModel = when (activeProvider) {
+                "Gemini" -> "gemini-3.5-flash-lite"
                 "Anthropic" -> "claude-sonnet-5"
                 "Xai" -> "grok-4.3"
                 "Deepseek" -> "deepseek-chat"
                 else -> "gpt-4o-mini"
             }
             val activeModel = _uiState.value.selectedVoiceModel
-                .takeIf { it.isNotBlank() && !it.contains("gemini", ignoreCase = true) }
+                .takeIf { it.isNotBlank() }
                 ?: defaultModel
 
             val keysMap = getActiveKeysMap()
@@ -6427,18 +6477,22 @@ class ChatViewModel(
     }
 
     // 2. Vision & Image Analyzer
-    fun selectVisionProvider(provider: String = "OpenAI") {
+    fun selectVisionProvider(provider: String = "Auto") {
         val normalizedProvider = when (provider.trim().lowercase()) {
+            "auto" -> "Auto"
+            "gemini", "google" -> "Gemini"
             "anthropic", "claude" -> "Anthropic"
             "deepseek" -> "Deepseek"
             "xai", "grok" -> "Xai"
             else -> "OpenAI"
         }
         val defaultModel = when (normalizedProvider) {
+            "Auto" -> _uiState.value.selectedModel.apiValue
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Deepseek" -> "deepseek-chat"
             "Xai" -> "grok-4.3"
-            else -> "gpt-4o-mini"
+            else -> "gpt-5-2025-08-07"
         }
         _uiState.update { state ->
             state.copy(
@@ -6461,6 +6515,29 @@ class ChatViewModel(
             visionResult = ""
         )}
     }
+
+    private fun resolveVisionProviderAndModel(): Pair<String, String> {
+        val state = _uiState.value
+        if (state.selectedVisionProvider.equals("Auto", ignoreCase = true)) {
+            val chatProvider = normalizeFeatureProvider(state.selectedModel.provider)
+            val chatModel = state.selectedModel.apiValue
+                .takeIf { it.isNotBlank() }
+                ?: "gpt-5-2025-08-07"
+            return chatProvider to chatModel
+        }
+        val activeProvider = normalizeFeatureProvider(state.selectedVisionProvider)
+        val defaultModel = when (activeProvider) {
+            "Gemini" -> "gemini-4-hydrogen"
+            "Anthropic" -> "claude-sonnet-5"
+            "Deepseek" -> "deepseek-chat"
+            "Xai" -> "grok-4.3"
+            else -> "gpt-5-2025-08-07"
+        }
+        val activeModel = state.selectedVisionModel
+            .takeIf { it.isNotBlank() }
+            ?: defaultModel
+        return activeProvider to activeModel
+    }
     
     fun analyzeVisionImage(taskMode: String, promptText: String) {
         val bitmap = _uiState.value.visionSelectedBitmap
@@ -6481,21 +6558,7 @@ class ChatViewModel(
             
             val finalPrompt = if (promptText.isNotBlank()) "$promptPrefix Additional instructions: $promptText" else promptPrefix
             
-            val activeProvider = when (_uiState.value.selectedVisionProvider.trim().lowercase()) {
-                "anthropic", "claude" -> "Anthropic"
-                "deepseek" -> "Deepseek"
-                "xai", "grok" -> "Xai"
-                else -> "OpenAI"
-            }
-            val defaultModel = when (activeProvider) {
-                "Anthropic" -> "claude-sonnet-5"
-                "Deepseek" -> "deepseek-chat"
-                "Xai" -> "grok-4.3"
-                else -> "gpt-4o-mini"
-            }
-            val activeModel = _uiState.value.selectedVisionModel
-                .takeIf { it.isNotBlank() && !it.contains("gemini", ignoreCase = true) }
-                ?: defaultModel
+            val (activeProvider, activeModel) = resolveVisionProviderAndModel()
 
             val keysMap = getActiveKeysMap()
             val urlsMap = getActiveUrlsMap()
@@ -6567,6 +6630,7 @@ class ChatViewModel(
     fun selectMathProvider(provider: String = "Auto") {
         val normalizedProvider = when (provider.trim().lowercase()) {
             "auto" -> "Auto"
+            "gemini", "google" -> "Gemini"
             "anthropic", "claude" -> "Anthropic"
             "xai", "grok" -> "Xai"
             "deepseek" -> "Deepseek"
@@ -6574,6 +6638,7 @@ class ChatViewModel(
         }
         val defaultModel = when (normalizedProvider) {
             "Auto" -> _uiState.value.selectedModel.apiValue
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -6596,22 +6661,13 @@ class ChatViewModel(
     private fun resolveMathProviderAndModel(): Pair<String, String> {
         val state = _uiState.value
         if (state.mathSelectedProvider.equals("Auto", ignoreCase = true)) {
-            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
-                "anthropic", "claude" -> "Anthropic"
-                "xai", "grok" -> "Xai"
-                "deepseek" -> "Deepseek"
-                else -> "OpenAI"
-            }
+            val chatProvider = normalizeFeatureProvider(state.selectedModel.provider)
             val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
             return chatProvider to chatModel
         }
-        val activeProvider = when (state.mathSelectedProvider.trim().lowercase()) {
-            "anthropic", "claude" -> "Anthropic"
-            "xai", "grok" -> "Xai"
-            "deepseek" -> "Deepseek"
-            else -> "OpenAI"
-        }
+        val activeProvider = normalizeFeatureProvider(state.mathSelectedProvider)
         val defaultModel = when (activeProvider) {
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -6897,6 +6953,7 @@ class ChatViewModel(
     fun selectDocProvider(provider: String = "Auto") {
         val normalizedProvider = when (provider.trim().lowercase()) {
             "auto" -> "Auto"
+            "gemini", "google" -> "Gemini"
             "anthropic", "claude" -> "Anthropic"
             "xai", "grok" -> "Xai"
             "deepseek" -> "Deepseek"
@@ -6904,6 +6961,7 @@ class ChatViewModel(
         }
         val defaultModel = when (normalizedProvider) {
             "Auto" -> _uiState.value.selectedModel.apiValue
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -6926,22 +6984,13 @@ class ChatViewModel(
     private fun resolveDocProviderAndModel(): Pair<String, String> {
         val state = _uiState.value
         if (state.docSelectedProvider.equals("Auto", ignoreCase = true)) {
-            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
-                "anthropic", "claude" -> "Anthropic"
-                "xai", "grok" -> "Xai"
-                "deepseek" -> "Deepseek"
-                else -> "OpenAI"
-            }
+            val chatProvider = normalizeFeatureProvider(state.selectedModel.provider)
             val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
             return chatProvider to chatModel
         }
-        val activeProvider = when (state.docSelectedProvider.trim().lowercase()) {
-            "anthropic", "claude" -> "Anthropic"
-            "xai", "grok" -> "Xai"
-            "deepseek" -> "Deepseek"
-            else -> "OpenAI"
-        }
+        val activeProvider = normalizeFeatureProvider(state.docSelectedProvider)
         val defaultModel = when (activeProvider) {
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -7138,6 +7187,7 @@ class ChatViewModel(
     fun selectResearchProvider(provider: String = "Auto") {
         val normalizedProvider = when (provider.trim().lowercase()) {
             "auto" -> "Auto"
+            "gemini", "google" -> "Gemini"
             "anthropic", "claude" -> "Anthropic"
             "xai", "grok" -> "Xai"
             "deepseek" -> "Deepseek"
@@ -7145,6 +7195,7 @@ class ChatViewModel(
         }
         val defaultModel = when (normalizedProvider) {
             "Auto" -> _uiState.value.selectedModel.apiValue
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -7167,22 +7218,13 @@ class ChatViewModel(
     private fun resolveResearchProviderAndModel(): Pair<String, String> {
         val state = _uiState.value
         if (state.researchSelectedProvider.equals("Auto", ignoreCase = true)) {
-            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
-                "anthropic", "claude" -> "Anthropic"
-                "xai", "grok" -> "Xai"
-                "deepseek" -> "Deepseek"
-                else -> "OpenAI"
-            }
+            val chatProvider = normalizeFeatureProvider(state.selectedModel.provider)
             val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
             return chatProvider to chatModel
         }
-        val activeProvider = when (state.researchSelectedProvider.trim().lowercase()) {
-            "anthropic", "claude" -> "Anthropic"
-            "xai", "grok" -> "Xai"
-            "deepseek" -> "Deepseek"
-            else -> "OpenAI"
-        }
+        val activeProvider = normalizeFeatureProvider(state.researchSelectedProvider)
         val defaultModel = when (activeProvider) {
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -7462,6 +7504,7 @@ class ChatViewModel(
     fun selectWriterProvider(provider: String = "Auto") {
         val normalizedProvider = when (provider.trim().lowercase()) {
             "auto" -> "Auto"
+            "gemini", "google" -> "Gemini"
             "anthropic", "claude" -> "Anthropic"
             "xai", "grok" -> "Xai"
             "deepseek" -> "Deepseek"
@@ -7469,6 +7512,7 @@ class ChatViewModel(
         }
         val defaultModel = when (normalizedProvider) {
             "Auto" -> _uiState.value.selectedModel.apiValue
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -7491,22 +7535,13 @@ class ChatViewModel(
     private fun resolveWriterProviderAndModel(): Pair<String, String> {
         val state = _uiState.value
         if (state.writerSelectedProvider.equals("Auto", ignoreCase = true)) {
-            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
-                "anthropic", "claude" -> "Anthropic"
-                "xai", "grok" -> "Xai"
-                "deepseek" -> "Deepseek"
-                else -> "OpenAI"
-            }
+            val chatProvider = normalizeFeatureProvider(state.selectedModel.provider)
             val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
             return chatProvider to chatModel
         }
-        val activeProvider = when (state.writerSelectedProvider.trim().lowercase()) {
-            "anthropic", "claude" -> "Anthropic"
-            "xai", "grok" -> "Xai"
-            "deepseek" -> "Deepseek"
-            else -> "OpenAI"
-        }
+        val activeProvider = normalizeFeatureProvider(state.writerSelectedProvider)
         val defaultModel = when (activeProvider) {
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -7603,6 +7638,7 @@ class ChatViewModel(
     fun selectSocialProvider(provider: String = "Auto") {
         val normalizedProvider = when (provider.trim().lowercase()) {
             "auto" -> "Auto"
+            "gemini", "google" -> "Gemini"
             "anthropic", "claude" -> "Anthropic"
             "xai", "grok" -> "Xai"
             "deepseek" -> "Deepseek"
@@ -7610,6 +7646,7 @@ class ChatViewModel(
         }
         val defaultModel = when (normalizedProvider) {
             "Auto" -> _uiState.value.selectedModel.apiValue
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"
@@ -7632,22 +7669,13 @@ class ChatViewModel(
     private fun resolveSocialProviderAndModel(): Pair<String, String> {
         val state = _uiState.value
         if (state.socialSelectedProvider.equals("Auto", ignoreCase = true)) {
-            val chatProvider = when (state.selectedModel.provider.trim().lowercase()) {
-                "anthropic", "claude" -> "Anthropic"
-                "xai", "grok" -> "Xai"
-                "deepseek" -> "Deepseek"
-                else -> "OpenAI"
-            }
+            val chatProvider = normalizeFeatureProvider(state.selectedModel.provider)
             val chatModel = state.selectedModel.apiValue.ifBlank { "gpt-4o-mini" }
             return chatProvider to chatModel
         }
-        val activeProvider = when (state.socialSelectedProvider.trim().lowercase()) {
-            "anthropic", "claude" -> "Anthropic"
-            "xai", "grok" -> "Xai"
-            "deepseek" -> "Deepseek"
-            else -> "OpenAI"
-        }
+        val activeProvider = normalizeFeatureProvider(state.socialSelectedProvider)
         val defaultModel = when (activeProvider) {
+            "Gemini" -> "gemini-4-hydrogen"
             "Anthropic" -> "claude-sonnet-5"
             "Xai" -> "grok-4.3"
             "Deepseek" -> "deepseek-chat"

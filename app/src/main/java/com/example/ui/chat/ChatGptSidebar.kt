@@ -306,8 +306,9 @@ fun ChatGptSidebar(
             ) {
                 SidebarNavRow(
                     icon = { tint -> Icon(Icons.Default.Star, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
-                    title = strings.profEddie,
+                    title = strings.sidebarTextGenStudio,
                     selected = activeTab == "chat",
+                    modifier = Modifier.testTag("sidebar_nav_text_generation_studio"),
                     onClick = {
                         onSelectTab("chat")
                         onCloseDrawer()
@@ -316,8 +317,9 @@ fun ChatGptSidebar(
 
                 SidebarNavRow(
                     icon = { tint -> ChatGptImageGalleryIcon(tint = tint, size = 17.dp) },
-                    title = strings.imageStudio,
+                    title = strings.sidebarImageGenStudio,
                     selected = activeTab == "image_gen",
+                    modifier = Modifier.testTag("sidebar_nav_image_generation_studio"),
                     onClick = {
                         onSelectTab("image_gen")
                         onCloseDrawer()
@@ -326,8 +328,9 @@ fun ChatGptSidebar(
 
                 SidebarNavRow(
                     icon = { tint -> Icon(Icons.Default.PlayArrow, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
-                    title = strings.videoStudio,
+                    title = strings.sidebarVideoGenStudio,
                     selected = activeTab == "video_gen",
+                    modifier = Modifier.testTag("sidebar_nav_video_generation_studio"),
                     onClick = {
                         onSelectTab("video_gen")
                         onCloseDrawer()
@@ -910,13 +913,14 @@ private fun SidebarNavRow(
     title: String,
     selected: Boolean,
     badgeText: String? = null,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
