@@ -122,6 +122,19 @@ data class IdeogramV2Input(
     val negativePrompt: String = ""
 )
 
+data class OpenAiImageInput(
+    val size: String = "auto",
+    val customWidth: Int = 1536,
+    val customHeight: Int = 1024,
+    val quality: String = "auto",
+    val background: String = "auto",
+    val outputFormat: String = "png",
+    val outputCompression: Int = 100,
+    val moderation: String = "auto",
+    val complexity: String = "high",
+    val n: Int = 1
+)
+
 data class FalImageGenerationResult(
     val imageUrls: List<String>,
     val description: String = "",
@@ -985,30 +998,103 @@ class ChatRepository {
         model: String,
         size: String = "1024x1024",
         aspectRatio: String = "1:1",
+        openAiImageInput: OpenAiImageInput? = null,
         customApiKey: String? = null,
         customBaseUrl: String? = null
     ): String {
+        return generateOpenAiImages(
+            prompt = prompt,
+            model = model,
+            size = size,
+            aspectRatio = aspectRatio,
+            openAiImageInput = openAiImageInput,
+            customApiKey = customApiKey,
+            customBaseUrl = customBaseUrl
+        ).firstOrNull() ?: ""
+    }
+
+    suspend fun generateOpenAiImages(
+        prompt: String,
+        model: String,
+        size: String = "auto",
+        aspectRatio: String = "1:1",
+        openAiImageInput: OpenAiImageInput? = null,
+        customApiKey: String? = null,
+        customBaseUrl: String? = null
+    ): List<String> {
         return withContext(Dispatchers.IO) {
             val firebaseToken = BackendProxyClient.getFirebaseIdToken()
             val resolvedUrl = BackendProxyClient.resolveEndpoint(customBaseUrl, "/v1/images/generations")
             val actualModelName = model.trim()
+            val modelLower = actualModelName.lowercase()
+            val isGptImage26 = modelLower.contains("2.6")
+            val isGptImage25Or26 = isGptImage26 || modelLower.contains("2.5")
 
-            val resolvedSize = if (actualModelName.lowercase().contains("gpt-image-2")) {
-                when (aspectRatio.trim()) {
-                    "16:9", "21:9", "3:2", "1536:1024", "1792:1024" -> "1792x1024"
-                    "9:16", "9:21", "2:3", "4:5", "1024:1536", "1024:1792" -> "1024x1792"
-                    else -> "1024x1024"
+            val opts = openAiImageInput ?: OpenAiImageInput(
+                size = when (aspectRatio.trim()) {
+                    "16:9", "21:9", "3:2", "1536:1024", "1536x1024" -> "1536x1024"
+                    "9:16", "9:21", "2:3", "4:5", "1024:1536", "1024x1536" -> "1024x1536"
+                    "1024:1024", "1:1", "1024x1024" -> "1024x1024"
+                    "auto" -> "auto"
+                    else -> size.ifBlank { "1024x1024" }
                 }
+            )
+
+            val resolvedSize = if (opts.size.equals("custom", ignoreCase = true) && isGptImage25Or26) {
+                val snappedW = ((opts.customWidth.coerceIn(256, 3840) + 8) / 16) * 16
+                val snappedH = ((opts.customHeight.coerceIn(256, 3840) + 8) / 16) * 16
+                "${snappedW.coerceIn(256, 3840)}x${snappedH.coerceIn(256, 3840)}"
+            } else if (!isGptImage25Or26 && opts.size == "1536x864") {
+                "1536x1024"
+            } else if (!isGptImage25Or26 && opts.size == "864x1536") {
+                "1024x1536"
             } else {
-                "1024x1024"
+                opts.size.ifBlank { "auto" }
+            }
+
+            val resolvedFormat = when (opts.outputFormat.trim().lowercase()) {
+                "jpeg", "jpg" -> "jpeg"
+                "webp" -> "webp"
+                else -> "png"
+            }
+            val mimeSubtype = if (resolvedFormat == "jpeg") "jpeg" else resolvedFormat
+
+            val resolvedQuality = opts.quality.trim().lowercase().let { q ->
+                if (!isGptImage25Or26 && (q == "xhigh" || q == "max")) "high"
+                else if (q in listOf("auto", "low", "medium", "high", "xhigh", "max")) q
+                else "auto"
+            }
+
+            val resolvedBackground = opts.background.trim().lowercase().let { bg ->
+                if (bg == "transparent" && resolvedFormat == "jpeg") "auto"
+                else if (bg in listOf("auto", "transparent", "opaque")) bg
+                else "auto"
+            }
+
+            val resolvedModeration = opts.moderation.trim().lowercase().let { m ->
+                if (m in listOf("auto", "low")) m else "auto"
+            }
+
+            val resolvedComplexity = opts.complexity.trim().lowercase().let { c ->
+                if (c in listOf("low", "medium", "high")) c else "high"
             }
 
             val jsonBody = JSONObject().apply {
                 put("provider", "openai")
                 put("model", actualModelName)
-                put("prompt", prompt)
-                put("n", 1)
+                put("prompt", prompt.take(32000))
+                put("n", opts.n.coerceIn(1, 10))
                 put("size", resolvedSize)
+                put("quality", resolvedQuality)
+                put("background", resolvedBackground)
+                put("output_format", resolvedFormat)
+                if (resolvedFormat == "jpeg" || resolvedFormat == "webp") {
+                    put("output_compression", opts.outputCompression.coerceIn(0, 100))
+                }
+                put("moderation", resolvedModeration)
+                if (isGptImage26) {
+                    put("complexity", resolvedComplexity)
+                }
             }
 
             val requestBody = jsonBody.toString().toRequestBody("application/json".toMediaTypeOrNull())
@@ -1026,127 +1112,84 @@ class ChatRepository {
                     throw IllegalStateException("OpenAI Error ${response.code}: ${BackendProxyClient.sanitizeForDisplay(bodyStr, customBaseUrl)}")
                 }
                 val responseJson = JSONObject(bodyStr)
-                
-                // 1. Try OpenAI standard "data" array
-                val dataArray = responseJson.optJSONArray("data")
-                if (dataArray != null && dataArray.length() > 0) {
-                    val firstElement = dataArray.opt(0)
-                    if (firstElement is String && firstElement.isNotBlank()) {
-                        return@withContext firstElement.trim()
-                    } else if (firstElement is JSONObject) {
-                        val urlKeys = listOf("url", "image_url", "imageUrl", "b64_json", "image", "uri")
+                val collectedUrls = mutableListOf<String>()
+                val urlKeys = listOf("url", "image_url", "imageUrl", "b64_json", "image", "uri")
+
+                fun extractElement(elem: Any?) {
+                    if (elem is String && elem.isNotBlank()) {
+                        collectedUrls.add(elem.trim())
+                    } else if (elem is JSONObject) {
                         for (key in urlKeys) {
-                            val value = firstElement.optString(key)
+                            val value = elem.optString(key)
                             if (!value.isNullOrBlank()) {
                                 if (key == "b64_json" && !value.startsWith("data:")) {
-                                    return@withContext "data:image/png;base64,${value.trim()}"
+                                    collectedUrls.add("data:image/$mimeSubtype;base64,${value.trim()}")
                                 } else {
-                                    return@withContext value.trim()
+                                    collectedUrls.add(value.trim())
                                 }
-                            }
-                        }
-                    }
-                }
-                
-                // 1.1 Try "data" as a single JSON object (common in some custom gateways)
-                val dataObj = responseJson.optJSONObject("data")
-                if (dataObj != null) {
-                    val urlKeys = listOf("url", "image_url", "imageUrl", "b64_json", "image", "uri")
-                    for (key in urlKeys) {
-                        val value = dataObj.optString(key)
-                        if (!value.isNullOrBlank()) {
-                            if (key == "b64_json" && !value.startsWith("data:")) {
-                                return@withContext "data:image/png;base64,${value.trim()}"
-                            } else {
-                                return@withContext value.trim()
-                            }
-                        }
-                    }
-                }
-                
-                // 2. Try root level keys (direct url/image representation)
-                val rootKeys = listOf("url", "image_url", "imageUrl", "image", "uri")
-                for (key in rootKeys) {
-                    val value = responseJson.optString(key)
-                    if (!value.isNullOrBlank()) {
-                        return@withContext value.trim()
-                    }
-                }
-                
-                // 3. Try "images" array (popular on many proxy setups)
-                val imagesArray = responseJson.optJSONArray("images")
-                if (imagesArray != null && imagesArray.length() > 0) {
-                    val firstElement = imagesArray.opt(0)
-                    if (firstElement is String && firstElement.isNotBlank()) {
-                        return@withContext firstElement.trim()
-                    } else if (firstElement is JSONObject) {
-                        val innerKeys = listOf("url", "image_url", "imageUrl", "b64_json", "image", "uri")
-                        for (key in innerKeys) {
-                            val value = firstElement.optString(key)
-                            if (!value.isNullOrBlank()) {
-                                if (key == "b64_json" && !value.startsWith("data:")) {
-                                    return@withContext "data:image/png;base64,${value.trim()}"
-                                } else {
-                                    return@withContext value.trim()
-                                }
+                                break
                             }
                         }
                     }
                 }
 
+                // 1. Try OpenAI standard "data" array
+                val dataArray = responseJson.optJSONArray("data")
+                if (dataArray != null && dataArray.length() > 0) {
+                    for (i in 0 until dataArray.length()) {
+                        extractElement(dataArray.opt(i))
+                    }
+                    if (collectedUrls.isNotEmpty()) return@withContext collectedUrls
+                }
+
+                // 1.1 Try "data" as a single JSON object (common in some custom gateways)
+                val dataObj = responseJson.optJSONObject("data")
+                if (dataObj != null) {
+                    extractElement(dataObj)
+                    if (collectedUrls.isNotEmpty()) return@withContext collectedUrls
+                }
+
+                // 2. Try root level keys (direct url/image representation)
+                val rootKeys = listOf("url", "image_url", "imageUrl", "image", "uri")
+                for (key in rootKeys) {
+                    val value = responseJson.optString(key)
+                    if (!value.isNullOrBlank()) {
+                        return@withContext listOf(value.trim())
+                    }
+                }
+
+                // 3. Try "images" array (popular on many proxy setups)
+                val imagesArray = responseJson.optJSONArray("images")
+                if (imagesArray != null && imagesArray.length() > 0) {
+                    for (i in 0 until imagesArray.length()) {
+                        extractElement(imagesArray.opt(i))
+                    }
+                    if (collectedUrls.isNotEmpty()) return@withContext collectedUrls
+                }
+
                 // 3.1 Try "images" as a single JSON object
                 val imagesObj = responseJson.optJSONObject("images")
                 if (imagesObj != null) {
-                    val urlKeys = listOf("url", "image_url", "imageUrl", "b64_json", "image", "uri")
-                    for (key in urlKeys) {
-                        val value = imagesObj.optString(key)
-                        if (!value.isNullOrBlank()) {
-                            if (key == "b64_json" && !value.startsWith("data:")) {
-                                return@withContext "data:image/png;base64,${value.trim()}"
-                            } else {
-                                return@withContext value.trim()
-                            }
-                        }
-                    }
+                    extractElement(imagesObj)
+                    if (collectedUrls.isNotEmpty()) return@withContext collectedUrls
                 }
 
                 // 3.2 Try "output" field structure (used by Replicate/RunPod translation proxies)
                 val outputValue = responseJson.opt("output")
                 if (outputValue != null) {
                     if (outputValue is String && outputValue.isNotBlank()) {
-                        return@withContext outputValue.trim()
+                        return@withContext listOf(outputValue.trim())
                     } else if (outputValue is JSONArray && outputValue.length() > 0) {
-                        val firstElem = outputValue.opt(0)
-                        if (firstElem is String && firstElem.isNotBlank()) {
-                            return@withContext firstElem.trim()
-                        } else if (firstElem is JSONObject) {
-                            val innerKeys = listOf("url", "image_url", "imageUrl", "b64_json", "image", "uri")
-                            for (key in innerKeys) {
-                                val value = firstElem.optString(key)
-                                if (!value.isNullOrBlank()) {
-                                    if (key == "b64_json" && !value.startsWith("data:")) {
-                                        return@withContext "data:image/png;base64,${value.trim()}"
-                                    } else {
-                                        return@withContext value.trim()
-                                    }
-                                }
-                            }
+                        for (i in 0 until outputValue.length()) {
+                            extractElement(outputValue.opt(i))
                         }
+                        if (collectedUrls.isNotEmpty()) return@withContext collectedUrls
                     } else if (outputValue is JSONObject) {
-                        val innerKeys = listOf("url", "image_url", "imageUrl", "b64_json", "image", "uri")
-                        for (key in innerKeys) {
-                            val value = outputValue.optString(key)
-                            if (!value.isNullOrBlank()) {
-                                if (key == "b64_json" && !value.startsWith("data:")) {
-                                    return@withContext "data:image/png;base64,${value.trim()}"
-                                } else {
-                                    return@withContext value.trim()
-                                }
-                            }
-                        }
+                        extractElement(outputValue)
+                        if (collectedUrls.isNotEmpty()) return@withContext collectedUrls
                     }
                 }
-                
+
                 // 4. Failing all, build highly detailed exception
                 val availableKeys = mutableListOf<String>()
                 val keysIterator = responseJson.keys()
@@ -2181,6 +2224,9 @@ class ChatRepository {
                     "haiper" -> "fal-ai/haiper"
                     "xai/grok-imagine-video/text-to-video" -> "fal-ai/xai/grok-imagine-video/text-to-video"
                     "xai/grok-imagine-video/image-to-video" -> "fal-ai/xai/grok-imagine-video/image-to-video"
+                    "xai/grok-imagine-video/v1.5/image-to-video" -> "fal-ai/xai/grok-imagine-video/v1.5/image-to-video"
+                    "xai/grok-imagine-video/v1.5/reference-to-video" -> "fal-ai/xai/grok-imagine-video/v1.5/reference-to-video"
+                    "xai/grok-imagine-video/reference-to-video" -> "fal-ai/xai/grok-imagine-video/reference-to-video"
                     "klingv21" -> "fal-ai/kling/v2.1/image-to-video"
                     "klingimage" -> "fal-ai/kling/v1.6/image-to-video"
                     "kling v2.6 standard" -> "fal-ai/kling/v2.6/standard"
@@ -2504,25 +2550,45 @@ class ChatRepository {
                         put("image_url", resolvedImg)
                     }
                 } else if (isGrokImagine) {
+                    val isGrokRefToVideo = actualModel.contains("reference-to-video")
+                    val isGrokV15 = actualModel.contains("/v1.5/")
                     put("prompt", prompt)
-                    
+
                     val durClean = duration.replace("s", "").replace(" seconds", "").trim()
-                    val durVal = durClean.toIntOrNull() ?: 6
+                    val durVal = if (isGrokRefToVideo) {
+                        (durClean.toIntOrNull() ?: 6).coerceIn(1, 15)
+                    } else {
+                        durClean.toIntOrNull() ?: 6
+                    }
                     put("duration", durVal)
-                    
-                    val resToUse = when (resolution) {
-                        "480p", "720p" -> resolution
+
+                    val resToUse = when {
+                        isGrokRefToVideo -> if (resolution.equals("480p", ignoreCase = true)) "480p" else "720p"
+                        isGrokV15 && resolution in setOf("480p", "720p", "1080p") -> resolution
+                        resolution in setOf("480p", "720p") -> resolution
                         else -> "720p"
                     }
                     put("resolution", resToUse)
-                    
+
                     val aspectToUse = when (aspectRatio) {
                         "16:9", "4:3", "3:2", "1:1", "2:3", "3:4", "9:16" -> aspectRatio
                         else -> "16:9"
                     }
                     put("aspect_ratio", aspectToUse)
-                    
-                    if (isImageToVideo) {
+
+                    if (isGrokRefToVideo) {
+                        val refList = referenceImageUrls.ifEmpty { listOfNotNull(imageUrl) }.take(7)
+                        if (refList.isEmpty()) {
+                            throw Exception("At least 1 reference image (reference_image_urls) is required for xAI Grok Reference-to-Video. Please select or upload 1-7 reference images.")
+                        }
+                        val refArray = org.json.JSONArray()
+                        refList.forEachIndexed { idx, rawUrl ->
+                            onLogMessage("> Resolving reference image ${idx + 1}/${refList.size} (<IMAGE_${idx}>)...\n")
+                            refArray.put(resolveImageToDataUrlOrKeep(rawUrl))
+                        }
+                        put("reference_image_urls", refArray)
+                        onLogMessage("> Bound ${refList.size} reference image(s) to reference_image_urls.\n")
+                    } else if (isImageToVideo) {
                         onLogMessage("> Resolving reference image to web-compatible format...\n")
                         val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl!!)
                         onLogMessage("> Image size/format resolved successfully! Binding to payload.\n")

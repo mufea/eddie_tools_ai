@@ -1264,7 +1264,6 @@ fun VideoCollectionSection(
 fun VideoPromptInputCard(
     prompt: String,
     onPromptChange: (String) -> Unit,
-    shuffledQuickPrompts: List<String>,
     useStoryboard: Boolean,
     onUseStoryboardChange: (Boolean) -> Unit,
     storyboardShots: SnapshotStateList<Pair<MutableState<String>, MutableState<String>>>,
@@ -1534,66 +1533,6 @@ fun VideoPromptInputCard(
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     )
                 )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            var videoQuickPromptExpanded by remember { mutableStateOf(false) }
-            val matchedVideoQuickPrompt = shuffledQuickPrompts.firstOrNull { it == prompt }
-            ExposedDropdownMenuBox(
-                expanded = videoQuickPromptExpanded,
-                onExpandedChange = { videoQuickPromptExpanded = !videoQuickPromptExpanded },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedTextField(
-                    value = matchedVideoQuickPrompt ?: "Choose a quick inspiration prompt...",
-                    onValueChange = {},
-                    readOnly = true,
-                    singleLine = true,
-                    label = { Text("Quick Inspiration") },
-                    trailingIcon = {
-                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = videoQuickPromptExpanded)
-                    },
-                    colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                    shape = ThemedDropdownDefaults.AnchorShape,
-                    textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                        .testTag("video_quick_inspiration_dropdown")
-                )
-                ExposedDropdownMenu(
-                    expanded = videoQuickPromptExpanded,
-                    onDismissRequest = { videoQuickPromptExpanded = false },
-                    shape = ThemedDropdownDefaults.MenuShape,
-                    containerColor = ThemedDropdownDefaults.containerColor(),
-                    tonalElevation = 0.dp,
-                    shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                    border = ThemedDropdownDefaults.border()
-                ) {
-                    shuffledQuickPrompts.forEach { text ->
-                        val isSelected = prompt == text
-                        DropdownMenuItem(
-                            modifier = ThemedDropdownDefaults.itemModifier(isSelected),
-                            colors = ThemedDropdownDefaults.itemColors(isSelected),
-                            text = {
-                                Text(
-                                    text = text,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    ),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            },
-                            onClick = {
-                                onPromptChange(text)
-                                videoQuickPromptExpanded = false
-                            }
-                        )
-                    }
-                }
             }
         }
     }

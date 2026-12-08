@@ -45,7 +45,7 @@ fun ChatGptComposer(
     isWebSearchEnabled: Boolean,
     onWebSearchToggle: (Boolean) -> Unit,
     selectedImageProvider: String = "OpenAI",
-    selectedImageModel: String = "gpt-image-1.5",
+    selectedImageModel: String = "gpt-image-2.6-flare",
     onEngineSelected: (provider: String, model: String) -> Unit = { _, _ -> },
     attachedImageBitmap: Bitmap? = null,
     attachedImageLabel: String? = null,
@@ -321,6 +321,11 @@ fun ChatGptComposer(
 
                 if (isDrawMode) {
                     val engines = listOf(
+                        Triple("GPT Image 2.6 Flare", "gpt-image-2.6-flare", "OpenAI"),
+                        Triple("GPT Image 2.6 Sunburst", "gpt-image-2.6-sunburst", "OpenAI"),
+                        Triple("GPT Image 2.5 Flare", "gpt-image-2.5-flare", "OpenAI"),
+                        Triple("GPT Image 2.5 Sunburst", "gpt-image-2.5-sunburst", "OpenAI"),
+                        Triple("GPT Image 2", "gpt-image-2", "OpenAI"),
                         Triple("Flux Schnell", "flux/schnell", "Fal AI"),
                         Triple("Nano Banana", "nano-banana", "Fal AI"),
                         Triple("Nano Banana Pro", "nano-banana-pro", "Fal AI"),

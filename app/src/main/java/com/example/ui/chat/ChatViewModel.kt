@@ -260,10 +260,10 @@ data class ChatUiState(
     val userTokens: Double = 0.0,
     val generatedImages: List<com.example.data.db.GeneratedImageEntity> = emptyList(),
     val selectedImageProvider: String = "OpenAI",
-    val selectedImageModel: String = "gpt-image-1.5",
+    val selectedImageModel: String = "gpt-image-2.6-flare",
     val imageGenIsLoading: Boolean = false,
     val imageGenLog: String = "",
-    val imageGenEngine: String = "OpenAI GPT Image 1.5", 
+    val imageGenEngine: String = "OpenAI GPT Image 2.6 Flare", 
     val generatedVideos: List<com.example.data.db.GeneratedVideoEntity> = emptyList(),
     val selectedVideoMode: String = "Text to Video",
     val selectedVideoProvider: String = "Veo",
@@ -1857,10 +1857,10 @@ class ChatViewModel(
     fun selectImageProvider(provider: String) {
         val isSubscribed = _uiState.value.isSubscribed
         val defaultModel = when (provider) {
-            "OpenAI" -> "gpt-image-2"
+            "OpenAI" -> "gpt-image-2.6-flare"
             "Stable Diffusion", "Stability" -> "sd3"
             "FalAI", "Fal AI" -> if (isSubscribed) "flux-pro/v1.1" else "flux/schnell"
-            else -> if (isSubscribed) "gpt-image-2" else "flux/schnell"
+            else -> if (isSubscribed) "gpt-image-2.6-flare" else "flux/schnell"
         }
         _uiState.update { state ->
             state.copy(
@@ -1914,6 +1914,7 @@ class ChatViewModel(
             }
             "Reference to Video" -> when (provider) {
                 "Kling" -> "fal-ai/kling-video/o1/reference-to-video"
+                "xAI", "Xai" -> "xai/grok-imagine-video/v1.5/reference-to-video"
                 else -> "fal-ai/kling-video/o1/reference-to-video"
             }
             else -> when (provider) {
@@ -2556,6 +2557,13 @@ class ChatViewModel(
     private fun saveBase64ImageToFileIfNeeded(urlOrBase64: String): String {
         if (urlOrBase64.startsWith("data:") || urlOrBase64.length > 1000) {
             try {
+                val ext = when {
+                    urlOrBase64.startsWith("data:image/jpeg", ignoreCase = true) ||
+                        urlOrBase64.startsWith("data:image/jpg", ignoreCase = true) -> "jpg"
+                    urlOrBase64.startsWith("data:image/webp", ignoreCase = true) -> "webp"
+                    urlOrBase64.startsWith("data:image/gif", ignoreCase = true) -> "gif"
+                    else -> "png"
+                }
                 val base64Data = if (urlOrBase64.contains(",")) {
                     urlOrBase64.substringAfter(",")
                 } else {
@@ -2563,7 +2571,7 @@ class ChatViewModel(
                 }
                 val decodedBytes = android.util.Base64.decode(base64Data, android.util.Base64.DEFAULT)
                 val context = AppContextProvider.context
-                val filename = "gen_img_${UUID.randomUUID()}.png"
+                val filename = "gen_img_${UUID.randomUUID()}.$ext"
                 val file = java.io.File(context.filesDir, filename)
                 file.outputStream().use { fos ->
                     fos.write(decodedBytes)
@@ -2778,6 +2786,10 @@ class ChatViewModel(
     fun getImageTokenCost(provider: String, model: String): Double {
         val modelLower = model.lowercase()
         return when {
+            modelLower.contains("gpt-image-2.6-sunburst") -> 65.0
+            modelLower.contains("gpt-image-2.6-flare") -> 35.0
+            modelLower.contains("gpt-image-2.5-sunburst") -> 55.0
+            modelLower.contains("gpt-image-2.5-flare") -> 30.0
             modelLower.contains("gpt-image-1.5") -> 50.0
             modelLower.contains("gpt-image-2") -> 52.75
             modelLower.contains("flux-pro") -> 100.0
@@ -2954,7 +2966,7 @@ class ChatViewModel(
                     else -> 150.0
                 }
             }
-            "FalAI", "Kling", "Bytedance", "PixVerse" -> {
+            "FalAI", "Kling", "Bytedance", "PixVerse", "Xai", "xAI" -> {
                 if (provider == "PixVerse" || modelLower.contains("pixverse")) {
                     val isAudioOn = generateAudio.trim().lowercase() == "on" || generateAudio.trim().lowercase() == "true"
                     if (modelLower.contains("v5.5") || modelLower == "fal-ai/pixverse/v5.5/text-to-video") {
@@ -3248,12 +3260,21 @@ class ChatViewModel(
                         modelLower == "haiper" -> 125.0
                         modelLower == "klingv21" -> 125.0
                         modelLower == "klingimage" -> 125.0
-                        modelLower == "xai/grok-imagine-video/image-to-video" || modelLower == "xai/grok-imagine-video/text-to-video" || modelLower.contains("grok-imagine-video") -> {
+                        modelLower == "xai/grok-imagine-video/v1.5/reference-to-video" || modelLower.contains("v1.5/reference-to-video") -> {
+                            val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val seconds = (secClean.toIntOrNull() ?: 6).coerceIn(1, 15)
+                            if (resolution.lowercase().contains("480p")) {
+                                seconds * 30.0
+                            } else {
+                                seconds * 50.0
+                            }
+                        }
+                        modelLower == "xai/grok-imagine-video/reference-to-video" || modelLower == "xai/grok-imagine-video/image-to-video" || modelLower == "xai/grok-imagine-video/text-to-video" || modelLower.contains("grok-imagine-video") -> {
                             val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                             val seconds = secClean.toIntOrNull() ?: 6
                             if (resolution.lowercase().contains("480p")) {
                                 if (seconds == 6) 85.0 else seconds * 20.0
-                            } else if (resolution.lowercase().contains("1080p")) {
+                            } else if (resolution.lowercase().contains("1080p") && !modelLower.contains("reference-to-video")) {
                                 seconds * 35.0
                             } else {
                                 seconds * 25.0
@@ -3486,6 +3507,7 @@ class ChatViewModel(
         nanoBananaProInput: com.example.data.NanoBananaProInput? = null,
         nanoBanana21Input: com.example.data.NanoBanana21Input? = null,
         ideogramV2Input: com.example.data.IdeogramV2Input? = null,
+        openAiImageInput: com.example.data.OpenAiImageInput? = null,
         onSubscriptionRequired: () -> Unit,
         onTopUpRequired: () -> Unit = onSubscriptionRequired
     ) {
@@ -3493,6 +3515,7 @@ class ChatViewModel(
 
         val isSubscribed = _uiState.value.isSubscribed
         val perImageCost = getImageTokenCost(provider, model)
+        val isOpenAiGptImage = provider == "OpenAI"
         val isFluxSchnell = provider == "Fal AI" && (
             model.equals("flux/schnell", ignoreCase = true) ||
                 model.equals("flux-schnell", ignoreCase = true) ||
@@ -3525,6 +3548,7 @@ class ChatViewModel(
                 model.equals("fal-ai/ideogram/v2", ignoreCase = true)
             )
         val effectiveNumImages = when {
+            isOpenAiGptImage && openAiImageInput != null -> openAiImageInput.n.coerceIn(1, 4)
             isFluxSchnell && fluxSchnellInput != null -> fluxSchnellInput.numImages.coerceIn(1, 4)
             isFluxProV11 && fluxProV11Input != null -> fluxProV11Input.numImages.coerceIn(1, 4)
             isNanoBananaPro && nanoBananaProInput != null -> nanoBananaProInput.numImages.coerceIn(1, 4)
@@ -3533,9 +3557,13 @@ class ChatViewModel(
             else -> numImages
         }
         val isProModel = perImageCost > 25.0
-        val isProAspectRatio = if (isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21 || isIdeogramV2) false else aspectRatio != "1024:1024"
+        val isProAspectRatio = if (isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21 || isIdeogramV2 || isOpenAiGptImage) false else aspectRatio != "1024:1024"
         val isProNumImages = effectiveNumImages > 1
-        val isProBackground = if (isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21 || isIdeogramV2) false else background.equals("Transparent", ignoreCase = true)
+        val isProBackground = when {
+            isOpenAiGptImage -> (openAiImageInput?.background ?: background).equals("transparent", ignoreCase = true)
+            isFluxSchnell || isFluxProV11 || isFlux2Flex || isNanoBananaPro || isNanoBanana21 || isIdeogramV2 -> false
+            else -> background.equals("Transparent", ignoreCase = true)
+        }
 
         if (!isSubscribed && (isProModel || isProAspectRatio || isProNumImages || isProBackground)) {
             onSubscriptionRequired()
@@ -3657,6 +3685,27 @@ class ChatViewModel(
                         append("  - sync_mode: ${opts.syncMode}\n")
                         append("  - enable_safety_checker: ${opts.enableSafetyChecker}\n")
                         if (opts.negativePrompt.isNotBlank()) append("  - negative_prompt: ${opts.negativePrompt.trim()}\n")
+                    }
+                } else if (isOpenAiGptImage) {
+                    val opts = (openAiImageInput ?: com.example.data.OpenAiImageInput()).copy(n = effectiveNumImages)
+                    val isV26 = model.contains("2.6", ignoreCase = true)
+                    val sizeDesc = if (opts.size.equals("custom", ignoreCase = true)) {
+                        "${opts.customWidth}x${opts.customHeight}"
+                    } else {
+                        opts.size
+                    }
+                    buildString {
+                        append("  - model: $model\n")
+                        append("  - size: $sizeDesc\n")
+                        append("  - quality: ${opts.quality}\n")
+                        if (isV26) append("  - complexity: ${opts.complexity}\n")
+                        append("  - n: ${opts.n}\n")
+                        append("  - background: ${opts.background}\n")
+                        append("  - output_format: ${opts.outputFormat}\n")
+                        if (opts.outputFormat.equals("jpeg", ignoreCase = true) || opts.outputFormat.equals("webp", ignoreCase = true)) {
+                            append("  - output_compression: ${opts.outputCompression}\n")
+                        }
+                        append("  - moderation: ${opts.moderation}\n")
                     }
                 } else {
                     "  - Number of Images: $effectiveNumImages\n" +
@@ -4070,6 +4119,63 @@ class ChatViewModel(
                     lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Fal.ai generation error.", _uiState.value.proxyBaseUrl)
                     _uiState.update { state ->
                         state.copy(imageGenLog = state.imageGenLog + "[Fal.ai] Generation failed: $lastErrorMsg (0 credits charged).\n")
+                    }
+                }
+            } else if (isOpenAiGptImage) {
+                val effectiveOpenAiInput = (openAiImageInput ?: com.example.data.OpenAiImageInput()).copy(
+                    n = effectiveNumImages
+                )
+                val storedAspectLabel = if (effectiveOpenAiInput.size.equals("custom", ignoreCase = true)) {
+                    "${effectiveOpenAiInput.customWidth}x${effectiveOpenAiInput.customHeight}"
+                } else {
+                    effectiveOpenAiInput.size
+                }
+                try {
+                    _uiState.update { state ->
+                        state.copy(imageGenLog = state.imageGenLog + "> [OpenAI Images API] Dispatching POST /v1/images/generations for $model via backend proxy...\n")
+                    }
+                    val generatedUrls = repository.generateOpenAiImages(
+                        prompt = "${prompt.trim()}, $style aesthetic style",
+                        model = model,
+                        aspectRatio = aspectRatio,
+                        openAiImageInput = effectiveOpenAiInput,
+                        customApiKey = null,
+                        customBaseUrl = _uiState.value.proxyBaseUrl
+                    )
+                    if (generatedUrls.isNotEmpty()) {
+                        _uiState.update { state ->
+                            state.copy(imageGenLog = state.imageGenLog + "> [OpenAI Images API] Decoded ${generatedUrls.size} image(s) successfully!\n")
+                        }
+                        generatedUrls.forEachIndexed { idx, url ->
+                            successfulVariants++
+                            val imageEntity = com.example.data.db.GeneratedImageEntity(
+                                id = UUID.randomUUID().toString(),
+                                prompt = if (generatedUrls.size > 1) "${prompt.trim()} (Image ${idx + 1} of ${generatedUrls.size})" else prompt.trim(),
+                                imageUrl = saveBase64ImageToFileIfNeeded(url),
+                                style = style,
+                                aspectRatio = storedAspectLabel,
+                                timestamp = System.currentTimeMillis() + idx * 10,
+                                userEmail = activeUserScopeKey,
+                                model = model
+                            )
+                            chatDao.insertGeneratedImage(imageEntity)
+                            firestoreSync?.saveGeneratedImage(
+                                id = imageEntity.id,
+                                prompt = imageEntity.prompt,
+                                imageUrl = imageEntity.imageUrl,
+                                style = imageEntity.style,
+                                aspectRatio = imageEntity.aspectRatio,
+                                model = imageEntity.model,
+                                clientTimestamp = imageEntity.timestamp
+                            )
+                        }
+                    } else {
+                        lastErrorMsg = "Empty image URL returned from OpenAI."
+                    }
+                } catch (e: Exception) {
+                    lastErrorMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "OpenAI generation error.", _uiState.value.proxyBaseUrl)
+                    _uiState.update { state ->
+                        state.copy(imageGenLog = state.imageGenLog + "[OpenAI Images API] Generation failed: $lastErrorMsg (0 credits charged).\n")
                     }
                 }
             } else {
@@ -4575,7 +4681,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     errorOccurred = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Unknown OpenAI Sora generating error.", _uiState.value.proxyBaseUrl)
                 }
-            } else if (provider == "FalAI" || provider == "Minimax" || provider == "Veo" || provider == "Kling" || provider == "Bytedance" || provider == "PixVerse" || provider == "Alibaba" || provider == "Xai") {
+            } else if (provider == "FalAI" || provider == "Minimax" || provider == "Veo" || provider == "Kling" || provider == "Bytedance" || provider == "PixVerse" || provider == "Alibaba" || provider == "Xai" || provider.equals("xAI", ignoreCase = true)) {
                 try {
                     val modelLower = model.lowercase().trim()
                     val isKlingV25TurboStandard = provider == "Kling" && (modelLower == "kling v2.5 turbo standard" || modelLower.contains("kling-2.5-turbo/standard") || modelLower.contains("v2.5-turbo/standard"))
@@ -5175,6 +5281,22 @@ class ChatViewModel(
                         if (isLora) {
                             customLog.append("  - loras: ${minimaxLorasJson?.takeIf { it.isNotBlank() } ?: "[]"} (list<LoRAInput>: List of LoRA adapters to apply to the transformer)\n")
                         }
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
+                    } else if (modelLower.contains("grok-imagine-video") && modelLower.contains("reference-to-video")) {
+                        val isV15Ref = modelLower.contains("v1.5")
+                        val headerTitle = if (isV15Ref) {
+                            "xAI Grok Imagine 1.5 Reference-to-Video Input Schema Details"
+                        } else {
+                            "xAI Grok Imagine Reference-to-Video Input Schema Details"
+                        }
+                        val customLog = StringBuilder("> [$headerTitle]\n")
+                        customLog.append("  - prompt: ${prompt.trim()} (string: Motion/scene description with <IMAGE_0>..<IMAGE_6> tags)\n")
+                        customLog.append("  - reference_image_urls: ${referenceImageUrls.size} reference image(s) (list<string>: 1-7 images)\n")
+                        customLog.append("  - duration: $duration (integer: Video duration in seconds)\n")
+                        customLog.append("  - resolution: $resolution (ResolutionEnum: 480p, 720p)\n")
+                        customLog.append("  - aspect_ratio: $aspectRatio (AspectRatioEnum: 16:9, 4:3, 3:2, 1:1, 2:3, 3:4, 9:16)\n")
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }

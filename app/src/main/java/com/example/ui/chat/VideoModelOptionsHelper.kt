@@ -284,7 +284,19 @@ internal fun computeVideoResolutions(
     } else if (selectedVideoProvider == "Kling") {
         emptyList()
     } else if (isGrokImagineVideo) {
-        if (selectedVideoModel.contains("v1.5")) {
+        val mLower = selectedVideoModel.lowercase().trim()
+        val isGrokRefToVideo = mLower.contains("reference-to-video")
+        if (isGrokRefToVideo && mLower.contains("v1.5")) {
+            listOf(
+                "480p" to false to "Standard Balance · 30 Credit/sec",
+                "720p" to false to "High HD · 50 Credit/sec"
+            )
+        } else if (isGrokRefToVideo) {
+            listOf(
+                "480p" to false to "Standard Balance",
+                "720p" to false to "High HD"
+            )
+        } else if (mLower.contains("v1.5")) {
             listOf(
                 "480p" to false to "Standard Balance",
                 "720p" to false to "High HD",
@@ -587,11 +599,19 @@ internal fun computeVideoDurations(
             listOf("5s" to false to "125 Credit", "10s" to true to "250 Credit")
         }
     } else if (isGrokImagineVideo) {
-        (4..12).map { sec ->
-            val cost = if (selectedResolution == "480p") {
-                if (sec == 6) 85 else sec * 20
+        val mLower = selectedVideoModel.lowercase().trim()
+        val isGrokV15Ref = mLower.contains("v1.5/reference-to-video")
+        val isGrokRef = mLower.contains("reference-to-video")
+        val range = if (isGrokRef) (1..10) else (4..12)
+        range.map { sec ->
+            val cost = if (isGrokV15Ref) {
+                if (selectedResolution.lowercase().contains("480p")) sec * 30 else sec * 50
             } else {
-                sec * 25
+                if (selectedResolution == "480p") {
+                    if (sec == 6) 85 else sec * 20
+                } else {
+                    sec * 25
+                }
             }
             "${sec}s" to (sec > 6) to "$cost Credit"
         }

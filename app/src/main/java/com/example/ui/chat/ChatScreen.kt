@@ -815,7 +815,7 @@ fun ChatScreen(
                 EddieImageGeneratorView(
                     uiState = uiState,
                     paddingValues = paddingValues,
-                    onGenerate = { prompt, style, ratio, provider, model, numImages, background, fluxSchnellInput, fluxProV11Input, flux2FlexInput, nanoBananaProInput, nanoBanana21Input, ideogramV2Input ->
+                    onGenerate = { prompt, style, ratio, provider, model, numImages, background, fluxSchnellInput, fluxProV11Input, flux2FlexInput, nanoBananaProInput, nanoBanana21Input, ideogramV2Input, openAiImageInput ->
                         viewModel.generateImage(
                             prompt = prompt,
                             style = style,
@@ -830,6 +830,7 @@ fun ChatScreen(
                             nanoBananaProInput = nanoBananaProInput,
                             nanoBanana21Input = nanoBanana21Input,
                             ideogramV2Input = ideogramV2Input,
+                            openAiImageInput = openAiImageInput,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
                                 Toast.makeText(context, "PRO-labeled features or models require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
@@ -2629,7 +2630,7 @@ fun ChatInputBar(
     isWebSearchEnabled: Boolean,
     onWebSearchToggle: (Boolean) -> Unit,
     selectedImageProvider: String = "OpenAI",
-    selectedImageModel: String = "gpt-image-1.5",
+    selectedImageModel: String = "gpt-image-2.6-flare",
     onEngineSelected: (provider: String, model: String) -> Unit = { _, _ -> }
 ) {
     val menuScope = rememberCoroutineScope()
@@ -2649,6 +2650,11 @@ fun ChatInputBar(
         ) {
             if (isDrawMode) {
                 val engines = listOf(
+                    Triple("GPT Image 2.6 Flare (35 Credits)", "gpt-image-2.6-flare", "OpenAI"),
+                    Triple("GPT Image 2.6 Sunburst (65 Credits)", "gpt-image-2.6-sunburst", "OpenAI"),
+                    Triple("GPT Image 2.5 Flare (30 Credits)", "gpt-image-2.5-flare", "OpenAI"),
+                    Triple("GPT Image 2.5 Sunburst (55 Credits)", "gpt-image-2.5-sunburst", "OpenAI"),
+                    Triple("GPT Image 2 (52.75 Credits)", "gpt-image-2", "OpenAI"),
                     Triple("Flux Schnell (0.75 Credit)", "flux/schnell", "Fal AI"),
                     Triple("Nano Banana (9.75 Credits)", "nano-banana", "Fal AI"),
                     Triple("Nano Banana Pro (9.75 Credits)", "nano-banana-pro", "Fal AI"),
@@ -2742,8 +2748,11 @@ fun ChatInputBar(
                 val drawModelDesc = when (selectedImageProvider) {
                     "OpenAI" -> {
                         when (selectedImageModel) {
-                            "gpt-image-1.5" -> "DALL-E 3 based high-fidelity prompt compliance engine by OpenAI. Excellent text rendering inside images and layout consistency."
-                            "gpt-image-2" -> "Next-generation OpenAI canvas engine featuring superior spatial logic, cinematic photo styling, and precise color-matching."
+                            "gpt-image-2.6-flare" -> "OpenAI's latest high-speed GPT Image 2.6 Flare engine for rapid iteration, clean layouts, and configurable complexity."
+                            "gpt-image-2.6-sunburst" -> "OpenAI's flagship GPT Image 2.6 Sunburst engine for maximum visual fidelity, dense typography, and complex scenes."
+                            "gpt-image-2.5-flare" -> "Fast everyday GPT Image 2.5 Flare model supporting extended xhigh/max quality tiers and custom dimensions."
+                            "gpt-image-2.5-sunburst" -> "Precision GPT Image 2.5 Sunburst model tailored for detailed compositions, fine textures, and consistent visual fidelity."
+                            "gpt-image-2" -> "GPT Image 2 canvas engine featuring strong spatial logic, cinematic photo styling, and precise color matching."
                             else -> null
                         }
                     }
@@ -3210,7 +3219,7 @@ fun ProStudioGateScreen(
 fun EddieImageGeneratorView(
     uiState: ChatUiState,
     paddingValues: PaddingValues,
-    onGenerate: (prompt: String, style: String, ratio: String, provider: String, model: String, numImages: Int, background: String, fluxSchnellInput: com.example.data.FluxSchnellInput?, fluxProV11Input: com.example.data.FluxProV11Input?, flux2FlexInput: com.example.data.Flux2FlexInput?, nanoBananaProInput: com.example.data.NanoBananaProInput?, nanoBanana21Input: com.example.data.NanoBanana21Input?, ideogramV2Input: com.example.data.IdeogramV2Input?) -> Unit,
+    onGenerate: (prompt: String, style: String, ratio: String, provider: String, model: String, numImages: Int, background: String, fluxSchnellInput: com.example.data.FluxSchnellInput?, fluxProV11Input: com.example.data.FluxProV11Input?, flux2FlexInput: com.example.data.Flux2FlexInput?, nanoBananaProInput: com.example.data.NanoBananaProInput?, nanoBanana21Input: com.example.data.NanoBanana21Input?, ideogramV2Input: com.example.data.IdeogramV2Input?, openAiImageInput: com.example.data.OpenAiImageInput?) -> Unit,
     onDeleteImage: (String) -> Unit,
     onSaveEditedImage: (String, String, String, String, String) -> Unit,
     onProviderChange: (String) -> Unit,
@@ -3229,7 +3238,7 @@ fun EddieImageGeneratorView(
     
     // Providers & Models
     var activeProvider by remember { mutableStateOf(if (uiState.isSubscribed) "OpenAI" else "Fal AI") }
-    var activeModelID by remember { mutableStateOf(if (uiState.isSubscribed) "gpt-image-2" else "flux/schnell") }
+    var activeModelID by remember { mutableStateOf(if (uiState.isSubscribed) "gpt-image-2.6-flare" else "flux/schnell") }
 
     var numImages by remember { mutableStateOf(1) }
     var selectedBackground by remember { mutableStateOf("Auto") }
@@ -3283,6 +3292,11 @@ fun EddieImageGeneratorView(
     var ideogramV2Input by remember { mutableStateOf(com.example.data.IdeogramV2Input()) }
     var ideogramSeedText by remember { mutableStateOf("") }
 
+    // OpenAI Images API Input Schema States
+    var openAiImageInput by remember { mutableStateOf(com.example.data.OpenAiImageInput()) }
+    var openAiCustomWidthText by remember { mutableStateOf("1536") }
+    var openAiCustomHeightText by remember { mutableStateOf("1024") }
+
     // Debug window state
     var showDebugWindow by remember { mutableStateOf(false) }
 
@@ -3299,27 +3313,6 @@ fun EddieImageGeneratorView(
     val allArtwork = uiState.generatedImages
 
     val scrollState = rememberScrollState()
-
-    val shuffledImageQuickPrompts = remember {
-        listOf(
-            "An astronaut riding a white horse in Yosemite valley, cinematic lighting",
-            "A gorgeous floating castle surrounded by vaporwave neon clouds, 3D render",
-            "A cute kitten wearing a shiny wizard coat casting light spells",
-            "A dramatic medieval fortress standing tall against a cosmic sky",
-            "Cyberpunk street with holographic dragons rising from neon water puddles",
-            "A cozy hobbit house nestled inside a massive ancient hollow oak tree, fantasy art",
-            "Art deco train station with gleaming golden train, sunbeams filtering through skylights",
-            "A majestic phoenix bird rising from glowing embers with intricate fiery feathers",
-            "Enchanted crystal cavern under a starry night sky with glowing blue waterfalls",
-            "Retro-futuristic submarine exploring deep-sea ruins with glowing alien jellyfish",
-            "A master chef mouse meticulously preparing tiny gourmet rolls, highly detailed oil painting",
-            "Surreal landscape of floating glass spheres with mini self-contained ecosystems inside",
-            "A majestic white stag with glowing blue antlers walking through an ancient misty autumn forest",
-            "Hyper-detailed cyberpunk cat with glowing mechanical goggles and a leather vest on top of a futuristic skyscraper",
-            "A forgotten library inside a colossal ancient tree trunk, with giant glowing mushrooms and floating books",
-            "Whispering desert dunes under a huge starry purple galaxy sky with spectacular dynamic shooting stars"
-        ).shuffled().take(4)
-    }
 
     val styles = listOf(
         "Photorealistic",
@@ -3461,66 +3454,6 @@ fun EddieImageGeneratorView(
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
                     )
                 )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                var imageQuickPromptExpanded by remember { mutableStateOf(false) }
-                val matchedImageQuickPrompt = shuffledImageQuickPrompts.firstOrNull { it == prompt }
-                ExposedDropdownMenuBox(
-                    expanded = imageQuickPromptExpanded,
-                    onExpandedChange = { imageQuickPromptExpanded = !imageQuickPromptExpanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = matchedImageQuickPrompt ?: "Choose a quick inspiration prompt...",
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
-                        label = { Text("Quick Inspiration") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = imageQuickPromptExpanded)
-                        },
-                        colors = ThemedDropdownDefaults.outlinedTextFieldColors(),
-                        shape = ThemedDropdownDefaults.AnchorShape,
-                        textStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
-                            .testTag("image_quick_inspiration_dropdown")
-                    )
-                    ExposedDropdownMenu(
-                        expanded = imageQuickPromptExpanded,
-                        onDismissRequest = { imageQuickPromptExpanded = false },
-                        shape = ThemedDropdownDefaults.MenuShape,
-                        containerColor = ThemedDropdownDefaults.containerColor(),
-                        tonalElevation = 0.dp,
-                        shadowElevation = ThemedDropdownDefaults.shadowElevation(),
-                        border = ThemedDropdownDefaults.border()
-                    ) {
-                        shuffledImageQuickPrompts.forEach { text ->
-                            val isSelected = prompt == text
-                            DropdownMenuItem(
-                                modifier = ThemedDropdownDefaults.itemModifier(isSelected),
-                                colors = ThemedDropdownDefaults.itemColors(isSelected),
-                                text = {
-                                    Text(
-                                        text = text,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                        ),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                onClick = {
-                                    prompt = text
-                                    imageQuickPromptExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
             }
         }
 
@@ -3540,6 +3473,10 @@ fun EddieImageGeneratorView(
 
                 val groupedPresets = listOf(
                     Pair("OpenAI" to "", listOf(
+                        Triple("GPT Image 2.6 Flare (35 Credits)", "gpt-image-2.6-flare", "OpenAI"),
+                        Triple("GPT Image 2.6 Sunburst (65 Credits)", "gpt-image-2.6-sunburst", "OpenAI"),
+                        Triple("GPT Image 2.5 Flare (30 Credits)", "gpt-image-2.5-flare", "OpenAI"),
+                        Triple("GPT Image 2.5 Sunburst (55 Credits)", "gpt-image-2.5-sunburst", "OpenAI"),
                         Triple("GPT Image 2 (52.75 Credits)", "gpt-image-2", "OpenAI")
                     )),
 
@@ -3570,6 +3507,10 @@ fun EddieImageGeneratorView(
                 var modelDropdownExpanded by remember { mutableStateOf(false) }
 
                 fun modelTokenCost(modelId: String): Double = when {
+                    modelId == "gpt-image-2.6-sunburst" -> 65.0
+                    modelId == "gpt-image-2.6-flare" -> 35.0
+                    modelId == "gpt-image-2.5-sunburst" -> 55.0
+                    modelId == "gpt-image-2.5-flare" -> 30.0
                     modelId == "gpt-image-2" -> 52.75
                     modelId == "imagen3" -> 0.0
                     modelId == "sd3-turbo" -> 30.0
@@ -3730,7 +3671,7 @@ fun EddieImageGeneratorView(
                                 onClick = {
                                     providerDropdownExpanded = false
                                     val defaultModelId = when (providerName) {
-                                        "OpenAI" -> "gpt-image-2"
+                                        "OpenAI" -> "gpt-image-2.6-flare"
                                         "Stability" -> "sd3"
                                         "Fal AI" -> if (uiState.isSubscribed) "flux-pro/v1.1" else "flux/schnell"
                                         else -> models.first().second
@@ -3864,7 +3805,11 @@ fun EddieImageGeneratorView(
                 val activeModelDesc = when (activeProvider) {
                     "OpenAI" -> {
                         when (activeModelID) {
-                            "gpt-image-2" -> "Next-generation OpenAI canvas engine featuring superior spatial logic, cinematic photo styling, and precise color-matching."
+                            "gpt-image-2.6-flare" -> "OpenAI's latest fast-iteration GPT Image 2.6 Flare engine (~50% faster generation) with planning complexity control, xhigh/max quality, and flexible sizes."
+                            "gpt-image-2.6-sunburst" -> "OpenAI's flagship GPT Image 2.6 Sunburst engine for complex visual concepts, dense text rendering, and maximum detail with configurable complexity."
+                            "gpt-image-2.5-flare" -> "Fast everyday GPT Image 2.5 Flare engine supporting auto/low/medium/high/xhigh/max quality, transparent backgrounds, and custom dimensions."
+                            "gpt-image-2.5-sunburst" -> "High-precision GPT Image 2.5 Sunburst engine tailored for detailed visual work, fine textures, and accurate layout fidelity."
+                            "gpt-image-2" -> "GPT Image 2 canvas engine featuring strong spatial logic, cinematic photo styling, and precise color matching."
                             else -> null
                         }
                     }
@@ -3901,6 +3846,10 @@ fun EddieImageGeneratorView(
                 val activeModelName = when (activeProvider) {
                     "OpenAI" -> {
                         when (activeModelID) {
+                            "gpt-image-2.6-flare" -> "GPT Image 2.6 Flare"
+                            "gpt-image-2.6-sunburst" -> "GPT Image 2.6 Sunburst"
+                            "gpt-image-2.5-flare" -> "GPT Image 2.5 Flare"
+                            "gpt-image-2.5-sunburst" -> "GPT Image 2.5 Sunburst"
                             "gpt-image-2" -> "GPT Image 2"
                             else -> activeModelID
                         }
@@ -3978,6 +3927,7 @@ fun EddieImageGeneratorView(
             }
         }
 
+        val isOpenAiSelected = activeProvider == "OpenAI"
         val isFluxSchnellSelected = activeProvider == "Fal AI" && activeModelID == "flux/schnell"
         val isFluxProV11Selected = activeProvider == "Fal AI" && (activeModelID == "flux-pro/v1.1" || activeModelID == "flux-pro")
         val isFlux2FlexSelected = activeProvider == "Fal AI" && activeModelID == "flux-2-flex"
@@ -3985,7 +3935,26 @@ fun EddieImageGeneratorView(
         val isNanoBanana21Selected = activeProvider == "Fal AI" && (activeModelID == "google/nano-banana-2.1" || activeModelID == "nano-banana-2.1" || activeModelID == "nano-banana-2")
         val isIdeogramV2Selected = activeProvider == "Fal AI" && (activeModelID == "ideogram-v2" || activeModelID == "fal-ai/ideogram/v2")
 
-        if (isFluxSchnellSelected) {
+        if (isOpenAiSelected) {
+            OpenAiImageParametersCard(
+                modelId = activeModelID,
+                input = openAiImageInput,
+                onInputChange = { updated ->
+                    openAiImageInput = updated
+                    numImages = updated.n
+                    selectedBackground = when (updated.background.lowercase()) {
+                        "transparent" -> "Transparent"
+                        "opaque" -> "Opaque"
+                        else -> "Auto"
+                    }
+                },
+                customWidthText = openAiCustomWidthText,
+                onCustomWidthTextChange = { openAiCustomWidthText = it },
+                customHeightText = openAiCustomHeightText,
+                onCustomHeightTextChange = { openAiCustomHeightText = it },
+                isSubscribed = uiState.isSubscribed
+            )
+        } else if (isFluxSchnellSelected) {
             FluxSchnellParametersCard(
                 numInferenceSteps = schnellNumInferenceSteps,
                 onNumInferenceStepsChange = { schnellNumInferenceSteps = it },
@@ -4322,8 +4291,8 @@ fun EddieImageGeneratorView(
         }
         }
 
-        // Aspect Ratio Section (non-Flux / non-Nano Banana Pro / 2.1 / Ideogram V2 models; those use dedicated schema cards above)
-        if (!isFluxSchnellSelected && !isFluxProV11Selected && !isFlux2FlexSelected && !isNanoBananaProSelected && !isNanoBanana21Selected && !isIdeogramV2Selected) {
+        // Aspect Ratio Section (non-OpenAI / non-Flux / non-Nano Banana Pro / 2.1 / Ideogram V2 models; those use dedicated schema cards above)
+        if (!isOpenAiSelected && !isFluxSchnellSelected && !isFluxProV11Selected && !isFlux2FlexSelected && !isNanoBananaProSelected && !isNanoBanana21Selected && !isIdeogramV2Selected) {
         Column {
             Text(
                 text = "4. Resolution Canvas Specs",
@@ -4564,8 +4533,20 @@ fun EddieImageGeneratorView(
                         val parsedSeed = ideogramSeedText.trim().toIntOrNull()
                         ideogramV2Input.copy(seed = parsedSeed)
                     } else null
+                    val finalOpenAiImageInput = if (isOpenAiSelected) {
+                        val parsedWidth = openAiCustomWidthText.toIntOrNull()?.coerceIn(256, 3840) ?: 1536
+                        val parsedHeight = openAiCustomHeightText.toIntOrNull()?.coerceIn(256, 3840) ?: 1024
+                        openAiImageInput.copy(
+                            customWidth = parsedWidth,
+                            customHeight = parsedHeight
+                        )
+                    } else null
                     val effectiveStyle = if (isIdeogramV2Selected) ideogramV2Input.style else selectedStyle
                     val effectiveRatio = when {
+                        isOpenAiSelected -> {
+                            val oa = finalOpenAiImageInput ?: openAiImageInput
+                            if (oa.size == "custom") "${oa.customWidth}x${oa.customHeight}" else oa.size
+                        }
                         isFluxSchnellSelected -> {
                             val w = schnellCustomWidthText.toIntOrNull()?.coerceIn(256, 2048) ?: 1280
                             val h = schnellCustomHeightText.toIntOrNull()?.coerceIn(256, 2048) ?: 720
@@ -4587,12 +4568,13 @@ fun EddieImageGeneratorView(
                         else -> selectedAspectRatio
                     }
                     val effectiveNum = when {
+                        isOpenAiSelected -> openAiImageInput.n
                         isFlux2FlexSelected || isIdeogramV2Selected -> 1
                         isNanoBananaProSelected -> nanoBananaProInput.numImages
                         isNanoBanana21Selected -> nanoBanana21Input.numImages
                         else -> numImages
                     }
-                    onGenerate(prompt, effectiveStyle, effectiveRatio, activeProvider, activeModelID, effectiveNum, selectedBackground, fluxInput, fluxProInput, flux2FlexInput, finalNanoBananaProInput, finalNanoBanana21Input, finalIdeogramV2Input)
+                    onGenerate(prompt, effectiveStyle, effectiveRatio, activeProvider, activeModelID, effectiveNum, selectedBackground, fluxInput, fluxProInput, flux2FlexInput, finalNanoBananaProInput, finalNanoBanana21Input, finalIdeogramV2Input, finalOpenAiImageInput)
                 },
                 enabled = prompt.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -7043,6 +7025,12 @@ fun EddieVideoGeneratorView(
             minimaxH3TargetAudioUrl = ""
             minimaxEndImageUrl = ""
             minimaxH3Loras.clear()
+        } else if (uiState.selectedVideoProvider.equals("xAI", ignoreCase = true) && uiState.selectedVideoModel.lowercase().trim().contains("reference-to-video")) {
+            negativePromptText = ""
+            selectedResolution = "720p"
+            selectedAspectRatio = "16:9"
+            selectedDuration = "6s"
+            selectedReferenceImageIds.clear()
         } else {
             negativePromptText = "blurry, text, watermark, bad lighting"
         }
@@ -7133,6 +7121,13 @@ fun EddieVideoGeneratorView(
     val isGrokImagineVideo = remember(uiState.selectedVideoModel) {
         val modelLower = uiState.selectedVideoModel.lowercase().trim()
         modelLower.contains("grok-imagine-video")
+    }
+
+    val isXaiRefToVideo = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider, uiState.selectedVideoMode) {
+        val modelLower = uiState.selectedVideoModel.lowercase().trim()
+        (uiState.selectedVideoProvider.equals("xAI", ignoreCase = true) || uiState.selectedVideoMode == "Reference to Video") &&
+            modelLower.contains("grok-imagine-video") &&
+            modelLower.contains("reference-to-video")
     }
 
     val isFalVeo3Only = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
@@ -7339,18 +7334,19 @@ fun EddieVideoGeneratorView(
             val isHappyHorse11I2V = uiState.selectedVideoProvider == "Alibaba" && mLowerUpload.contains("happy-horse/v1.1/image-to-video")
             val isLumaRayI2VUpload = uiState.selectedVideoProvider == "FalAI" && mLowerUpload.contains("luma/agent/ray/v3.2/image-to-video")
             val isMinimaxH3I2VUpload = uiState.selectedVideoProvider == "Minimax" && (mLowerUpload == "minimax/h3/image-to-video" || mLowerUpload == "minimax/h3/image-to-video/lora")
+            val isXaiRefUpload = uiState.selectedVideoProvider.equals("xAI", ignoreCase = true) && mLowerUpload.contains("grok-imagine-video") && mLowerUpload.contains("reference-to-video")
             val isSeedance25FlashI2VUpload = uiState.selectedVideoProvider == "Bytedance" &&
                 (mLowerUpload.contains("seedance-2.5/flash/image-to-video") || mLowerUpload.contains("seedance-2.5/us/image-to-video") || mLowerUpload.contains("seedance-2.0/fast/image-to-video") || mLowerUpload.contains("seedance-2.0/us/image-to-video"))
             val maxBytes = when {
                 isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload -> 50 * 1024 * 1024L
                 isKlingV4Upload || isSeedance25FlashI2VUpload || isLumaRayI2VUpload -> 30 * 1024 * 1024L
-                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload -> 20 * 1024 * 1024L
+                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload || isXaiRefUpload -> 20 * 1024 * 1024L
                 else -> 10 * 1024 * 1024L
             }
             val maxMbLabel = when {
                 isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload -> "50MB"
                 isKlingV4Upload || isSeedance25FlashI2VUpload || isLumaRayI2VUpload -> "30MB"
-                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload -> "20MB"
+                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload || isXaiRefUpload -> "20MB"
                 else -> "10MB"
             }
             val fileSize = getUriSize(context, uri)
@@ -7367,7 +7363,7 @@ fun EddieVideoGeneratorView(
                     "image/bmp", "image/x-ms-bmp", "image/tiff", "image/gif",
                     "image/heic", "image/heif"
                 )
-                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
+                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload || isXaiRefUpload -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
                 isHappyHorseI2V -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/bmp", "image/x-ms-bmp", "image/webp")
                 else -> mimeType == "image/jpeg" || mimeType == "image/jpg" || mimeType == "image/png"
             }
@@ -7375,7 +7371,7 @@ fun EddieVideoGeneratorView(
                 isSeedance25FlashI2VUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
                     path.endsWith(".webp") || path.endsWith(".bmp") || path.endsWith(".tif") ||
                     path.endsWith(".tiff") || path.endsWith(".gif") || path.endsWith(".heic") || path.endsWith(".heif")
-                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".webp")
+                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload || isXaiRefUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".webp")
                 isHappyHorseI2V -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".bmp") || path.endsWith(".webp")
                 else -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png")
             }
@@ -7383,7 +7379,7 @@ fun EddieVideoGeneratorView(
             if (!hasValidMime && !hasValidExtension) {
                 val allowedText = when {
                     isSeedance25FlashI2VUpload -> "JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, or HEIF"
-                    isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload -> "JPEG, JPG, PNG, or WEBP"
+                    isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload || isXaiRefUpload -> "JPEG, JPG, PNG, or WEBP"
                     isHappyHorseI2V -> "JPEG, JPG, PNG, BMP, or WEBP"
                     else -> "JPEG and PNG (.jpg, .png)"
                 }
@@ -7436,7 +7432,7 @@ fun EddieVideoGeneratorView(
                 }
 
                 val diff = kotlin.math.abs(imageRatio - targetRatioVal)
-                if (diff >= 0.05f && selectedAspectRatio != "adaptive" && !isLumaRayI2VUpload && !isMinimaxH3I2VUpload && uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "Alibaba") {
+                if (diff >= 0.05f && selectedAspectRatio != "adaptive" && !isLumaRayI2VUpload && !isMinimaxH3I2VUpload && !isXaiRefUpload && uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "Alibaba") {
                     Toast.makeText(
                         context,
                         "Image aspect ratio must match the chosen aspect ratio ($selectedAspectRatio)!\n" +
@@ -7463,6 +7459,13 @@ fun EddieVideoGeneratorView(
                     } else {
                         Toast.makeText(context, "Maximum 9 reference images can be selected.", Toast.LENGTH_SHORT).show()
                     }
+                } else if (isXaiRefUpload && klingV4UploadTarget == "xai_ref") {
+                    if (selectedReferenceImageIds.size < 7) {
+                        selectedReferenceImageIds.add(newCustomImage.id)
+                    } else {
+                        Toast.makeText(context, "Maximum 7 reference images allowed.", Toast.LENGTH_SHORT).show()
+                    }
+                    klingV4UploadTarget = "start"
                 } else if (isKlingO1RefUpload && klingV4UploadTarget == "o1ref_ref") {
                     if (selectedReferenceImageIds.size + klingElements.size < 7) {
                         selectedReferenceImageIds.add(newCustomImage.id)
@@ -7538,27 +7541,6 @@ fun EddieVideoGeneratorView(
             }
             Toast.makeText(context, "Audio file selected!", Toast.LENGTH_SHORT).show()
         }
-    }
-
-    val shuffledQuickPrompts = remember {
-        listOf(
-            "Cinematic camera slowly gliding across an ancient classical cathedral under gentle rainfall",
-            "Drone capturing majestic snow-capped mountain peaks at golden dawn",
-            "Anime character walking under falling cherry blossom trees with nostalgic backlighting",
-            "Legendary car drifting through neon-lit night cyberpunk city streets with thick smoke",
-            "Slow-motion close up of a magical glowing forest with tiny floating dust particles at night",
-            "Underwater shot of a giant friendly sea turtle swimming through vibrant coral reefs, sun rays piercing down",
-            "Steampunk airship majestically cruising through dense golden clouds during sunset",
-            "Astronaut sitting on the edge of a lunar crater, peacefully looking at the beautiful blue Earth in the distance",
-            "Cozy wooden cabin in the middle of a snowy pine forest with a warm fireplace glow visible from the window",
-            "A cute fluffy red panda exploring a mystical bamboo forest high in the foggy mountains",
-            "Macro shot of a detailed glass sculpture coming to life under colorful shifting neon lights",
-            "Vintage train steam-locomotive crossing an epic stone bridge in the high green highlands",
-            "A majestic fire-breathing dragon slowly unfurling its giant wings on top of a lonely craggy volcano",
-            "A peaceful futuristic hover-scooter gliding swiftly above clean turquoise canals in a utopian solar-punk city",
-            "Macro time-lapse of a shimmering blue crystal flower slowly blooming under surreal shifting moonlight",
-            "Cinematic tracking shot behind a mysterious explorer entering a colossal glowing bioluminescent underground cave"
-        ).shuffled().take(4)
     }
 
     var selectedVideoForPlay by remember { mutableStateOf<com.example.data.db.GeneratedVideoEntity?>(null) }
@@ -7893,7 +7875,6 @@ fun EddieVideoGeneratorView(
         VideoPromptInputCard(
             prompt = prompt,
             onPromptChange = { prompt = it },
-            shuffledQuickPrompts = shuffledQuickPrompts,
             useStoryboard = useStoryboard,
             onUseStoryboardChange = { useStoryboard = it },
             storyboardShots = storyboardShots,
@@ -8466,6 +8447,44 @@ fun EddieVideoGeneratorView(
             )
         }
 
+        if (isXaiRefToVideo) {
+            XaiReferenceParametersCard(
+                title = if (uiState.selectedVideoModel.lowercase().contains("v1.5")) {
+                    "Grok Imagine 1.5 Reference Images"
+                } else {
+                    "Grok Imagine Reference Images"
+                },
+                combinedImages = uiState.generatedImages + uploadedImages,
+                selectedReferenceImageIds = selectedReferenceImageIds,
+                onUploadReferenceImage = {
+                    klingV4UploadTarget = "xai_ref"
+                    galleryLauncher.launch("image/*")
+                },
+                onAddReferenceImageUrl = { url ->
+                    if (selectedReferenceImageIds.size < 7) {
+                        val newUrlImg = com.example.data.db.GeneratedImageEntity(
+                            id = "refurl_${UUID.randomUUID().toString().take(6)}",
+                            prompt = "Reference Image URL",
+                            imageUrl = url,
+                            style = "Reference",
+                            aspectRatio = selectedAspectRatio,
+                            timestamp = System.currentTimeMillis(),
+                            model = "URL"
+                        )
+                        uploadedImages = uploadedImages + newUrlImg
+                        selectedReferenceImageIds.add(newUrlImg.id)
+                    }
+                },
+                onInsertPromptTag = { tag ->
+                    prompt = if (prompt.isBlank()) tag else "${prompt.trimEnd()} $tag"
+                },
+                onMaxImagesReached = {
+                    Toast.makeText(context, "Maximum 7 reference images allowed.", Toast.LENGTH_SHORT).show()
+                },
+                maxImages = 7
+            )
+        }
+
         if (isKlingAvatarV2) {
             KlingAvatarV2ParametersCard(
                 title = when {
@@ -8619,6 +8638,8 @@ fun EddieVideoGeneratorView(
             }
         } else if ((isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingV3_4k) && useStoryboard) {
             storyboardShots.all { it.first.value.isNotBlank() } && storyboardShots.sumOf { it.second.value.toIntOrNull() ?: 5 } <= 15
+        } else if (isXaiRefToVideo) {
+            prompt.isNotBlank() && selectedReferenceImageIds.size in 1..7
         } else if (isAlibabaHappyHorseRef) {
             prompt.isNotBlank() && selectedReferenceImageIds.isNotEmpty()
         } else if (isAlibabaHappyHorseI2V) {
@@ -8656,12 +8677,15 @@ fun EddieVideoGeneratorView(
                     isKlingO3Reference -> selectedReferenceImageIds.mapNotNull { id ->
                         (uiState.generatedImages + uploadedImages).find { it.id == id }?.imageUrl
                     }.take((maxO3RefAssets - klingElements.size).coerceAtLeast(0))
+                    isXaiRefToVideo -> selectedReferenceImageIds.mapNotNull { id ->
+                        (uiState.generatedImages + uploadedImages).find { it.id == id }?.imageUrl
+                    }.take(7)
                     isAlibabaHappyHorseRef -> selectedReferenceImageIds.mapNotNull { id ->
                         (uiState.generatedImages + uploadedImages).find { it.id == id }?.imageUrl
                     }.take(9)
                     else -> emptyList()
                 }
-                val selectedImgUrl = if (isAlibabaHappyHorseRef) {
+                val selectedImgUrl = if (isAlibabaHappyHorseRef || isXaiRefToVideo) {
                     refImageUrlsParam.firstOrNull()
                 } else if (isKlingO1Reference || (isLumaRayI2V && lumaUseKeyframes)) {
                     null
@@ -12923,7 +12947,14 @@ fun getLumaVideoCostHint(
         isAlibabaVideo -> "For every second of 720p video you generate, you will be charged 45 credits/second. For 1080p video you will be charged 80 credits/second."
         isLumaRayVideo && uiState.selectedVideoMode == "Image to Video" -> "For 5s video your request will cost 45 credit for 540p, 85 credit for 720p and 310 credit for 1080p (10s unlocked with Multi-Keyframe mode at 2x rate). HDR (5s) costs 160 credit at 720p and 610 credit at 1080p; HDR + EXR (5s) costs 235 credit at 720p and 920 credit at 1080p (540p not available in HDR)."
         isLumaRayVideo -> "For 5s video your request will cost 150 credit for 540p, 275 credit for 720p and 525 credit for 1080p. For 10s, 275 credit at 540p, 525 credit at 720p and 1100 credit at 1080p. For 275 credit you can run this model approximately 2 times (540p/5s)"
-        isGrokImagineVideo -> "For 6s 480p video your request will cost 85 credit. At an output resolution of 480p every second costs 20 credit, 720p costs 25 credit, and 1080p costs 35 credit."
+        isGrokImagineVideo -> when {
+            uiState.selectedVideoModel.lowercase().contains("v1.5/reference-to-video") ->
+                "Grok Imagine 1.5 Reference-to-Video costs 30 credit/sec at 480p and 50 credit/sec at 720p (1–10s, up to 7 reference images)."
+            uiState.selectedVideoModel.lowercase().contains("reference-to-video") ->
+                "Grok Imagine Reference-to-Video costs 85 credit for 6s at 480p (20 credit/sec), or 25 credit/sec at 720p (1–10s, up to 7 reference images)."
+            else ->
+                "For 6s 480p video your request will cost 85 credit. At an output resolution of 480p every second costs 20 credit, 720p costs 25 credit, and 1080p costs 35 credit."
+        }
         uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel == "fal-ai/pixverse/v5.5/text-to-video" -> "For a 5s video in single-clip mode without audio, your request will cost 45 credit for 360p and 540p, 55 credit for 720p, and 110 credit for 1080p. Enabling audio adds 20 credit, and multi-clip mode adds 30 credit (or 45 credit with audio). For 8-second videos, costs double; for 10-second videos, costs are 2.2x the 5-second base (1080p not supported for 10s). For 250 credit you can run this model with approximately 2 times"
         uiState.selectedVideoProvider == "PixVerse" && uiState.selectedVideoModel == "fal-ai/pixverse/c1/image-to-video" -> "Billing is calculated per second of video generated. For 360p, your request will cost 15 credit per second without audio and 20 credit per second with audio. For 540p, it will cost 20 credit per second without audio and 25 credit per second with audio. For 720p, it will cost 25 credit per second without audio and 30 credit per second with audio. For 1080p, it will cost 35 credit per second without audio and 40 credit per second with audio. For 250 credit you can run this model for approximately 33 seconds at 360p (no audio) or about 10 seconds at 1080p (no audio)."
         uiState.selectedVideoProvider == "PixVerse" && (uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/image-to-video" || uiState.selectedVideoModel == "fal-ai/pixverse/v5.6/text-to-video") -> "For a 5s video without audio, your request will cost 95 credit for 360p and 540p, 120 credit for 720p, and 195 credit for 1080p. Enabling audio adds 120 credit for 360p/540p/720p, and 195 credit for 1080p. For 8-second videos, costs are 2x the 5-second base; for 10-second videos, costs are 2.2x the 5-second base for 360p/540p and 720p (1080p not supported for 10s)."
@@ -13025,7 +13056,7 @@ internal fun resolveVideoModelDescription(
             "veo3-fast" -> "Faster and more cost effective version of Google's Veo 3.1!"
             else -> null
         }
-        "FalAI", "Kling", "Xai", "Minimax" -> when (mLower) {
+        "FalAI", "Kling", "Xai", "xAI", "Minimax" -> when (mLower) {
             "minimax/h3/image-to-video/lora" -> "MiniMax H3 LoRA image-to-video: Generate 480P/768P native or 2K/4K upscaled videos with custom LoRA adapters, optional first/last frames (image_url / end_image_url), adaptive or fixed aspect ratios, prompt expansion, soundtrack audio pinning (max 15 MB), seed, safety checker, and sync base64 output."
             "minimax/h3/text-to-video/lora", "h3 lora" -> "MiniMax H3 LoRA text-to-video: Generate 480P/768P native or 2K/4K upscaled videos with custom LoRA adapters, aspect ratios (21:9–9:16), configurable prompt expansion, optional soundtrack audio pinning (max 15 MB), seed, safety checker, and sync base64 output."
             "minimax/h3/image-to-video" -> "MiniMax H3 image-to-video: Generate 480P/768P native or 2K/4K upscaled videos with optional first frame (image_url) and/or last frame (end_image_url), prompt expansion, soundtrack audio pinning (max 15 MB), seed, safety checker, and sync base64 output."
@@ -13089,6 +13120,8 @@ internal fun resolveVideoModelDescription(
             "klingimage" -> "High-fidelity Kling v1.6 image animation engine, generating natural, fluid motion from static visual references."
             "xai/grok-imagine-video/image-to-video" -> "xAI's advanced Grok Imagine video generator on Fal.AI, bringing images to life with superb texture detail and camera panning."
             "xai/grok-imagine-video/v1.5/image-to-video" -> "Generate videos from images with audio using xAI's Grok Imagine 1.5 Video model."
+            "xai/grok-imagine-video/v1.5/reference-to-video" -> "Grok Imagine 1.5 Reference-to-Video: Combine 1–7 reference images (<IMAGE_0>..<IMAGE_6>) with native audio at 480p/720p and customizable aspect ratios."
+            "xai/grok-imagine-video/reference-to-video" -> "Grok Imagine Reference-to-Video: Guide video generation and native audio using 1–7 reference images (<IMAGE_0>..<IMAGE_6>) at 480p/720p."
             "xai/grok-imagine-video/text-to-video" -> "Generate videos with audio from text using Grok Imagine Video"
             "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
             "fal-ai/kling-video/v2.5-turbo/pro/text-to-video",

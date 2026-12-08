@@ -95,7 +95,7 @@ private fun VideoProviderLogoIcon(provider: String, monochromeTint: Color) {
             tint = Color.Unspecified,
             modifier = Modifier.size(18.dp)
         )
-        "Xai" -> Icon(
+        "Xai", "xAI" -> Icon(
             painter = painterResource(id = R.drawable.ic_xai),
             contentDescription = "xAI",
             tint = monochromeTint,
@@ -241,7 +241,7 @@ internal fun VideoModeProviderModelCard(
 
             val providers = when (selectedVideoMode) {
                 "Text to Video" -> listOf("Veo", "Alibaba", "Kling", "Bytedance", "PixVerse", "Minimax")
-                "Reference to Video" -> listOf("Kling")
+                "Reference to Video" -> listOf("Kling", "xAI")
                 else -> listOf("Veo", "Alibaba", "Kling", "Bytedance", "PixVerse", "Xai", "Minimax")
             }
             var videoProviderDropdownExpanded by remember { mutableStateOf(false) }
@@ -318,7 +318,7 @@ internal fun VideoModeProviderModelCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             val models = getVideoProviderModels(selectedVideoMode, selectedVideoProvider)
-            val sortedModels = if (selectedVideoProvider == "Kling" || selectedVideoProvider == "Veo" || selectedVideoProvider == "Bytedance" || selectedVideoProvider == "PixVerse" || selectedVideoProvider == "Xai") {
+            val sortedModels = if (selectedVideoProvider == "Kling" || selectedVideoProvider == "Veo" || selectedVideoProvider == "Bytedance" || selectedVideoProvider == "PixVerse" || selectedVideoProvider.equals("xAI", ignoreCase = true)) {
                 models.sortedBy { it.first.lowercase() }
             } else {
                 models.sortedBy { it.third }
@@ -551,6 +551,10 @@ private fun getVideoProviderModels(mode: String, provider: String): List<Triple<
             Triple("Kling O3 Standard", "fal-ai/kling-video/o3/standard/reference-to-video", 150.0),
             Triple("Kling O3 Pro", "fal-ai/kling-video/o3/pro/reference-to-video", 175.0),
             Triple("Kling O3 4K", "fal-ai/kling-video/o3/4k/reference-to-video", 575.0)
+        )
+        "xAI", "Xai" -> listOf(
+            Triple("Grok Imagine 1.5 Reference", "xai/grok-imagine-video/v1.5/reference-to-video", 200.0),
+            Triple("Grok Imagine Reference", "xai/grok-imagine-video/reference-to-video", 150.0)
         )
         else -> emptyList()
     }
