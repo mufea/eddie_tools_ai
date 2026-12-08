@@ -5183,37 +5183,61 @@ fun EddieImageGeneratorView(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
-                        onClick = {
-                            editingImageItem = imageItem
-                            selectedImageForZoom = null
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("artwork_detail_edit_button")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Edit Image", maxLines = 1, fontWeight = FontWeight.Bold)
-                    }
-                    Button(
-                        onClick = {
-                            Toast.makeText(context, "Downloading artwork...", Toast.LENGTH_SHORT).show()
-                            downloadAndroidImage(context, imageItem.imageUrl, imageItem.prompt) { savedPath ->
-                                if (savedPath != null) {
-                                    Toast.makeText(context, "Saved to $savedPath!", Toast.LENGTH_LONG).show()
-                                } else {
-                                    Toast.makeText(context, "Failed to download image", Toast.LENGTH_SHORT).show()
+                        Button(
+                            onClick = {
+                                editingImageItem = imageItem
+                                selectedImageForZoom = null
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("artwork_detail_edit_button")
+                        ) {
+                            Text(
+                                text = "Edit Image",
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                Toast.makeText(context, "Downloading artwork...", Toast.LENGTH_SHORT).show()
+                                downloadAndroidImage(context, imageItem.imageUrl, imageItem.prompt) { savedPath ->
+                                    if (savedPath != null) {
+                                        Toast.makeText(context, "Saved to $savedPath!", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        Toast.makeText(context, "Failed to download image", Toast.LENGTH_SHORT).show()
+                                    }
                                 }
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("artwork_detail_download_button"),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    ) {
-                        Text("Download", maxLines = 1, fontWeight = FontWeight.Bold)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("artwork_detail_download_button"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        ) {
+                            Text(
+                                text = "Download",
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
                     TextButton(
@@ -5223,6 +5247,7 @@ fun EddieImageGeneratorView(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .testTag("artwork_detail_delete_button")
                     ) {
                         Text("Delete Image", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
@@ -5999,7 +6024,9 @@ fun VideoPlayerDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Video Screen Container with Real Player & Generative Visualizer Fallback
@@ -6556,50 +6583,6 @@ fun VideoPlayerDialog(
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // HIGH-RELIABILITY WORKAROUND: Play Video in External Browser / Player!
-                // Since streaming emulator targets lack direct hardware-accelerated MP4 decoding,
-                // opening the real URL in Chromium/External Browser is 100% reliable and works beautifully!
-                Button(
-                    onClick = {
-                        try {
-                            val openIntent = Intent(Intent.ACTION_VIEW, Uri.parse(videoItem.videoUrl))
-                            context.startActivity(openIntent)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Redirecting to external browser...", Toast.LENGTH_SHORT).show()
-                            try {
-                                val webIntent = Intent(Intent.ACTION_VIEW, Uri.parse(videoItem.videoUrl))
-                                context.startActivity(Intent.createChooser(webIntent, "Play Video Clip"))
-                            } catch (err: Exception) {
-                                Toast.makeText(context, "Could not open browser: ${err.localizedMessage}", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Play in External Browser / Player", fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                // Secondary toggle to force visualizer preview inside app
-                OutlinedButton(
-                    onClick = { forceVisualizerOnly = !forceVisualizerOnly },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(if (forceVisualizerOnly) "Enable Native Video Stream" else "Show High-Fidelity Studio Visualizer")
-                }
             }
         },
         confirmButton = {
@@ -6607,46 +6590,70 @@ fun VideoPlayerDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (onEditVideo != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (onEditVideo != null) {
+                        Button(
+                            onClick = {
+                                onEditVideo()
+                                onDismissRequest()
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("video_player_edit_button")
+                        ) {
+                            Text(
+                                text = "Edit Video",
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    // Download Button for Video
                     Button(
                         onClick = {
-                            onEditVideo()
-                            onDismissRequest()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("video_player_edit_button")
-                    ) {
-                        Text("Edit Video", maxLines = 1, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                // Download Button for Video
-                Button(
-                    onClick = {
-                        Toast.makeText(context, "Downloading video...", Toast.LENGTH_SHORT).show()
-                        downloadAndroidVideo(context, videoItem.videoUrl, videoItem.id) { path ->
-                            if (path != null) {
-                                isDownloadedLocally = true
-                                if (path.contains("System background download started")) {
-                                    Toast.makeText(context, "Background download started! Check notifications", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "Downloading video...", Toast.LENGTH_SHORT).show()
+                            downloadAndroidVideo(context, videoItem.videoUrl, videoItem.id) { path ->
+                                if (path != null) {
+                                    isDownloadedLocally = true
+                                    if (path.contains("System background download started")) {
+                                        Toast.makeText(context, "Background download started! Check notifications", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        Toast.makeText(context, "Saved video to $path", Toast.LENGTH_LONG).show()
+                                    }
                                 } else {
-                                    Toast.makeText(context, "Saved video to $path", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "Failed to download. Check your connection", Toast.LENGTH_SHORT).show()
                                 }
-                            } else {
-                                Toast.makeText(context, "Failed to download. Check your connection", Toast.LENGTH_SHORT).show()
                             }
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("video_player_download_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                ) {
-                    Text("Download Video", maxLines = 1, fontWeight = FontWeight.Bold)
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("video_player_download_button"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    ) {
+                        Text(
+                            text = "Download Video",
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
@@ -6658,6 +6665,7 @@ fun VideoPlayerDialog(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .testTag("video_player_delete_button")
                 ) {
                     Text("Delete Video", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
