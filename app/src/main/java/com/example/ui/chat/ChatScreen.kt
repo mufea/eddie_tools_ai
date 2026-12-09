@@ -191,8 +191,6 @@ fun ChatScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAddModelDialog by remember { mutableStateOf(false) }
-    var showPromptTemplatesSheet by remember { mutableStateOf(false) }
-    var showExportChatDialog by remember { mutableStateOf(false) }
     var editingMessageId by remember { mutableStateOf<String?>(null) }
     var editingMessageDraft by remember { mutableStateOf("") }
     var historyPage by remember { mutableStateOf(0) }
@@ -344,22 +342,15 @@ fun ChatScreen(
     }
 
     val chatGalleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 4)
-    ) { uris: List<Uri> ->
-        if (uris.isNotEmpty()) {
-            scope.launch(Dispatchers.IO) {
-                val decodedItems = uris.take(4).mapNotNull { uri ->
-                    val fileName = getFileName(context, uri)
-                    val bitmap = decodeSampledBitmapFromUri(context, uri, 1024, 1024)
-                    if (bitmap != null) bitmap to fileName else null
-                }
-                withContext(Dispatchers.Main) {
-                    if (decodedItems.isNotEmpty()) {
-                        viewModel.attachMultipleImagesToChat(decodedItems)
-                    } else {
-                        Toast.makeText(context, "Failed to load selected image(s).", Toast.LENGTH_SHORT).show()
-                    }
-                }
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val fileName = getFileName(context, uri)
+            val bitmap = decodeSampledBitmapFromUri(context, uri, 1024, 1024)
+            if (bitmap != null) {
+                viewModel.attachImageToChat(bitmap, fileName)
+            } else {
+                Toast.makeText(context, "Failed to load selected image.", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -456,12 +447,6 @@ fun ChatScreen(
                 onDeleteSession = { sessionId ->
                     viewModel.deleteSession(sessionId)
                 },
-                onTogglePinSession = { sessionId ->
-                    viewModel.togglePinSession(sessionId)
-                },
-                onSearchQueryChange = { query ->
-                    viewModel.searchChatMessages(query)
-                },
                 onOpenInstructions = { showInstructionDialog = true },
                 onOpenMemories = { showMemoriesDialog = true },
                 onOpenBookmarks = { showBookmarksDialog = true },
@@ -535,9 +520,7 @@ fun ChatScreen(
                     onOpenAddModelDialog = { showAddModelDialog = true },
                     onBackToChat = { activeTab = "chat" },
                     isRefreshingModels = uiState.isRefreshingModels,
-                    onRefreshModels = { viewModel.fetchDynamicModelsFromProxy() },
-                    canExportChat = uiState.messages.isNotEmpty(),
-                    onExportChatClick = { showExportChatDialog = true }
+                    onRefreshModels = { viewModel.fetchDynamicModelsFromProxy() }
                 )
             }
         ) { paddingValues ->
@@ -568,9 +551,6 @@ fun ChatScreen(
                             },
                             onSelectPreset = { presetText ->
                                 inputText = presetText
-                            },
-                            onOpenTemplatesClick = {
-                                showPromptTemplatesSheet = true
                             },
                             modifier = Modifier.weight(1f)
                         )
@@ -616,10 +596,7 @@ fun ChatScreen(
                                     onEditClick = if (message.role == Role.USER) {
                                         {
                                             val raw = message.text.trim()
-                                            val editableText = if (
-                                                (raw.startsWith("[Image:") || raw.startsWith("[Images (") || raw.startsWith("[File:")) &&
-                                                raw.contains("\n")
-                                            ) {
+                                            val editableText = if ((raw.startsWith("[Image:") || raw.startsWith("[File:")) && raw.contains("\n")) {
                                                 raw.substringAfter("\n").trim()
                                             } else {
                                                 raw
@@ -634,18 +611,6 @@ fun ChatScreen(
                                         }
                                     } else null
                                 )
-                                if (index == uiState.messages.lastIndex &&
-                                    message.role == Role.MODEL &&
-                                    !uiState.isLoading &&
-                                    !message.text.contains("[IMAGE_URL]")
-                                ) {
-                                    FollowUpSuggestionsBar(
-                                        latestModelText = message.text,
-                                        onChipClick = { followUp ->
-                                            viewModel.sendMessage(followUp)
-                                        }
-                                    )
-                                }
                             }
 
                             if (uiState.isLoading) {
@@ -873,13 +838,11 @@ fun ChatScreen(
                         },
                         attachedImageBitmap = uiState.pendingAttachmentBitmap,
                         attachedImageLabel = uiState.pendingAttachmentLabel,
-                        attachedImages = uiState.pendingAttachedImages,
                         attachedFileName = uiState.pendingAttachmentFileName,
                         attachedFileMeta = uiState.pendingAttachmentFileMeta,
                         isReadingAttachment = uiState.isReadingAttachment,
                         attachmentError = uiState.pendingAttachmentError,
                         onClearAttachment = { viewModel.clearChatAttachment() },
-                        onRemoveAttachedImage = { imgId -> viewModel.removeAttachedImage(imgId) },
                         onClearAttachmentError = { viewModel.clearChatAttachmentError() },
                         onCameraClick = {
                             try {
@@ -912,9 +875,6 @@ fun ChatScreen(
                             } catch (e: Exception) {
                                 viewModel.failFileAttachment("Tidak dapat membuka pemilih file di perangkat ini.")
                             }
-                        },
-                        onOpenTemplatesClick = {
-                            showPromptTemplatesSheet = true
                         }
                     )
                 }
@@ -2028,25 +1988,6 @@ fun ChatScreen(
                     Text(strings.cancel)
                 }
             }
-        )
-    }
-
-    if (showPromptTemplatesSheet) {
-        PromptTemplatesSheet(
-            onDismiss = { showPromptTemplatesSheet = false },
-            onSelectTemplate = { templateText ->
-                inputText = templateText
-                showPromptTemplatesSheet = false
-            }
-        )
-    }
-
-    if (showExportChatDialog) {
-        ExportChatDialog(
-            sessionTitle = uiState.currentSession.title,
-            modelName = uiState.selectedModel.displayName,
-            messages = uiState.messages,
-            onDismiss = { showExportChatDialog = false }
         )
     }
 }

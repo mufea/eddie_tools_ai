@@ -7,13 +7,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -52,18 +49,15 @@ fun ChatGptComposer(
     onEngineSelected: (provider: String, model: String) -> Unit = { _, _ -> },
     attachedImageBitmap: Bitmap? = null,
     attachedImageLabel: String? = null,
-    attachedImages: List<ChatAttachedImage> = emptyList(),
     attachedFileName: String? = null,
     attachedFileMeta: String? = null,
     isReadingAttachment: Boolean = false,
     attachmentError: String? = null,
     onClearAttachment: () -> Unit = {},
-    onRemoveAttachedImage: (String) -> Unit = {},
     onClearAttachmentError: () -> Unit = {},
     onCameraClick: () -> Unit = {},
     onGalleryClick: () -> Unit = {},
-    onFilesClick: () -> Unit = {},
-    onOpenTemplatesClick: () -> Unit = {}
+    onFilesClick: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val isDrawMode = inputText.startsWith("/draw", ignoreCase = true) ||
@@ -155,25 +149,8 @@ fun ChatGptComposer(
             }
         }
 
-        val effectiveImages = remember(attachedImages, attachedImageBitmap, attachedImageLabel) {
-            if (attachedImages.isNotEmpty()) {
-                attachedImages
-            } else if (attachedImageBitmap != null) {
-                listOf(
-                    ChatAttachedImage(
-                        id = "single_legacy",
-                        bitmap = attachedImageBitmap,
-                        label = attachedImageLabel ?: "Attached photo"
-                    )
-                )
-            } else {
-                emptyList()
-            }
-        }
-        val hasImages = effectiveImages.isNotEmpty()
-
-        // Pending attachment preview (Multi-Image Gallery / Camera / Files)
-        AnimatedVisibility(visible = hasImages || attachedFileName != null || isReadingAttachment) {
+        // Pending attachment preview (Camera / Gallery / Files)
+        AnimatedVisibility(visible = attachedImageBitmap != null || attachedFileName != null || isReadingAttachment) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -182,149 +159,37 @@ fun ChatGptComposer(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
                 border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
             ) {
-                if (hasImages) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (effectiveImages.size == 1) {
-                                        effectiveImages.first().label
-                                    } else {
-                                        strings.multiImagesReadyFormat.replace("{count}", effectiveImages.size.toString())
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (effectiveImages.size == 1) {
-                                        strings.imageReadyForEddie
-                                    } else {
-                                        strings.multiImagesReadyFormat.replace("{count}", effectiveImages.size.toString())
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            IconButton(
-                                onClick = onClearAttachment,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("clear_attachment_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Remove attachment",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (attachedImageBitmap != null) {
+                        Image(
+                            bitmap = attachedImageBitmap.asImageBitmap(),
+                            contentDescription = attachedImageLabel ?: "Attached photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = attachedImageLabel ?: "Attached photo",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = strings.imageReadyForEddie,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-
-                        LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(end = 8.dp)
-                        ) {
-                            items(effectiveImages, key = { it.id }) { item ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(66.dp)
-                                        .testTag("attached_image_preview_${item.id}")
-                                ) {
-                                    Image(
-                                        bitmap = item.bitmap.asImageBitmap(),
-                                        contentDescription = item.label,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(RoundedCornerShape(12.dp))
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(3.dp)
-                                            .size(20.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.Black.copy(alpha = 0.7f))
-                                            .clickable {
-                                                if (attachedImages.isNotEmpty()) {
-                                                    onRemoveAttachedImage(item.id)
-                                                } else {
-                                                    onClearAttachment()
-                                                }
-                                            }
-                                            .testTag("remove_attached_image_${item.id}"),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = strings.delete,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (effectiveImages.size < 4) {
-                                item(key = "add_more_photos_tile") {
-                                    Surface(
-                                        onClick = onGalleryClick,
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
-                                        border = BorderStroke(
-                                            width = 1.dp,
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                        ),
-                                        modifier = Modifier
-                                            .size(66.dp)
-                                            .testTag("add_more_photos_button")
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(4.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Add,
-                                                contentDescription = strings.addMorePhotos,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Text(
-                                                text = "${effectiveImages.size}/4",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.primary,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    } else if (isReadingAttachment || attachedFileName != null) {
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -365,20 +230,20 @@ fun ChatGptComposer(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
 
-                        IconButton(
-                            onClick = onClearAttachment,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("clear_attachment_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Remove attachment",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                    IconButton(
+                        onClick = onClearAttachment,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("clear_attachment_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Remove attachment",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -608,7 +473,7 @@ fun ChatGptComposer(
                             if (inputText.isEmpty()) {
                                 Text(
                                     text = when {
-                                        hasImages -> strings.askAboutImage
+                                        attachedImageBitmap != null -> strings.askAboutImage
                                         attachedFileName != null -> strings.askAboutFile
                                         isDrawMode -> strings.describeImage
                                         isWebSearchEnabled -> strings.searchTheWeb
@@ -645,7 +510,7 @@ fun ChatGptComposer(
                 }
 
                 // Far-right Voice Wave (Deep Teal Squircle) / Send Arrow Squircle
-                val hasTextOrAttachment = inputText.isNotBlank() || hasImages || attachedFileName != null
+                val hasTextOrAttachment = inputText.isNotBlank() || attachedImageBitmap != null || attachedFileName != null
                 val canSend = !isReadingAttachment && hasTextOrAttachment
                 val busyAction = isLoading || isReadingAttachment
                 Box(
@@ -758,55 +623,6 @@ fun ChatGptComposer(
                             dismissAttachmentSheetAndRun(onFilesClick)
                         }
                     )
-                }
-
-                Surface(
-                    onClick = { dismissAttachmentSheetAndRun(onOpenTemplatesClick) },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 56.dp)
-                        .testTag("attach_templates_button")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(11.dp))
-                                .background(Color(0xFF0F766E).copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "✦",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF0F766E)
-                                )
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = strings.promptTemplates,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = strings.promptTemplatesSubtitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
