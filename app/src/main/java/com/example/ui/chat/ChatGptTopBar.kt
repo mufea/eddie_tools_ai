@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,7 +45,9 @@ fun ChatGptTopBar(
     onOpenAddModelDialog: () -> Unit,
     onBackToChat: () -> Unit,
     isRefreshingModels: Boolean = false,
-    onRefreshModels: () -> Unit = {}
+    onRefreshModels: () -> Unit = {},
+    canExportChat: Boolean = false,
+    onExportChatClick: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -465,23 +468,50 @@ fun ChatGptTopBar(
             }
         }
 
-        // Right squircle new chat button
-        Surface(
-            onClick = onNewChatClick,
-            shape = RoundedCornerShape(14.dp),
-            color = pillContainerColor,
-            shadowElevation = if (isDark) 0.dp else 2.dp,
-            border = BorderStroke(0.75.dp, pillBorderColor),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .size(44.dp)
-                .testTag("new_chat_top_button")
+        // Right squircle Export (when chat active) & New Chat buttons
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                ChatGptNewChatComposeIcon(
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    size = 19.dp
-                )
+            if (activeTab == "chat" && canExportChat) {
+                Surface(
+                    onClick = onExportChatClick,
+                    shape = RoundedCornerShape(14.dp),
+                    color = pillContainerColor,
+                    shadowElevation = if (isDark) 0.dp else 2.dp,
+                    border = BorderStroke(0.75.dp, pillBorderColor),
+                    modifier = Modifier
+                        .size(44.dp)
+                        .testTag("export_chat_top_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = strings.exportChat,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = onNewChatClick,
+                shape = RoundedCornerShape(14.dp),
+                color = pillContainerColor,
+                shadowElevation = if (isDark) 0.dp else 2.dp,
+                border = BorderStroke(0.75.dp, pillBorderColor),
+                modifier = Modifier
+                    .size(44.dp)
+                    .testTag("new_chat_top_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    ChatGptNewChatComposeIcon(
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        size = 19.dp
+                    )
+                }
             }
         }
     }

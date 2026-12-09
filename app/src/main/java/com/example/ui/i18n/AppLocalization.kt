@@ -380,7 +380,16 @@ data class AppStrings(
     val copyCode: String,
     val codeCopied: String,
     val liveWebSearchFoundFormat: String,
-    val liveWebSearchUnavailable: String
+    val liveWebSearchUnavailable: String,
+
+    // Follow-up Chips & Prompt Templates
+    val promptTemplates: String,
+    val promptTemplatesSubtitle: String,
+    val followUpSummarize: String,
+    val followUpExample: String,
+    val followUpTranslateEn: String,
+    val followUpExplainCode: String,
+    val followUpStepByStep: String
 )
 
 val LocalAppStrings = staticCompositionLocalOf { EnglishAppStrings }

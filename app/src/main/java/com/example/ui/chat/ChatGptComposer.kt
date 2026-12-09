@@ -57,7 +57,8 @@ fun ChatGptComposer(
     onClearAttachmentError: () -> Unit = {},
     onCameraClick: () -> Unit = {},
     onGalleryClick: () -> Unit = {},
-    onFilesClick: () -> Unit = {}
+    onFilesClick: () -> Unit = {},
+    onOpenTemplatesClick: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val isDrawMode = inputText.startsWith("/draw", ignoreCase = true) ||
@@ -623,6 +624,55 @@ fun ChatGptComposer(
                             dismissAttachmentSheetAndRun(onFilesClick)
                         }
                     )
+                }
+
+                Surface(
+                    onClick = { dismissAttachmentSheetAndRun(onOpenTemplatesClick) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp)
+                        .testTag("attach_templates_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(Color(0xFF0F766E).copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "✦",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0F766E)
+                                )
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = strings.promptTemplates,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = strings.promptTemplatesSubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))

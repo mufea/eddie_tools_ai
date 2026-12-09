@@ -248,7 +248,14 @@ val EnglishAppStrings = AppStrings(
     copyCode = "Copy Code",
     codeCopied = "Copied",
     liveWebSearchFoundFormat = "Found {count} live web results",
-    liveWebSearchUnavailable = "Live web search unavailable right now"
+    liveWebSearchUnavailable = "Live web search unavailable right now",
+    promptTemplates = "Prompt Templates",
+    promptTemplatesSubtitle = "Ready-to-use prompts for daily tasks",
+    followUpSummarize = "Summarize shorter",
+    followUpExample = "Give an example",
+    followUpTranslateEn = "Translate to English",
+    followUpExplainCode = "Explain this code",
+    followUpStepByStep = "Step by step"
 )
 
 val MandarinAppStrings = AppStrings(
@@ -499,7 +506,14 @@ val MandarinAppStrings = AppStrings(
     copyCode = "复制代码",
     codeCopied = "已复制",
     liveWebSearchFoundFormat = "找到 {count} 条实时网页结果",
-    liveWebSearchUnavailable = "当前无法进行实时网页搜索"
+    liveWebSearchUnavailable = "当前无法进行实时网页搜索",
+    promptTemplates = "提示词模板",
+    promptTemplatesSubtitle = "适用于日常任务的即用型提示词",
+    followUpSummarize = "更简洁地总结",
+    followUpExample = "举个例子",
+    followUpTranslateEn = "翻译成英文",
+    followUpExplainCode = "解释这段代码",
+    followUpStepByStep = "分步说明"
 )
 
 val SpanishAppStrings = AppStrings(
@@ -750,7 +764,14 @@ val SpanishAppStrings = AppStrings(
     copyCode = "Copiar código",
     codeCopied = "Copiado",
     liveWebSearchFoundFormat = "Se encontraron {count} resultados web en vivo",
-    liveWebSearchUnavailable = "Búsqueda web en vivo no disponible"
+    liveWebSearchUnavailable = "Búsqueda web en vivo no disponible",
+    promptTemplates = "Plantillas de Prompts",
+    promptTemplatesSubtitle = "Prompts listos para tareas diarias",
+    followUpSummarize = "Resumir más",
+    followUpExample = "Dame un ejemplo",
+    followUpTranslateEn = "Traducir al inglés",
+    followUpExplainCode = "Explica este código",
+    followUpStepByStep = "Paso a paso"
 )
 
 val FrenchAppStrings = AppStrings(
@@ -1001,7 +1022,14 @@ val FrenchAppStrings = AppStrings(
     copyCode = "Copier le code",
     codeCopied = "Copié",
     liveWebSearchFoundFormat = "{count} résultats web en direct trouvés",
-    liveWebSearchUnavailable = "Recherche web en direct indisponible"
+    liveWebSearchUnavailable = "Recherche web en direct indisponible",
+    promptTemplates = "Modèles de Prompts",
+    promptTemplatesSubtitle = "Prompts prêts à l'emploi",
+    followUpSummarize = "Résumer davantage",
+    followUpExample = "Donner un exemple",
+    followUpTranslateEn = "Traduire en anglais",
+    followUpExplainCode = "Expliquer ce code",
+    followUpStepByStep = "Étape par étape"
 )
 
 val HindiAppStrings = AppStrings(
@@ -1252,7 +1280,14 @@ val HindiAppStrings = AppStrings(
     copyCode = "कोड कॉपी करें",
     codeCopied = "कॉपी किया गया",
     liveWebSearchFoundFormat = "{count} लाइव वेब परिणाम मिले",
-    liveWebSearchUnavailable = "लाइव वेब खोज अभी उपलब्ध नहीं है"
+    liveWebSearchUnavailable = "लाइव वेब खोज अभी उपलब्ध नहीं है",
+    promptTemplates = "प्रॉम्प्ट टेम्पलेट्स",
+    promptTemplatesSubtitle = "दैनिक कार्यों के लिए तैयार प्रॉम्प्ट",
+    followUpSummarize = "और संक्षिप्त करें",
+    followUpExample = "उदाहरण दें",
+    followUpTranslateEn = "अंग्रेज़ी में अनुवाद करें",
+    followUpExplainCode = "यह कोड समझाएं",
+    followUpStepByStep = "चरण-दर-चरण"
 )
 
 val ArabicAppStrings = AppStrings(
@@ -1503,7 +1538,14 @@ val ArabicAppStrings = AppStrings(
     copyCode = "نسخ الكود",
     codeCopied = "تم النسخ",
     liveWebSearchFoundFormat = "تم العثور على {count} نتائج ويب مباشرة",
-    liveWebSearchUnavailable = "البحث المباشر على الويب غير متاح حالياً"
+    liveWebSearchUnavailable = "البحث المباشر على الويب غير متاح حالياً",
+    promptTemplates = "قوالب الأوامر",
+    promptTemplatesSubtitle = "قوالب جاهزة للمهام اليومية",
+    followUpSummarize = "لخّص بشكل أقصر",
+    followUpExample = "أعطِ مثالاً",
+    followUpTranslateEn = "ترجم إلى الإنجليزية",
+    followUpExplainCode = "اشرح هذا الكود",
+    followUpStepByStep = "خطوة بخطوة"
 )
 
 val IndonesianAppStrings = AppStrings(
@@ -1754,6 +1796,13 @@ val IndonesianAppStrings = AppStrings(
     copyCode = "Copy Code",
     codeCopied = "Tersalin",
     liveWebSearchFoundFormat = "Ditemukan {count} hasil web live",
-    liveWebSearchUnavailable = "Pencarian web live sedang tidak tersedia"
+    liveWebSearchUnavailable = "Pencarian web live sedang tidak tersedia",
+    promptTemplates = "Template Prompt",
+    promptTemplatesSubtitle = "Prompt siap pakai untuk tugas rutin",
+    followUpSummarize = "Ringkas lagi",
+    followUpExample = "Buatkan contohnya",
+    followUpTranslateEn = "Terjemahkan ke Inggris",
+    followUpExplainCode = "Jelaskan kode ini",
+    followUpStepByStep = "Langkah demi langkah"
 )
 

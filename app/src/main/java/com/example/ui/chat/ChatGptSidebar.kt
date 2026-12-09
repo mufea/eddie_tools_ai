@@ -69,6 +69,8 @@ fun ChatGptSidebar(
     onNewChat: () -> Unit,
     onSelectSession: (String) -> Unit,
     onDeleteSession: (String) -> Unit,
+    onTogglePinSession: (String) -> Unit = {},
+    onSearchQueryChange: (String) -> Unit = {},
     onOpenInstructions: () -> Unit,
     onOpenMemories: () -> Unit,
     onOpenBookmarks: () -> Unit,
@@ -248,7 +250,10 @@ fun ChatGptSidebar(
                             }
                             BasicTextField(
                                 value = searchQuery,
-                                onValueChange = { searchQuery = it },
+                                onValueChange = { next ->
+                                    searchQuery = next
+                                    onSearchQueryChange(next)
+                                },
                                 singleLine = true,
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 textStyle = MaterialTheme.typography.bodyMedium.copy(
@@ -261,7 +266,10 @@ fun ChatGptSidebar(
                         }
                         if (searchQuery.isNotEmpty()) {
                             IconButton(
-                                onClick = { searchQuery = "" },
+                                onClick = {
+                                    searchQuery = ""
+                                    onSearchQueryChange("")
+                                },
                                 modifier = Modifier.size(24.dp)
                             ) {
                                 Icon(
@@ -454,11 +462,16 @@ fun ChatGptSidebar(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // 3. Chat History Section with 10-item Pagination
-                val filteredSessions = remember(uiState.sessions, searchQuery) {
-                    if (searchQuery.isBlank()) uiState.sessions
-                    else uiState.sessions.filter {
-                        it.title.contains(searchQuery.trim(), ignoreCase = true)
+                // 3. Chat History Section with Pinning, Full-Text Content Search & 10-item Pagination
+                val filteredSessions = remember(uiState.sessions, searchQuery, uiState.messageSearchSnippets) {
+                    val trimmed = searchQuery.trim()
+                    if (trimmed.isBlank()) {
+                        uiState.sessions
+                    } else {
+                        uiState.sessions.filter { session ->
+                            session.title.contains(trimmed, ignoreCase = true) ||
+                                uiState.messageSearchSnippets.containsKey(session.id)
+                        }
                     }
                 }
 
@@ -513,6 +526,11 @@ fun ChatGptSidebar(
 
                     pagedSessions.forEach { session ->
                         val isSelected = session.id == uiState.currentSessionId && activeTab == "chat"
+                        val matchedSnippet = if (searchQuery.isNotBlank()) {
+                            uiState.messageSearchSnippets[session.id]
+                        } else {
+                            null
+                        }
                         Surface(
                             onClick = {
                                 onSelectTab("chat")
@@ -533,32 +551,64 @@ fun ChatGptSidebar(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .defaultMinSize(minHeight = 42.dp)
-                                    .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = session.title,
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton(
-                                    onClick = { onDeleteSession(session.id) },
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .testTag("delete_session_${session.id}")
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Delete,
-                                        contentDescription = "Delete conversation",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        modifier = Modifier.size(16.dp)
+                                    Text(
+                                        text = session.title,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = if (isSelected || session.isPinned) FontWeight.SemiBold else FontWeight.Normal
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
+                                    if (!matchedSnippet.isNullOrBlank()) {
+                                        Text(
+                                            text = "${strings.messageMatchLabel}: $matchedSnippet",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = { onTogglePinSession(session.id) },
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .testTag("pin_session_${session.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = if (session.isPinned) strings.unpinChat else strings.pinChat,
+                                            tint = if (session.isPinned) {
+                                                Color(0xFFF59E0B)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                            },
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteSession(session.id) },
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .testTag("delete_session_${session.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Delete conversation",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -32,6 +32,7 @@ fun ChatGptEmptyState(
     onWriteOrEditClick: () -> Unit,
     onCodeAndSolveClick: () -> Unit,
     onSelectPreset: (String) -> Unit,
+    onOpenTemplatesClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val strings = LocalAppStrings.current
@@ -143,22 +144,44 @@ fun ChatGptEmptyState(
                 )
             }
 
-            StarterPillCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("quick_action_code_solve"),
-                onClick = onCodeAndSolveClick,
-                icon = {
-                    Text(
-                        text = "</>",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFD97706)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StarterPillCard(
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("quick_action_code_solve"),
+                    onClick = onCodeAndSolveClick,
+                    icon = {
+                        Text(
+                            text = "</>",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFD97706)
+                            )
                         )
-                    )
-                },
-                label = strings.codeAndSolve
-            )
+                    },
+                    label = strings.codeAndSolve
+                )
+
+                StarterPillCard(
+                    modifier = Modifier
+                        .weight(0.78f)
+                        .testTag("quick_action_prompt_templates"),
+                    onClick = onOpenTemplatesClick,
+                    icon = {
+                        Text(
+                            text = "✦",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0F766E)
+                            )
+                        )
+                    },
+                    label = strings.promptTemplates
+                )
+            }
         }
     }
 }

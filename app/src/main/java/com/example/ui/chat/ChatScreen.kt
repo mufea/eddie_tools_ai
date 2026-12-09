@@ -191,6 +191,7 @@ fun ChatScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAddModelDialog by remember { mutableStateOf(false) }
+    var showPromptTemplatesSheet by remember { mutableStateOf(false) }
     var editingMessageId by remember { mutableStateOf<String?>(null) }
     var editingMessageDraft by remember { mutableStateOf("") }
     var historyPage by remember { mutableStateOf(0) }
@@ -552,6 +553,9 @@ fun ChatScreen(
                             onSelectPreset = { presetText ->
                                 inputText = presetText
                             },
+                            onOpenTemplatesClick = {
+                                showPromptTemplatesSheet = true
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     } else {
@@ -611,6 +615,18 @@ fun ChatScreen(
                                         }
                                     } else null
                                 )
+                                if (index == uiState.messages.lastIndex &&
+                                    message.role == Role.MODEL &&
+                                    !uiState.isLoading &&
+                                    !message.text.contains("[IMAGE_URL]")
+                                ) {
+                                    FollowUpSuggestionsBar(
+                                        latestModelText = message.text,
+                                        onChipClick = { followUp ->
+                                            viewModel.sendMessage(followUp)
+                                        }
+                                    )
+                                }
                             }
 
                             if (uiState.isLoading) {
@@ -875,6 +891,9 @@ fun ChatScreen(
                             } catch (e: Exception) {
                                 viewModel.failFileAttachment("Tidak dapat membuka pemilih file di perangkat ini.")
                             }
+                        },
+                        onOpenTemplatesClick = {
+                            showPromptTemplatesSheet = true
                         }
                     )
                 }
@@ -1987,6 +2006,16 @@ fun ChatScreen(
                 TextButton(onClick = { editingMessageId = null }) {
                     Text(strings.cancel)
                 }
+            }
+        )
+    }
+
+    if (showPromptTemplatesSheet) {
+        PromptTemplatesSheet(
+            onDismiss = { showPromptTemplatesSheet = false },
+            onSelectTemplate = { templateText ->
+                inputText = templateText
+                showPromptTemplatesSheet = false
             }
         )
     }
@@ -6126,6 +6155,7 @@ fun SocialDistributionDialog(
     }
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun VideoPlayerDialog(
     videoItem: com.example.data.db.GeneratedVideoEntity,

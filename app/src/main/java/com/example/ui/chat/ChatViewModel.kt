@@ -173,10 +173,17 @@ val defaultTopUpPackages: List<ChatRepository.TopUpPackage> = listOf(
     )
 )
 
+data class ChatAttachedImage(
+    val id: String = UUID.randomUUID().toString(),
+    val bitmap: android.graphics.Bitmap,
+    val label: String
+)
+
 data class ChatSession(
     val id: String = UUID.randomUUID().toString(),
     val title: String = "New Conversation",
-    val messages: List<ChatMessage> = emptyList()
+    val messages: List<ChatMessage> = emptyList(),
+    val isPinned: Boolean = false
 )
 
 data class UserProfile(
@@ -463,14 +470,16 @@ data class ChatUiState(
     val soraDetectAndBlockIp: Boolean = false,
     val soraCharacterIds: String = "",
 
-    // Pending Main Chat Attachment (Camera / Gallery / Files)
+    // Pending Main Chat Attachment (Camera / Multi-Gallery / Files)
     val isReadingAttachment: Boolean = false,
+    val pendingAttachedImages: List<ChatAttachedImage> = emptyList(),
     val pendingAttachmentBitmap: android.graphics.Bitmap? = null,
     val pendingAttachmentLabel: String? = null,
     val pendingAttachmentFileName: String? = null,
     val pendingAttachmentFileContent: String? = null,
     val pendingAttachmentFileMeta: String? = null,
     val pendingAttachmentError: String? = null,
+    val messageSearchSnippets: Map<String, String> = emptyMap(),
 
     // Dynamic Top-Up Packages (synced from backend proxy)
     val topUpPackages: List<ChatRepository.TopUpPackage> = defaultTopUpPackages,
@@ -1068,9 +1077,10 @@ class ChatViewModel(
                                 ChatSession(
                                     id = entity.id,
                                     title = entity.title,
-                                    messages = existingMessages
+                                    messages = existingMessages,
+                                    isPinned = entity.isPinned || isSessionPinnedInPrefs(entity.id)
                                 )
-                            }
+                            }.sortedWith(compareByDescending<ChatSession> { it.isPinned })
 
                             _uiState.update { state ->
                                 val activeSessionId = if (state.currentSessionId.isBlank() || !mappedSessions.any { it.id == state.currentSessionId }) {
@@ -1340,7 +1350,8 @@ class ChatViewModel(
                                     title = doc.title,
                                     timestamp = doc.clientTimestamp,
                                     modelValue = doc.modelValue,
-                                    userEmail = userKey
+                                    userEmail = userKey,
+                                    isPinned = isSessionPinnedInPrefs(doc.id)
                                 )
                             )
                         }
@@ -2059,6 +2070,77 @@ class ChatViewModel(
         }
     }
 
+    private fun isSessionPinnedInPrefs(sessionId: String): Boolean {
+        return try {
+            val prefs = AppContextProvider.context.getSharedPreferences("eddie_prefs", Context.MODE_PRIVATE)
+            prefs.getStringSet("pinned_session_ids", emptySet())?.contains(sessionId) == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun setSessionPinnedInPrefs(sessionId: String, pinned: Boolean) {
+        try {
+            val prefs = AppContextProvider.context.getSharedPreferences("eddie_prefs", Context.MODE_PRIVATE)
+            val current = prefs.getStringSet("pinned_session_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
+            if (pinned) current.add(sessionId) else current.remove(sessionId)
+            prefs.edit().putStringSet("pinned_session_ids", current).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun togglePinSession(sessionId: String) {
+        val currentSession = _uiState.value.sessions.find { it.id == sessionId } ?: return
+        val nextPinned = !currentSession.isPinned
+        setSessionPinnedInPrefs(sessionId, nextPinned)
+        viewModelScope.launch {
+            chatDao.updateSessionPinned(sessionId, nextPinned)
+        }
+    }
+
+    private var messageSearchJob: Job? = null
+
+    fun searchChatMessages(query: String) {
+        messageSearchJob?.cancel()
+        val cleanQuery = query.trim()
+        if (cleanQuery.length < 2) {
+            _uiState.update { it.copy(messageSearchSnippets = emptyMap()) }
+            return
+        }
+        messageSearchJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            delay(180)
+            val hits = try {
+                val email = _uiState.value.currentUserProfile?.email
+                if (email.isNullOrBlank()) {
+                    chatDao.searchMessagesByContent(cleanQuery)
+                } else {
+                    chatDao.searchMessagesByContentForUser(email, cleanQuery)
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+
+            val snippetMap = LinkedHashMap<String, String>()
+            hits.forEach { hit ->
+                if (!snippetMap.containsKey(hit.sessionId)) {
+                    snippetMap[hit.sessionId] = buildSearchSnippet(hit.text, cleanQuery)
+                }
+            }
+            _uiState.update { it.copy(messageSearchSnippets = snippetMap) }
+        }
+    }
+
+    private fun buildSearchSnippet(fullText: String, query: String): String {
+        val singleLine = fullText.replace(Regex("\\s+"), " ").trim()
+        val idx = singleLine.indexOf(query, ignoreCase = true)
+        if (idx == -1) return singleLine.take(90)
+        val start = (idx - 24).coerceAtLeast(0)
+        val end = (idx + query.length + 56).coerceAtMost(singleLine.length)
+        val prefix = if (start > 0) "…" else ""
+        val suffix = if (end < singleLine.length) "…" else ""
+        return "$prefix${singleLine.substring(start, end)}$suffix"
+    }
+
     fun toggleBookmark(messageId: String, isBookmarked: Boolean) {
         viewModelScope.launch {
             chatDao.updateMessageBookmark(messageId, isBookmarked)
@@ -2091,11 +2173,20 @@ class ChatViewModel(
     }
 
     fun attachImageToChat(bitmap: android.graphics.Bitmap, label: String) {
+        attachMultipleImagesToChat(listOf(bitmap to label))
+    }
+
+    fun attachMultipleImagesToChat(items: List<Pair<android.graphics.Bitmap, String>>) {
+        if (items.isEmpty()) return
         _uiState.update { state ->
+            val merged = (state.pendingAttachedImages + items.map { (bmp, lbl) ->
+                ChatAttachedImage(bitmap = bmp, label = lbl)
+            }).take(4)
             state.copy(
                 isReadingAttachment = false,
-                pendingAttachmentBitmap = bitmap,
-                pendingAttachmentLabel = label,
+                pendingAttachedImages = merged,
+                pendingAttachmentBitmap = merged.firstOrNull()?.bitmap,
+                pendingAttachmentLabel = merged.firstOrNull()?.label,
                 pendingAttachmentFileName = null,
                 pendingAttachmentFileContent = null,
                 pendingAttachmentFileMeta = null,
@@ -2104,10 +2195,22 @@ class ChatViewModel(
         }
     }
 
+    fun removeAttachedImage(imageId: String) {
+        _uiState.update { state ->
+            val remaining = state.pendingAttachedImages.filterNot { it.id == imageId }
+            state.copy(
+                pendingAttachedImages = remaining,
+                pendingAttachmentBitmap = remaining.firstOrNull()?.bitmap,
+                pendingAttachmentLabel = remaining.firstOrNull()?.label
+            )
+        }
+    }
+
     fun startReadingFileAttachment(fileName: String) {
         _uiState.update { state ->
             state.copy(
                 isReadingAttachment = true,
+                pendingAttachedImages = emptyList(),
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = fileName,
@@ -2122,6 +2225,7 @@ class ChatViewModel(
         _uiState.update { state ->
             state.copy(
                 isReadingAttachment = false,
+                pendingAttachedImages = emptyList(),
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = fileName,
@@ -2136,6 +2240,7 @@ class ChatViewModel(
         _uiState.update { state ->
             state.copy(
                 isReadingAttachment = false,
+                pendingAttachedImages = emptyList(),
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = null,
@@ -2156,6 +2261,7 @@ class ChatViewModel(
         _uiState.update { state ->
             state.copy(
                 isReadingAttachment = false,
+                pendingAttachedImages = emptyList(),
                 pendingAttachmentBitmap = null,
                 pendingAttachmentLabel = null,
                 pendingAttachmentFileName = null,
@@ -2169,12 +2275,15 @@ class ChatViewModel(
     fun sendMessage(prompt: String) {
         if (_uiState.value.isReadingAttachment) return
 
-        val attachedBitmap = _uiState.value.pendingAttachmentBitmap
-        val attachedLabel = _uiState.value.pendingAttachmentLabel
+        val attachedImages = _uiState.value.pendingAttachedImages.ifEmpty {
+            val single = _uiState.value.pendingAttachmentBitmap
+            val singleLbl = _uiState.value.pendingAttachmentLabel
+            if (single != null) listOf(ChatAttachedImage(bitmap = single, label = singleLbl ?: "Attached Image")) else emptyList()
+        }
         val attachedFileName = _uiState.value.pendingAttachmentFileName
         val attachedFileContent = _uiState.value.pendingAttachmentFileContent
 
-        if (prompt.isBlank() && attachedBitmap == null && attachedFileName == null) return
+        if (prompt.isBlank() && attachedImages.isEmpty() && attachedFileName == null) return
 
         if (attachedFileName != null && attachedFileContent.isNullOrBlank()) {
             failFileAttachment("Isi file '$attachedFileName' gagal dibaca atau kosong. Silakan pilih ulang file.")
@@ -2182,14 +2291,19 @@ class ChatViewModel(
         }
 
         // Clear pending attachment once submitted
-        if (attachedBitmap != null || attachedFileName != null) {
+        if (attachedImages.isNotEmpty() || attachedFileName != null) {
             clearChatAttachment()
         }
 
         val displayPrompt = when {
-            attachedBitmap != null -> {
-                val tag = "[Image: ${attachedLabel ?: "Attached Image"}]"
+            attachedImages.size == 1 -> {
+                val tag = "[Image: ${attachedImages.first().label}]"
                 if (prompt.isBlank()) "$tag\nAnalyze this image." else "$tag\n$prompt"
+            }
+            attachedImages.size > 1 -> {
+                val labels = attachedImages.joinToString(", ") { it.label }
+                val tag = "[Images (${attachedImages.size}): $labels]"
+                if (prompt.isBlank()) "$tag\nCompare and analyze these ${attachedImages.size} images." else "$tag\n$prompt"
             }
             attachedFileName != null -> {
                 val tag = "[File: $attachedFileName]"
@@ -2413,7 +2527,7 @@ class ChatViewModel(
                     sessionId = sessionId,
                     prompt = prompt,
                     conversationHistory = priorMessages,
-                    attachedBitmap = attachedBitmap,
+                    attachedBitmaps = attachedImages.map { it.bitmap },
                     attachedFileName = attachedFileName,
                     attachedFileContent = attachedFileContent
                 )
@@ -2527,7 +2641,10 @@ class ChatViewModel(
 
     private fun stripAttachmentDisplayPrefix(rawText: String): String {
         val trimmed = rawText.trim()
-        return if ((trimmed.startsWith("[Image:") || trimmed.startsWith("[File:")) && trimmed.contains("\n")) {
+        return if (
+            (trimmed.startsWith("[Image:") || trimmed.startsWith("[Images (") || trimmed.startsWith("[File:")) &&
+            trimmed.contains("\n")
+        ) {
             trimmed.substringAfter("\n").trim()
         } else {
             trimmed
@@ -2538,7 +2655,7 @@ class ChatViewModel(
         sessionId: String,
         prompt: String,
         conversationHistory: List<ChatMessage>,
-        attachedBitmap: android.graphics.Bitmap? = null,
+        attachedBitmaps: List<android.graphics.Bitmap> = emptyList(),
         attachedFileName: String? = null,
         attachedFileContent: String? = null
     ) {
@@ -2548,16 +2665,20 @@ class ChatViewModel(
         val keysMap = getActiveKeysMap()
         val urlsMap = getActiveUrlsMap()
 
-        val responseText = if (attachedBitmap != null) {
+        val responseText = if (attachedBitmaps.isNotEmpty()) {
             val visionPrompt = if (prompt.isBlank()) {
-                "Analyze this image thoroughly and describe what you see."
+                if (attachedBitmaps.size > 1) {
+                    "Analyze and compare these ${attachedBitmaps.size} images thoroughly."
+                } else {
+                    "Analyze this image thoroughly and describe what you see."
+                }
             } else {
                 prompt
             }
             val activeProvider = normalizeFeatureProvider(selectedModel.provider)
             val activeModel = selectedModel.apiValue.ifBlank { "gpt-5-2025-08-07" }
-            repository.sendVisionRequest(
-                bitmap = attachedBitmap,
+            repository.sendMultiVisionRequest(
+                bitmaps = attachedBitmaps,
                 prompt = visionPrompt,
                 provider = activeProvider,
                 model = activeModel,
