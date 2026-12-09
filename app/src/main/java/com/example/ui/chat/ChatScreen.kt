@@ -192,6 +192,7 @@ fun ChatScreen(
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAddModelDialog by remember { mutableStateOf(false) }
     var showPromptTemplatesSheet by remember { mutableStateOf(false) }
+    var showExportChatDialog by remember { mutableStateOf(false) }
     var editingMessageId by remember { mutableStateOf<String?>(null) }
     var editingMessageDraft by remember { mutableStateOf("") }
     var historyPage by remember { mutableStateOf(0) }
@@ -527,7 +528,9 @@ fun ChatScreen(
                     onOpenAddModelDialog = { showAddModelDialog = true },
                     onBackToChat = { activeTab = "chat" },
                     isRefreshingModels = uiState.isRefreshingModels,
-                    onRefreshModels = { viewModel.fetchDynamicModelsFromProxy() }
+                    onRefreshModels = { viewModel.fetchDynamicModelsFromProxy() },
+                    canExportChat = uiState.messages.isNotEmpty(),
+                    onExportChatClick = { showExportChatDialog = true }
                 )
             }
         ) { paddingValues ->
@@ -2023,6 +2026,15 @@ fun ChatScreen(
                 inputText = templateText
                 showPromptTemplatesSheet = false
             }
+        )
+    }
+
+    if (showExportChatDialog) {
+        ExportChatDialog(
+            sessionTitle = uiState.currentSession.title,
+            modelName = uiState.selectedModel.displayName,
+            messages = uiState.messages,
+            onDismiss = { showExportChatDialog = false }
         )
     }
 }

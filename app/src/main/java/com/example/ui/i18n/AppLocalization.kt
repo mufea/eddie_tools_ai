@@ -391,6 +391,11 @@ data class AppStrings(
     val followUpExplainCode: String,
     val followUpStepByStep: String,
     val exportChat: String,
+    val exportChatTitle: String,
+    val exportChatSubtitle: String,
+    val exportSaveDownloads: String,
+    val exportShareFile: String,
+    val exportSuccessFormat: String,
     val pinChat: String,
     val unpinChat: String,
     val messageMatchLabel: String

@@ -1,5 +1,7 @@
 package com.example.ui.chat
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,18 +11,25 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.ChatExportFormat
+import com.example.data.ChatExportHelper
+import com.example.data.ChatMessage
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.i18n.LocalAppStrings
+import kotlinx.coroutines.launch
 
 data class PromptTemplateItem(
     val id: String,
@@ -316,3 +325,239 @@ fun PromptTemplatesSheet(
         }
     }
 }
+
+@Composable
+fun ExportChatDialog(
+    sessionTitle: String,
+    modelName: String,
+    messages: List<ChatMessage>,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val strings = LocalAppStrings.current
+    val currentLanguage = LocalAppLanguage.current
+    val isIndonesian = currentLanguage == AppLanguage.INDONESIAN
+    val scope = rememberCoroutineScope()
+    var selectedFormat by remember { mutableStateOf(ChatExportFormat.PDF) }
+    var isExporting by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = { if (!isExporting) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = strings.exportChatTitle,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = strings.exportChatSubtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ChatExportFormat.entries.forEach { format ->
+                    val isSelected = selectedFormat == format
+                    val formatSubtitle = when (format) {
+                        ChatExportFormat.PDF -> if (isIndonesian) {
+                            "Dokumen A4 rapi dengan layout halaman otomatis"
+                        } else {
+                            "Clean A4 paginated document ready to read or print"
+                        }
+                        ChatExportFormat.MARKDOWN -> if (isIndonesian) {
+                            "Format Markdown lengkap dengan heading & blok kode"
+                        } else {
+                            "Structured Markdown preserving headings & code blocks"
+                        }
+                        ChatExportFormat.TXT -> if (isIndonesian) {
+                            "Teks polos ringan yang mudah dibuka di mana saja"
+                        } else {
+                            "Lightweight plain-text transcript for universal viewing"
+                        }
+                    }
+
+                    Surface(
+                        onClick = { if (!isExporting) selectedFormat = format },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        },
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 0.75.dp,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("export_format_${format.extension}")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = format.displayLabel,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = formatSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = format.displayLabel,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            if (isExporting) return@OutlinedButton
+                            isExporting = true
+                            scope.launch {
+                                val result = ChatExportHelper.exportAndPrepareShare(
+                                    context = context,
+                                    sessionTitle = sessionTitle,
+                                    modelName = modelName,
+                                    messages = messages,
+                                    format = selectedFormat,
+                                    saveToDownloads = true
+                                )
+                                isExporting = false
+                                result.onSuccess { outcome ->
+                                    val locationText = outcome.savedLocation ?: outcome.fileName
+                                    Toast.makeText(
+                                        context,
+                                        strings.exportSuccessFormat.replace("{file}", locationText),
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                    onDismiss()
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        err.localizedMessage ?: "Export failed",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        },
+                        enabled = !isExporting && messages.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("export_save_downloads_button")
+                    ) {
+                        Text(strings.exportSaveDownloads)
+                    }
+
+                    Button(
+                        onClick = {
+                            if (isExporting) return@Button
+                            isExporting = true
+                            scope.launch {
+                                val result = ChatExportHelper.exportAndPrepareShare(
+                                    context = context,
+                                    sessionTitle = sessionTitle,
+                                    modelName = modelName,
+                                    messages = messages,
+                                    format = selectedFormat,
+                                    saveToDownloads = true
+                                )
+                                isExporting = false
+                                result.onSuccess { outcome ->
+                                    outcome.shareIntent?.let { shareIntent ->
+                                        context.startActivity(
+                                            Intent.createChooser(shareIntent, strings.exportChatTitle)
+                                        )
+                                    }
+                                    val locationText = outcome.savedLocation ?: outcome.fileName
+                                    Toast.makeText(
+                                        context,
+                                        strings.exportSuccessFormat.replace("{file}", locationText),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    onDismiss()
+                                }.onFailure { err ->
+                                    Toast.makeText(
+                                        context,
+                                        err.localizedMessage ?: "Export failed",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        },
+                        enabled = !isExporting && messages.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("export_share_button")
+                    ) {
+                        if (isExporting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(strings.exportShareFile)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isExporting
+            ) {
+                Text(strings.cancel)
+            }
+        }
+    )
+}
+
