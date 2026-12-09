@@ -448,6 +448,12 @@ fun ChatScreen(
                 onDeleteSession = { sessionId ->
                     viewModel.deleteSession(sessionId)
                 },
+                onTogglePinSession = { sessionId ->
+                    viewModel.togglePinSession(sessionId)
+                },
+                onSearchQueryChange = { query ->
+                    viewModel.searchChatMessages(query)
+                },
                 onOpenInstructions = { showInstructionDialog = true },
                 onOpenMemories = { showMemoriesDialog = true },
                 onOpenBookmarks = { showBookmarksDialog = true },

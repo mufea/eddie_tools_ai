@@ -2110,11 +2110,11 @@ class ChatViewModel(
         messageSearchJob = viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             delay(180)
             val hits = try {
-                val email = _uiState.value.currentUserProfile?.email
-                if (email.isNullOrBlank()) {
+                val scopeKey = activeUserScopeKey
+                if (scopeKey.isNullOrBlank()) {
                     chatDao.searchMessagesByContent(cleanQuery)
                 } else {
-                    chatDao.searchMessagesByContentForUser(email, cleanQuery)
+                    chatDao.searchMessagesByContentForUser(scopeKey, cleanQuery)
                 }
             } catch (_: Exception) {
                 emptyList()

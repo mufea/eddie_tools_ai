@@ -255,7 +255,11 @@ val EnglishAppStrings = AppStrings(
     followUpExample = "Give an example",
     followUpTranslateEn = "Translate to English",
     followUpExplainCode = "Explain this code",
-    followUpStepByStep = "Step by step"
+    followUpStepByStep = "Step by step",
+    exportChat = "Export Chat",
+    pinChat = "Pin chat",
+    unpinChat = "Unpin chat",
+    messageMatchLabel = "Match"
 )
 
 val MandarinAppStrings = AppStrings(
@@ -513,7 +517,11 @@ val MandarinAppStrings = AppStrings(
     followUpExample = "举个例子",
     followUpTranslateEn = "翻译成英文",
     followUpExplainCode = "解释这段代码",
-    followUpStepByStep = "分步说明"
+    followUpStepByStep = "分步说明",
+    exportChat = "导出对话",
+    pinChat = "置顶对话",
+    unpinChat = "取消置顶",
+    messageMatchLabel = "匹配"
 )
 
 val SpanishAppStrings = AppStrings(
@@ -771,7 +779,11 @@ val SpanishAppStrings = AppStrings(
     followUpExample = "Dame un ejemplo",
     followUpTranslateEn = "Traducir al inglés",
     followUpExplainCode = "Explica este código",
-    followUpStepByStep = "Paso a paso"
+    followUpStepByStep = "Paso a paso",
+    exportChat = "Exportar chat",
+    pinChat = "Fijar chat",
+    unpinChat = "Desfijar chat",
+    messageMatchLabel = "Coincidencia"
 )
 
 val FrenchAppStrings = AppStrings(
@@ -1029,7 +1041,11 @@ val FrenchAppStrings = AppStrings(
     followUpExample = "Donner un exemple",
     followUpTranslateEn = "Traduire en anglais",
     followUpExplainCode = "Expliquer ce code",
-    followUpStepByStep = "Étape par étape"
+    followUpStepByStep = "Étape par étape",
+    exportChat = "Exporter la discussion",
+    pinChat = "Épingler",
+    unpinChat = "Désépingler",
+    messageMatchLabel = "Correspondance"
 )
 
 val HindiAppStrings = AppStrings(
@@ -1287,7 +1303,11 @@ val HindiAppStrings = AppStrings(
     followUpExample = "उदाहरण दें",
     followUpTranslateEn = "अंग्रेज़ी में अनुवाद करें",
     followUpExplainCode = "यह कोड समझाएं",
-    followUpStepByStep = "चरण-दर-चरण"
+    followUpStepByStep = "चरण-दर-चरण",
+    exportChat = "चैट निर्यात करें",
+    pinChat = "चैट पिन करें",
+    unpinChat = "पिन हटाएं",
+    messageMatchLabel = "मिलान"
 )
 
 val ArabicAppStrings = AppStrings(
@@ -1545,7 +1565,11 @@ val ArabicAppStrings = AppStrings(
     followUpExample = "أعطِ مثالاً",
     followUpTranslateEn = "ترجم إلى الإنجليزية",
     followUpExplainCode = "اشرح هذا الكود",
-    followUpStepByStep = "خطوة بخطوة"
+    followUpStepByStep = "خطوة بخطوة",
+    exportChat = "تصدير المحادثة",
+    pinChat = "تثبيت المحادثة",
+    unpinChat = "إلغاء التثبيت",
+    messageMatchLabel = "تطابق"
 )
 
 val IndonesianAppStrings = AppStrings(
@@ -1803,6 +1827,10 @@ val IndonesianAppStrings = AppStrings(
     followUpExample = "Buatkan contohnya",
     followUpTranslateEn = "Terjemahkan ke Inggris",
     followUpExplainCode = "Jelaskan kode ini",
-    followUpStepByStep = "Langkah demi langkah"
+    followUpStepByStep = "Langkah demi langkah",
+    exportChat = "Ekspor Chat",
+    pinChat = "Sematkan chat",
+    unpinChat = "Lepas sematan",
+    messageMatchLabel = "Cocok"
 )
 

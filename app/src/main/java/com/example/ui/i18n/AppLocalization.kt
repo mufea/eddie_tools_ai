@@ -389,7 +389,11 @@ data class AppStrings(
     val followUpExample: String,
     val followUpTranslateEn: String,
     val followUpExplainCode: String,
-    val followUpStepByStep: String
+    val followUpStepByStep: String,
+    val exportChat: String,
+    val pinChat: String,
+    val unpinChat: String,
+    val messageMatchLabel: String
 )
 
 val LocalAppStrings = staticCompositionLocalOf { EnglishAppStrings }
