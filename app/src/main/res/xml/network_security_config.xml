@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Enforce HTTPS globally: disallow all cleartext HTTP traffic and trust system CAs only -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Backend Proxy Domain Configuration (https://geminiaitools.com) -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">geminiaitools.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+
+        <!--
+          Certificate Pinning Structure (Ready to Enable)
+          ==============================================
+          Before uncommenting <pin-set>, extract BOTH the current leaf/intermediate SPKI SHA-256 pin
+          and a backup CA root/intermediate pin so automated TLS cert renewals do not lock out users:
+
+          1) Current server pin:
+             openssl s_client -servername geminiaitools.com -connect geminiaitools.com:443 </dev/null 2>/dev/null \
+               | openssl x509 -pubkey -noout \
+               | openssl pkey -pubin -outform der \
+               | openssl dgst -sha256 -binary | openssl enc -base64
+
+          2) Intermediate / Backup CA pin (recommended for Render / Cloudflare managed TLS certs):
+             Inspect the second certificate in the chain via:
+             openssl s_client -showcerts -servername geminiaitools.com -connect geminiaitools.com:443 </dev/null
+
+          Uncomment below after replacing placeholders with your real Base64 SHA-256 SPKI hashes:
+        -->
+        <!--
+        <pin-set expiration="2027-12-31">
+            <pin digest="SHA-256">REPLACE_WITH_PRIMARY_LEAF_OR_INTERMEDIATE_SPKI_SHA256_BASE64=</pin>
+            <pin digest="SHA-256">REPLACE_WITH_BACKUP_CA_SPKI_SHA256_BASE64=</pin>
+        </pin-set>
+        -->
+    </domain-config>
+</network-security-config>
