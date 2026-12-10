@@ -32,11 +32,11 @@
 
           Uncomment below after replacing placeholders with your real Base64 SHA-256 SPKI hashes:
         -->
-        <!--
+        
         <pin-set expiration="2027-12-31">
-            <pin digest="SHA-256">REPLACE_WITH_PRIMARY_LEAF_OR_INTERMEDIATE_SPKI_SHA256_BASE64=</pin>
-            <pin digest="SHA-256">REPLACE_WITH_BACKUP_CA_SPKI_SHA256_BASE64=</pin>
+            <pin digest="SHA-256">DB0ZBj+PWUeSGQUrG7GOhSw0yyfJkHAQWfJyMtr/Eec=</pin>
+            <pin digest="SHA-256">kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4=</pin>
         </pin-set>
-        -->
+        
     </domain-config>
 </network-security-config>
