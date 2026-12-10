@@ -1175,6 +1175,67 @@ fun ChatScreen(
                         showTopUpDialog = true
                     }
                 )
+            } else if (activeTab == "tts_studio") {
+                EddieTtsVoiceoverView(
+                    uiState = uiState,
+                    paddingValues = paddingValues,
+                    onLoadVoices = { forceRefresh -> viewModel.loadElevenLabsVoices(forceRefresh) },
+                    onPreviewSpeechBlock = { blockId, text, voiceId, voiceDisplayLabel, languageCode, flagEmoji, modelId, speed ->
+                        viewModel.previewSpeechBlock(
+                            blockId = blockId,
+                            text = text,
+                            voiceId = voiceId,
+                            voiceDisplayLabel = voiceDisplayLabel,
+                            languageCode = languageCode,
+                            flagEmoji = flagEmoji,
+                            modelId = modelId,
+                            speed = speed,
+                            onError = { errMsg ->
+                                Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    },
+                    onClearPreviewAudio = { viewModel.clearTtsPreviewAudio() },
+                    onGenerateVoiceover = { title, languageLabel, languageCode, paceLabel, speed, modelId, stability, similarityBoost, styleExaggeration, useSpeakerBoost, outputFormat, segments ->
+                        viewModel.generateVoiceover(
+                            title = title,
+                            languageLabel = languageLabel,
+                            languageCode = languageCode,
+                            paceLabel = paceLabel,
+                            speed = speed,
+                            modelId = modelId,
+                            stability = stability,
+                            similarityBoost = similarityBoost,
+                            styleExaggeration = styleExaggeration,
+                            useSpeakerBoost = useSpeakerBoost,
+                            outputFormat = outputFormat,
+                            segments = segments,
+                            onTopUpRequired = {
+                                viewModel.fetchTopUpPackagesFromProxy()
+                                showTopUpDialog = true
+                                Toast.makeText(context, "Your credit balance is insufficient. Please top up your credits!", Toast.LENGTH_LONG).show()
+                            },
+                            onSuccess = { saved ->
+                                Toast.makeText(context, "Voiceover \"${saved.title}\" ready!", Toast.LENGTH_SHORT).show()
+                            }
+                        )
+                    },
+                    onDeleteVoiceover = { id ->
+                        viewModel.deleteGeneratedVoiceover(id)
+                        Toast.makeText(context, "Voiceover removed from library.", Toast.LENGTH_SHORT).show()
+                    },
+                    onClearLog = { viewModel.clearTtsGenLog() },
+                    onOpenTopUp = {
+                        viewModel.fetchTopUpPackagesFromProxy()
+                        showTopUpDialog = true
+                    },
+                    onEstimateCredits = { totalChars, modelId ->
+                        viewModel.getTtsTokenCost(totalChars, modelId)
+                    },
+                    onSaveElevenLabsApiKey = { key ->
+                        viewModel.saveUserElevenLabsApiKey(key)
+                    }
+                )
             } else if (activeTab == "voice_ai") {
                 EddieConversationalVoiceView(
                     uiState = uiState,
@@ -1991,7 +2052,7 @@ fun ChatScreen(
                 Button(
                     onClick = {
                         if (inputApiValue.isNotBlank()) {
-                            val targetFeatureTab = if (activeTab !in setOf("image_gen", "video_gen", "music_gen", "token_history")) activeTab else "chat"
+                            val targetFeatureTab = if (activeTab !in setOf("image_gen", "video_gen", "music_gen", "tts_studio", "token_history")) activeTab else "chat"
                             viewModel.addCustomModel(
                                 displayName = inputModelName.ifBlank { inputApiValue },
                                 apiValue = inputApiValue.trim(),

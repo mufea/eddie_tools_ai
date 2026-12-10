@@ -622,6 +622,19 @@ class ChatRepository {
         }
     }
 
+    private fun isLikelyElevenLabsApiKey(value: String): Boolean {
+        val v = value.trim()
+        if (v.length < 20) return false
+        if (v.contains(' ') || v.contains('|') || v.contains('\n')) return false
+        val lower = v.lowercase()
+        if (lower in setOf("proxy_active", "null", "none", "undefined", "active", "configured")) return false
+        if (lower.startsWith("http://") || lower.startsWith("https://")) return false
+        return v.startsWith("sk_", ignoreCase = true) ||
+            v.startsWith("xi_", ignoreCase = true) ||
+            Regex("^[a-fA-F0-9]{32}$").matches(v) ||
+            (v.length >= 28 && Regex("^[A-Za-z0-9_-]+$").matches(v))
+    }
+
     private fun extractElevenLabsKeyFromJson(bodyStr: String): String? {
         if (bodyStr.isBlank()) return null
         val trimmed = bodyStr.trim()
@@ -632,16 +645,21 @@ class ChatRepository {
                 "ELEVENLABS_API_KEY",
                 "elevenlabs_api_key",
                 "elevenLabsApiKey",
+                "elevenlabsKey",
                 "apiKey",
                 "api_key",
                 "key",
                 "value",
                 "secret",
-                "token"
+                "token",
+                "targetModel",
+                "target_model",
+                "modelId",
+                "model_id"
             )
             for (field in candidateKeys) {
                 val value = json.optString(field, "").trim()
-                if (value.isNotBlank() && value != "proxy_active" && !value.equals("null", ignoreCase = true)) {
+                if (isLikelyElevenLabsApiKey(value)) {
                     return@runCatching value
                 }
             }
@@ -649,7 +667,7 @@ class ChatRepository {
                 val nested = json.optJSONObject(nestedName) ?: continue
                 for (field in candidateKeys) {
                     val value = nested.optString(field, "").trim()
-                    if (value.isNotBlank() && value != "proxy_active" && !value.equals("null", ignoreCase = true)) {
+                    if (isLikelyElevenLabsApiKey(value)) {
                         return@runCatching value
                     }
                 }
@@ -666,6 +684,8 @@ class ChatRepository {
             val firebaseToken = BackendProxyClient.getFirebaseIdToken()
             val candidateUrls = listOf(
                 "$rootUrl/api/keys?model=ELEVENLABS_API_KEY",
+                "$rootUrl/api/keys?model=ELEVENLABS_KEY",
+                "$rootUrl/api/keys?model=ELEVEN_API_KEY",
                 "$rootUrl/api/keys?key=ELEVENLABS_API_KEY",
                 "$rootUrl/api/keys"
             )
@@ -3464,5 +3484,53 @@ class ChatRepository {
                 handleSuccessfulResponse(body.bytes(), contentType)
             }
         }
+    }
+
+    suspend fun fetchElevenLabsVoices(
+        customApiKey: String? = null,
+        customBaseUrl: String? = null
+    ): List<ElevenLabsVoicePreset> {
+        val rootProxy = BackendProxyClient.normalizeProxyRoot(customBaseUrl)
+        val resolvedKey = customApiKey?.trim()?.takeIf { it.isNotBlank() && it != "proxy_active" }
+            ?: fetchElevenLabsApiKeyFromProxy(rootProxy)
+        return ElevenLabsTtsClient.fetchVoices(
+            baseClient = client,
+            elevenLabsApiKey = resolvedKey,
+            proxyBaseUrl = rootProxy
+        )
+    }
+
+    suspend fun generateElevenLabsTts(
+        segments: List<VoiceoverSpeechSegmentInput>,
+        modelId: String = "eleven_multilingual_v2",
+        speed: Float = 1.0f,
+        stability: Float = 0.50f,
+        similarityBoost: Float = 0.75f,
+        styleExaggeration: Float = 0.15f,
+        useSpeakerBoost: Boolean = true,
+        outputFormat: String = "mp3_44100_128",
+        customApiKey: String? = null,
+        customBaseUrl: String? = null,
+        isPreview: Boolean = false,
+        onLogMessage: (String) -> Unit = {}
+    ): String {
+        val rootProxy = BackendProxyClient.normalizeProxyRoot(customBaseUrl)
+        val resolvedKey = customApiKey?.trim()?.takeIf { it.isNotBlank() && it != "proxy_active" }
+            ?: fetchElevenLabsApiKeyFromProxy(rootProxy)
+        return ElevenLabsTtsClient.synthesizeSpeechSegments(
+            baseClient = client,
+            segments = segments,
+            modelId = modelId,
+            speed = speed,
+            stability = stability,
+            similarityBoost = similarityBoost,
+            styleExaggeration = styleExaggeration,
+            useSpeakerBoost = useSpeakerBoost,
+            outputFormat = outputFormat,
+            customApiKey = resolvedKey,
+            proxyBaseUrl = rootProxy,
+            isPreview = isPreview,
+            onLogMessage = onLogMessage
+        )
     }
 }

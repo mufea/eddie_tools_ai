@@ -300,6 +300,13 @@ data class ChatUiState(
     val selectedMusicModel: String = "music_v2",
     val musicGenIsLoading: Boolean = false,
     val musicGenLog: String = "",
+    val generatedVoiceovers: List<com.example.data.db.GeneratedVoiceoverEntity> = emptyList(),
+    val elevenLabsVoices: List<com.example.data.ElevenLabsVoicePreset> = com.example.data.ElevenLabsTtsCatalog.defaultVoices,
+    val isLoadingElevenLabsVoices: Boolean = false,
+    val ttsGenIsLoading: Boolean = false,
+    val ttsGenLog: String = "",
+    val ttsPreviewBlockId: String? = null,
+    val ttsPreviewAudioUrl: String? = null,
     val codeSelectedLanguage: String = "Kotlin",
     val codeSelectedTask: String = "Code Generation",
     val codeTargetLanguage: String = "Python",
@@ -594,6 +601,7 @@ class ChatViewModel(
     private var imagesCollectionJob: Job? = null
     private var videosCollectionJob: Job? = null
     private var musicCollectionJob: Job? = null
+    private var voiceoverCollectionJob: Job? = null
 
     private fun getMessageImagePaths(messageId: String): List<String> {
         return try {
@@ -1009,7 +1017,7 @@ class ChatViewModel(
                 openaiApiKey = "",
                 falApiKey = "",
                 stabilityApiKey = "",
-                elevenLabsApiKey = "",
+                elevenLabsApiKey = prefs?.getString("elevenlabs_user_byok_key", "") ?: "",
                 deepseekApiKey = "",
                 claudeApiKey = "",
                 xaiApiKey = "",
@@ -1033,6 +1041,7 @@ class ChatViewModel(
         observeGeneratedImagesByCurrentUser()
         observeGeneratedVideosByCurrentUser()
         observeGeneratedMusicByCurrentUser()
+        observeGeneratedVoiceoversByCurrentUser()
         observeMemoriesByCurrentUser()
         observeTokenUsagesByCurrentUser()
 
@@ -1265,6 +1274,29 @@ class ChatViewModel(
                         .collect { musicEntities ->
                             _uiState.update { state ->
                                 state.copy(generatedMusic = musicEntities)
+                            }
+                        }
+                }
+        }
+    }
+
+    private fun observeGeneratedVoiceoversByCurrentUser() {
+        voiceoverCollectionJob?.cancel()
+        voiceoverCollectionJob = viewModelScope.launch {
+            _uiState.map { it.currentUserProfile?.email }
+                .distinctUntilChanged()
+                .collectLatest { email ->
+                    val queryFlow = if (email == null) {
+                        chatDao.getAllGeneratedVoiceovers()
+                    } else {
+                        chatDao.getGeneratedVoiceoversForUser(email)
+                    }
+
+                    queryFlow
+                        .catch { e -> android.util.Log.e("ChatViewModel", "observeVoiceovers error", e) }
+                        .collect { voiceovers ->
+                            _uiState.update { state ->
+                                state.copy(generatedVoiceovers = voiceovers)
                             }
                         }
                 }
@@ -1592,6 +1624,7 @@ class ChatViewModel(
         imagesCollectionJob?.cancel()
         videosCollectionJob?.cancel()
         musicCollectionJob?.cancel()
+        voiceoverCollectionJob?.cancel()
         memoriesCollectionJob?.cancel()
         tokenUsagesCollectionJob?.cancel()
     }
@@ -6178,6 +6211,284 @@ class ChatViewModel(
                         musicGenIsLoading = false,
                         musicGenLog = state.musicGenLog +
                             "\n$provider Music Generation Failed:\n$errorMsg\n" +
+                            "> 0 Credits deducted.\n"
+                    )
+                }
+            }
+        }
+    }
+
+    fun getTtsTokenCost(totalChars: Int, modelId: String): Int {
+        if (totalChars <= 0) return 0
+        val multiplier = com.example.data.ElevenLabsTtsCatalog.models
+            .firstOrNull { it.modelId.equals(modelId, ignoreCase = true) }
+            ?.creditMultiplier ?: 1.0
+        val rawUnits = kotlin.math.ceil((totalChars.toDouble() / 120.0) * multiplier).toInt()
+        return rawUnits.coerceAtLeast(1)
+    }
+
+    fun clearTtsGenLog() {
+        _uiState.update { state -> state.copy(ttsGenLog = "") }
+    }
+
+    fun clearTtsPreviewAudio() {
+        _uiState.update { state ->
+            state.copy(ttsPreviewBlockId = null, ttsPreviewAudioUrl = null)
+        }
+    }
+
+    fun deleteGeneratedVoiceover(id: String) {
+        viewModelScope.launch {
+            chatDao.deleteGeneratedVoiceoverById(id)
+        }
+    }
+
+    fun saveUserElevenLabsApiKey(apiKey: String) {
+        val cleaned = apiKey.trim()
+        try {
+            val prefs = AppContextProvider.context.getSharedPreferences("eddie_prefs", Context.MODE_PRIVATE)
+            if (cleaned.isBlank()) {
+                prefs.edit().remove("elevenlabs_user_byok_key").apply()
+            } else {
+                prefs.edit().putString("elevenlabs_user_byok_key", cleaned).apply()
+            }
+        } catch (_: Exception) {
+        }
+        _uiState.update { state ->
+            state.copy(
+                elevenLabsApiKey = cleaned,
+                ttsGenLog = ""
+            )
+        }
+        loadElevenLabsVoices(forceRefresh = true)
+    }
+
+    fun loadElevenLabsVoices(forceRefresh: Boolean = false) {
+        if (_uiState.value.isLoadingElevenLabsVoices) return
+        if (!forceRefresh && _uiState.value.elevenLabsVoices.size > com.example.data.ElevenLabsTtsCatalog.defaultVoices.size) {
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingElevenLabsVoices = true) }
+            try {
+                val proxyRoot = _uiState.value.proxyBaseUrl.ifBlank { BackendProxyClient.DEFAULT_PROXY_ROOT }
+                val cachedOrFetchedKey = _uiState.value.elevenLabsApiKey.takeIf { it.isNotBlank() }
+                val voices = repository.fetchElevenLabsVoices(
+                    customApiKey = cachedOrFetchedKey,
+                    customBaseUrl = proxyRoot
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        elevenLabsVoices = if (voices.isNotEmpty()) voices else com.example.data.ElevenLabsTtsCatalog.defaultVoices,
+                        isLoadingElevenLabsVoices = false
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isLoadingElevenLabsVoices = false) }
+            }
+        }
+    }
+
+    fun previewSpeechBlock(
+        blockId: String,
+        text: String,
+        voiceId: String,
+        voiceDisplayLabel: String,
+        languageCode: String,
+        flagEmoji: String,
+        modelId: String,
+        speed: Float,
+        onError: (String) -> Unit = {}
+    ) {
+        if (_uiState.value.ttsPreviewBlockId == blockId) {
+            return
+        }
+        val sampleText = text.trim().take(220).ifBlank {
+            com.example.data.ElevenLabsTtsCatalog.languages
+                .firstOrNull { it.languageCode.equals(languageCode, ignoreCase = true) }
+                ?.sampleGreeting
+                ?: "Hello! This is a voice preview powered by ElevenLabs."
+        }
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(ttsPreviewBlockId = blockId, ttsPreviewAudioUrl = null)
+            }
+            try {
+                val proxyRoot = _uiState.value.proxyBaseUrl.ifBlank { BackendProxyClient.DEFAULT_PROXY_ROOT }
+                val cachedOrFetchedKey = _uiState.value.elevenLabsApiKey.takeIf { it.isNotBlank() }
+                val previewSegment = com.example.data.VoiceoverSpeechSegmentInput(
+                    id = blockId,
+                    voiceId = voiceId,
+                    voiceDisplayLabel = voiceDisplayLabel,
+                    languageCode = languageCode,
+                    flagEmoji = flagEmoji,
+                    text = sampleText
+                )
+                val previewUrl = repository.generateElevenLabsTts(
+                    segments = listOf(previewSegment),
+                    modelId = modelId,
+                    speed = speed,
+                    customApiKey = cachedOrFetchedKey,
+                    customBaseUrl = proxyRoot,
+                    isPreview = true
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        ttsPreviewBlockId = null,
+                        ttsPreviewAudioUrl = previewUrl
+                    )
+                }
+            } catch (e: Exception) {
+                val msg = BackendProxyClient.sanitizeForDisplay(
+                    e.message ?: e.localizedMessage ?: "Failed to preview voice",
+                    _uiState.value.proxyBaseUrl
+                )
+                _uiState.update { state ->
+                    state.copy(
+                        ttsPreviewBlockId = null,
+                        ttsGenLog = state.ttsGenLog + "\nPreview error: $msg\n"
+                    )
+                }
+                onError(msg)
+            }
+        }
+    }
+
+    fun generateVoiceover(
+        title: String,
+        languageLabel: String,
+        languageCode: String,
+        paceLabel: String,
+        speed: Float,
+        modelId: String,
+        stability: Float,
+        similarityBoost: Float,
+        styleExaggeration: Float,
+        useSpeakerBoost: Boolean,
+        outputFormat: String,
+        segments: List<com.example.data.VoiceoverSpeechSegmentInput>,
+        onTopUpRequired: () -> Unit,
+        onSuccess: (com.example.data.db.GeneratedVoiceoverEntity) -> Unit = {}
+    ) {
+        val validSegments = segments.filter { it.text.trim().isNotBlank() }
+        if (validSegments.isEmpty()) return
+
+        val totalChars = validSegments.sumOf { it.text.trim().length }
+        val tokenCost = getTtsTokenCost(totalChars, modelId)
+        if (_uiState.value.userTokens < tokenCost.toDouble()) {
+            onTopUpRequired()
+            return
+        }
+
+        val resolvedTitle = title.trim().ifBlank { "Untitled Voice" }
+        val primaryVoice = validSegments.first()
+
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(
+                    ttsGenIsLoading = true,
+                    ttsGenLog = "> Initializing AI Voiceover Studio (ElevenLabs)...\n" +
+                        "> Project: $resolvedTitle | Model: $modelId | Language: $languageLabel | Pace: $paceLabel (${String.format(java.util.Locale.US, "%.2fx", speed)})\n" +
+                        "> Speeches: ${validSegments.size} block(s) | Characters: $totalChars | Estimated Cost: $tokenCost credits\n"
+                )
+            }
+
+            try {
+                val proxyRoot = _uiState.value.proxyBaseUrl.ifBlank { BackendProxyClient.DEFAULT_PROXY_ROOT }
+                val cachedOrFetchedKey = _uiState.value.elevenLabsApiKey.takeIf { it.isNotBlank() }
+
+                val audioUrl = repository.generateElevenLabsTts(
+                    segments = validSegments,
+                    modelId = modelId,
+                    speed = speed,
+                    stability = stability,
+                    similarityBoost = similarityBoost,
+                    styleExaggeration = styleExaggeration,
+                    useSpeakerBoost = useSpeakerBoost,
+                    outputFormat = outputFormat,
+                    customApiKey = cachedOrFetchedKey,
+                    customBaseUrl = proxyRoot,
+                    isPreview = false,
+                    onLogMessage = { msg ->
+                        val safeMsg = BackendProxyClient.sanitizeForDisplay(msg, proxyRoot)
+                        _uiState.update { state ->
+                            state.copy(ttsGenLog = state.ttsGenLog + safeMsg)
+                        }
+                    }
+                )
+
+                var tokenDeductedLog = ""
+                if (tokenCost > 0 && _uiState.value.userTokens >= tokenCost.toDouble()) {
+                    val nextTokens = (_uiState.value.userTokens - tokenCost.toDouble()).coerceAtLeast(0.0)
+                    _uiState.update { state ->
+                        state.copy(userTokens = nextTokens)
+                    }
+                    saveTokensToPrefs(nextTokens)
+                    logTokenUsage(
+                        featureType = "AI Voiceover",
+                        detail = "ElevenLabs ($modelId) | ${validSegments.size} speech(es) | $totalChars chars | ${primaryVoice.voiceDisplayLabel.substringBefore(" - ")}",
+                        tokenCost = tokenCost.toDouble()
+                    )
+                    tokenDeductedLog = "> $tokenCost credits deducted after successful voice synthesis.\n"
+                }
+
+                val segmentsJsonArray = JSONArray().apply {
+                    validSegments.forEach { seg ->
+                        put(JSONObject().apply {
+                            put("id", seg.id)
+                            put("voiceId", seg.voiceId)
+                            put("voiceDisplayLabel", seg.voiceDisplayLabel)
+                            put("languageCode", seg.languageCode)
+                            put("flagEmoji", seg.flagEmoji)
+                            put("text", seg.text.trim())
+                        })
+                    }
+                }.toString()
+
+                val previewSnippet = validSegments.joinToString(" • ") { it.text.trim() }.take(160)
+                val voiceoverEntity = com.example.data.db.GeneratedVoiceoverEntity(
+                    id = UUID.randomUUID().toString(),
+                    title = resolvedTitle,
+                    scriptPreview = previewSnippet,
+                    segmentsJson = segmentsJsonArray,
+                    audioUrl = audioUrl,
+                    voiceName = primaryVoice.voiceDisplayLabel,
+                    voiceId = primaryVoice.voiceId,
+                    language = languageLabel,
+                    pace = paceLabel,
+                    model = modelId,
+                    segmentCount = validSegments.size,
+                    totalCharacters = totalChars,
+                    timestamp = System.currentTimeMillis(),
+                    userEmail = activeUserScopeKey
+                )
+
+                chatDao.insertGeneratedVoiceover(voiceoverEntity)
+
+                _uiState.update { state ->
+                    state.copy(
+                        ttsGenIsLoading = false,
+                        ttsGenLog = state.ttsGenLog +
+                            "> VOICEOVER SYNTHESIS SUCCESSFUL!\n" +
+                            tokenDeductedLog +
+                            "> Saved voiceover \"$resolvedTitle\" to your library.\n"
+                    )
+                }
+                onSuccess(voiceoverEntity)
+            } catch (e: Exception) {
+                val errorMsg = when (e) {
+                    is java.net.SocketTimeoutException ->
+                        "Request timed out while waiting for ElevenLabs TTS audio. Try splitting very long speeches into smaller blocks."
+                    else -> BackendProxyClient.sanitizeForDisplay(
+                        e.message ?: e.localizedMessage ?: "Unknown ElevenLabs TTS API error",
+                        _uiState.value.proxyBaseUrl
+                    )
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        ttsGenIsLoading = false,
+                        ttsGenLog = state.ttsGenLog +
+                            "\nElevenLabs Voiceover Failed:\n$errorMsg\n" +
                             "> 0 Credits deducted.\n"
                     )
                 }

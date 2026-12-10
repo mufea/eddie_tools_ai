@@ -27,10 +27,19 @@ object BackendProxyClient {
             "/v1/chat/completions",
             "/v1/images/generations",
             "/v1/videos",
+            "/v1/audio/speech",
+            "/v1/text-to-speech",
             "/api/chat",
             "/api/image",
             "/api/video",
             "/api/music",
+            "/api/tts",
+            "/api/text-to-speech",
+            "/api/audio/speech",
+            "/api/audio",
+            "/api/voiceover",
+            "/api/speech",
+            "/api/voice",
             "/api/keys",
             "/api/topup-packages"
         )
@@ -91,7 +100,7 @@ object BackendProxyClient {
         // Mask any proxy endpoint URL pattern even if host wasn't registered yet
         result = result.replace(
             Regex(
-                "https?://[^/\\s\"'\\])>]+/(?:api/(?:chat|image|video|music|keys|topup-packages)|v1/(?:chat/completions|images/generations|videos))(?:/[^\\s\"'\\])>]*)?(?:\\?[^\\s\"'\\])>]*)?",
+                "https?://[^/\\s\"'\\])>]+/(?:api/(?:chat|image|video|music|tts|text-to-speech|audio|voiceover|speech|voice|elevenlabs|keys|topup-packages)|v1/(?:chat/completions|images/generations|videos|audio/speech|text-to-speech))(?:/[^\\s\"'\\])>]*)?(?:\\?[^\\s\"'\\])>]*)?",
                 RegexOption.IGNORE_CASE
             ),
             "[secure-proxy]"

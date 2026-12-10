@@ -407,6 +407,22 @@ interface AppStrings {
     val unpinChat: String
     val messageMatchLabel: String
     val shareBrandingFooter: String
+
+    // Text-to-Speech / AI Voiceover Studio
+    val ttsStudio: String
+    val ttsSubtitle: String
+    val ttsUntitledPlaceholder: String
+    val ttsLanguageLabel: String
+    val ttsVoiceLabel: String
+    val ttsLibraryBtn: String
+    val ttsPaceLabel: String
+    val ttsSpeechesLabel: String
+    val ttsAddNewBtn: String
+    val ttsWriteSomethingHint: String
+    val ttsGenerateBtn: String
+    val ttsGeneratingLabel: String
+    val ttsGeneratedCollectionTitle: String
+    val ttsAdvancedControls: String
 }
 
 fun formatTextWithProfEddieBranding(rawText: String, brandingFooter: String): String {

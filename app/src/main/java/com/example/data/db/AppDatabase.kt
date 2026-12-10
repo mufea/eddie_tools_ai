@@ -82,6 +82,24 @@ data class GeneratedMusicEntity(
     val model: String = "Unknown"
 )
 
+@Entity(tableName = "generated_voiceovers")
+data class GeneratedVoiceoverEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val scriptPreview: String,
+    val segmentsJson: String,
+    val audioUrl: String,
+    val voiceName: String,
+    val voiceId: String,
+    val language: String,
+    val pace: String,
+    val model: String,
+    val segmentCount: Int = 1,
+    val totalCharacters: Int = 0,
+    val timestamp: Long = System.currentTimeMillis(),
+    val userEmail: String? = null
+)
+
 @Entity(tableName = "user_memories")
 data class UserMemoryEntity(
     @PrimaryKey val id: String,
@@ -226,6 +244,18 @@ interface ChatDao {
     suspend fun deleteGeneratedMusicById(musicId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGeneratedVoiceover(voiceover: GeneratedVoiceoverEntity)
+
+    @Query("SELECT * FROM generated_voiceovers ORDER BY timestamp DESC")
+    fun getAllGeneratedVoiceovers(): Flow<List<GeneratedVoiceoverEntity>>
+
+    @Query("SELECT * FROM generated_voiceovers WHERE userEmail = :email ORDER BY timestamp DESC")
+    fun getGeneratedVoiceoversForUser(email: String): Flow<List<GeneratedVoiceoverEntity>>
+
+    @Query("DELETE FROM generated_voiceovers WHERE id = :voiceoverId")
+    suspend fun deleteGeneratedVoiceoverById(voiceoverId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMemory(memory: UserMemoryEntity)
 
     @Query("SELECT * FROM user_memories ORDER BY timestamp DESC")
@@ -265,10 +295,11 @@ interface ChatDao {
         GeneratedImageEntity::class,
         GeneratedVideoEntity::class,
         GeneratedMusicEntity::class,
+        GeneratedVoiceoverEntity::class,
         UserMemoryEntity::class,
         TokenUsageEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -290,6 +321,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_11_12 = object : androidx.room.migration.Migration(11, 12) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS generated_voiceovers (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        scriptPreview TEXT NOT NULL,
+                        segmentsJson TEXT NOT NULL,
+                        audioUrl TEXT NOT NULL,
+                        voiceName TEXT NOT NULL,
+                        voiceId TEXT NOT NULL,
+                        language TEXT NOT NULL,
+                        pace TEXT NOT NULL,
+                        model TEXT NOT NULL,
+                        segmentCount INTEGER NOT NULL DEFAULT 1,
+                        totalCharacters INTEGER NOT NULL DEFAULT 0,
+                        timestamp INTEGER NOT NULL,
+                        userEmail TEXT
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             try {
                 val field = android.database.CursorWindow::class.java.getDeclaredField("sCursorWindowSize")
@@ -305,7 +361,7 @@ abstract class AppDatabase : RoomDatabase() {
                         AppDatabase::class.java,
                         "ai_chat_database"
                     )
-                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11)
+                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                     .allowMainThreadQueries()
                     .fallbackToDestructiveMigration()
                     .build()
