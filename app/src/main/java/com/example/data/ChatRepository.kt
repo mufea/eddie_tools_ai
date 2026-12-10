@@ -24,7 +24,8 @@ data class ChatMessage(
     val role: Role,
     val text: String,
     val isBookmarked: Boolean = false,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val localImagePaths: List<String> = emptyList()
 )
 
 data class FluxSchnellInput(

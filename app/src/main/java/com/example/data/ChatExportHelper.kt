@@ -104,6 +104,7 @@ object ChatExportHelper {
                 appendLine("---")
                 appendLine()
             }
+            appendLine("*Generated & shared with Prof Eddie AI*")
         }
     }
 
@@ -128,6 +129,7 @@ object ChatExportHelper {
                 appendLine("------------------------------------------------------------")
                 appendLine()
             }
+            appendLine("— Generated & shared with Prof Eddie AI")
         }
     }
 
@@ -229,6 +231,11 @@ object ChatExportHelper {
             }
         }
 
+        if (y > pageHeight - margin - 24f) {
+            newPage()
+        }
+        drawStaticLayout("Generated & shared with Prof Eddie AI", metaPaint, 0f)
+
         pdf.finishPage(page)
         val out = ByteArrayOutputStream()
         pdf.writeTo(out)
@@ -291,7 +298,8 @@ object ChatExportHelper {
             Intent(Intent.ACTION_SEND).apply {
                 type = mimeType
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, fileName)
+                putExtra(Intent.EXTRA_SUBJECT, "$fileName — Prof Eddie AI")
+                putExtra(Intent.EXTRA_TEXT, "Shared via Prof Eddie AI")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         } catch (_: Exception) {

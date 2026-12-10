@@ -291,9 +291,14 @@ fun ChatScreen(
     }
 
     val shareMessage: (String) -> Unit = { text ->
+        val brandedText = com.example.ui.i18n.formatTextWithProfEddieBranding(
+            rawText = text,
+            brandingFooter = strings.shareBrandingFooter
+        )
         val sendIntent = Intent().apply {
             action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_TEXT, text)
+            putExtra(Intent.EXTRA_SUBJECT, strings.profEddie)
+            putExtra(Intent.EXTRA_TEXT, brandedText)
             type = "text/plain"
         }
         val shareIntent = Intent.createChooser(sendIntent, "Share Message:")
@@ -344,15 +349,32 @@ fun ChatScreen(
     }
 
     val chatGalleryLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            val fileName = getFileName(context, uri)
-            val bitmap = decodeSampledBitmapFromUri(context, uri, 1024, 1024)
-            if (bitmap != null) {
-                viewModel.attachImageToChat(bitmap, fileName)
-            } else {
-                Toast.makeText(context, "Failed to load selected image.", Toast.LENGTH_SHORT).show()
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 4)
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            val remainingSlots = (4 - uiState.pendingAttachedImages.size).coerceAtLeast(0)
+            if (remainingSlots == 0) {
+                Toast.makeText(context, strings.maxFourPhotosHint, Toast.LENGTH_SHORT).show()
+                return@rememberLauncherForActivityResult
+            }
+            val urisToDecode = uris.take(remainingSlots)
+            val truncatedCount = uris.size - urisToDecode.size
+            scope.launch(Dispatchers.IO) {
+                val decodedItems = urisToDecode.mapNotNull { uri ->
+                    val fileName = getFileName(context, uri)
+                    val bitmap = decodeSampledBitmapFromUri(context, uri, 1024, 1024)
+                    bitmap?.let { it to fileName }
+                }
+                withContext(Dispatchers.Main) {
+                    if (decodedItems.isNotEmpty()) {
+                        viewModel.attachMultipleImagesToChat(decodedItems)
+                        if (truncatedCount > 0) {
+                            Toast.makeText(context, strings.maxFourPhotosHint, Toast.LENGTH_SHORT).show()
+                        }
+                    } else {
+                        Toast.makeText(context, "Failed to load selected images.", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
         }
     }
@@ -528,9 +550,7 @@ fun ChatScreen(
                     onOpenAddModelDialog = { showAddModelDialog = true },
                     onBackToChat = { activeTab = "chat" },
                     isRefreshingModels = uiState.isRefreshingModels,
-                    onRefreshModels = { viewModel.fetchDynamicModelsFromProxy() },
-                    canExportChat = uiState.messages.isNotEmpty(),
-                    onExportChatClick = { showExportChatDialog = true }
+                    onRefreshModels = { viewModel.fetchDynamicModelsFromProxy() }
                 )
             }
         ) { paddingValues ->
@@ -609,7 +629,7 @@ fun ChatScreen(
                                     onEditClick = if (message.role == Role.USER) {
                                         {
                                             val raw = message.text.trim()
-                                            val editableText = if ((raw.startsWith("[Image:") || raw.startsWith("[File:")) && raw.contains("\n")) {
+                                            val editableText = if ((raw.startsWith("[Image:") || raw.startsWith("[Images (") || raw.startsWith("[File:")) && raw.contains("\n")) {
                                                 raw.substringAfter("\n").trim()
                                             } else {
                                                 raw
@@ -622,6 +642,9 @@ fun ChatScreen(
                                         { overrideModel ->
                                             viewModel.regenerateResponse(message.id, overrideModel)
                                         }
+                                    } else null,
+                                    onExportChatClick = if (uiState.messages.isNotEmpty()) {
+                                        { showExportChatDialog = true }
                                     } else null
                                 )
                                 if (index == uiState.messages.lastIndex &&
@@ -861,6 +884,7 @@ fun ChatScreen(
                         onEngineSelected = { provider, model ->
                             viewModel.selectImageEngine(provider, model)
                         },
+                        attachedImages = uiState.pendingAttachedImages,
                         attachedImageBitmap = uiState.pendingAttachmentBitmap,
                         attachedImageLabel = uiState.pendingAttachmentLabel,
                         attachedFileName = uiState.pendingAttachmentFileName,
@@ -868,18 +892,36 @@ fun ChatScreen(
                         isReadingAttachment = uiState.isReadingAttachment,
                         attachmentError = uiState.pendingAttachmentError,
                         onClearAttachment = { viewModel.clearChatAttachment() },
+                        onRemoveAttachedImage = { imageId -> viewModel.removeAttachedImage(imageId) },
+                        onAddMoreImagesClick = {
+                            if (uiState.pendingAttachedImages.size >= 4) {
+                                Toast.makeText(context, strings.maxFourPhotosHint, Toast.LENGTH_SHORT).show()
+                            } else {
+                                chatGalleryLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
+                        },
                         onClearAttachmentError = { viewModel.clearChatAttachmentError() },
                         onCameraClick = {
-                            try {
-                                chatCameraLauncher.launch(null)
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Camera is unavailable on this device.", Toast.LENGTH_SHORT).show()
+                            if (uiState.pendingAttachedImages.size >= 4) {
+                                Toast.makeText(context, strings.maxFourPhotosHint, Toast.LENGTH_SHORT).show()
+                            } else {
+                                try {
+                                    chatCameraLauncher.launch(null)
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "Camera is unavailable on this device.", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         },
                         onGalleryClick = {
-                            chatGalleryLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                            )
+                            if (uiState.pendingAttachedImages.size >= 4) {
+                                Toast.makeText(context, strings.maxFourPhotosHint, Toast.LENGTH_SHORT).show()
+                            } else {
+                                chatGalleryLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
                         },
                         onFilesClick = {
                             try {
@@ -2051,7 +2093,8 @@ fun ChatMessageBubble(
     onShareClick: () -> Unit,
     onBookmarkClick: () -> Unit,
     onEditClick: (() -> Unit)? = null,
-    onRegenerateClick: ((AiModel?) -> Unit)? = null
+    onRegenerateClick: ((AiModel?) -> Unit)? = null,
+    onExportChatClick: (() -> Unit)? = null
 ) {
     val strings = LocalAppStrings.current
     val isUser = message.role == Role.USER
@@ -2242,25 +2285,27 @@ fun ChatMessageBubble(
                     }
                 } else {
                     val mainText = if (tokenIndex != -1) message.text.substring(0, tokenIndex) else message.text
-                    MarkdownText(
-                        text = mainText,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        color = contentColor
+                    MessageTextWithOptionalAttachedImages(
+                        message = message,
+                        mainText = mainText,
+                        contentColor = contentColor
                     )
                 }
             } else {
                 val mainText = if (tokenIndex != -1) message.text.substring(0, tokenIndex) else message.text
-                MarkdownText(
-                    text = mainText,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    color = contentColor
+                MessageTextWithOptionalAttachedImages(
+                    message = message,
+                    mainText = mainText,
+                    contentColor = contentColor
                 )
             }
         }
 
         if (isUser) {
             Row(
-                modifier = Modifier.padding(top = 4.dp, end = 4.dp),
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(top = 4.dp, end = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2305,6 +2350,21 @@ fun ChatMessageBubble(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                if (onExportChatClick != null) {
+                    TextButton(
+                        onClick = onExportChatClick,
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier
+                            .height(28.dp)
+                            .testTag("export_chat_message_button")
+                    ) {
+                        Text(
+                            text = strings.exportChat,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         } else {
@@ -6005,16 +6065,21 @@ fun SocialDistributionDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Direct System Intent Share Button
+                    val shareFooter = LocalAppStrings.current.shareBrandingFooter
                     Button(
                         onClick = {
-                            val finalText = if (generatedCopy.isNotBlank()) {
+                            val baseText = if (generatedCopy.isNotBlank()) {
                                 "$generatedCopy\n\nVideo URL: ${videoItem.videoUrl}"
                             } else {
                                 "Look at my new video created with Eddie AI Video Studio!\nPrompt: ${videoItem.prompt}\nWatch: ${videoItem.videoUrl}"
                             }
+                            val finalText = com.example.ui.i18n.formatTextWithProfEddieBranding(
+                                rawText = baseText,
+                                brandingFooter = shareFooter
+                            )
                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Publish to Socials")
+                                putExtra(Intent.EXTRA_SUBJECT, "Prof Eddie — Publish to Socials")
                                 putExtra(Intent.EXTRA_TEXT, finalText)
                             }
                             context.startActivity(Intent.createChooser(shareIntent, "Publish via Native Share Sheet"))

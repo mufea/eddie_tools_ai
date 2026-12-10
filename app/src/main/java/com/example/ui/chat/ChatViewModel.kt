@@ -595,6 +595,73 @@ class ChatViewModel(
     private var videosCollectionJob: Job? = null
     private var musicCollectionJob: Job? = null
 
+    private fun getMessageImagePaths(messageId: String): List<String> {
+        return try {
+            val prefs = AppContextProvider.context.getSharedPreferences("eddie_msg_images", Context.MODE_PRIVATE)
+            val raw = prefs.getString(messageId, null) ?: return emptyList()
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val path = arr.optString(i)
+                    if (path.isNotBlank() && java.io.File(path).exists()) {
+                        add(path)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private suspend fun saveMessageImages(
+        messageId: String,
+        bitmaps: List<android.graphics.Bitmap>
+    ): List<String> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (bitmaps.isEmpty()) return@withContext emptyList()
+        try {
+            val dir = java.io.File(AppContextProvider.context.filesDir, "chat_msg_images")
+            if (!dir.exists()) dir.mkdirs()
+            val paths = bitmaps.take(4).mapIndexedNotNull { idx, bmp ->
+                try {
+                    val outFile = java.io.File(dir, "${messageId}_$idx.jpg")
+                    java.io.FileOutputStream(outFile).use { fos ->
+                        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, fos)
+                    }
+                    outFile.absolutePath
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (paths.isNotEmpty()) {
+                val arr = JSONArray(paths)
+                AppContextProvider.context
+                    .getSharedPreferences("eddie_msg_images", Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(messageId, arr.toString())
+                    .apply()
+            }
+            paths
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private suspend fun loadBitmapsFromPaths(
+        paths: List<String>
+    ): List<android.graphics.Bitmap> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        paths.mapNotNull { path ->
+            try {
+                if (java.io.File(path).exists()) {
+                    android.graphics.BitmapFactory.decodeFile(path)
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
     private fun getActiveKeysMap(): Map<String, String> = emptyMap()
 
     private fun getActiveUrlsMap(): Map<String, String> {
@@ -1115,7 +1182,8 @@ class ChatViewModel(
                                     role = if (entity.role == "USER") Role.USER else Role.MODEL,
                                     text = entity.text,
                                     isBookmarked = entity.isBookmarked,
-                                    timestamp = entity.timestamp
+                                    timestamp = entity.timestamp,
+                                    localImagePaths = getMessageImagePaths(entity.id)
                                 )
                             }
                             _uiState.update { state ->
@@ -2512,7 +2580,10 @@ class ChatViewModel(
                 // Capture conversation history strictly before this user message so newPrompt is not duplicated
                 val priorMessages = _uiState.value.messages.filterNot { it.id == userItemMessageId }
 
-                // 2. Insert user's query
+                // 2. Persist attached images (if any) then insert user's query
+                if (attachedImages.isNotEmpty()) {
+                    saveMessageImages(userItemMessageId, attachedImages.map { it.bitmap })
+                }
                 val userMsgTs = System.currentTimeMillis()
                 chatDao.insertMessage(ChatMessageEntity(
                     id = userItemMessageId,
@@ -2582,10 +2653,16 @@ class ChatViewModel(
                     firestoreSync?.deleteMessagesByIds(idsToDelete)
                 }
 
+                val replayedBitmaps = if (userMsg.localImagePaths.isNotEmpty()) {
+                    loadBitmapsFromPaths(userMsg.localImagePaths)
+                } else {
+                    emptyList()
+                }
                 executeTextChatTurn(
                     sessionId = sessionId,
                     prompt = replayPrompt,
-                    conversationHistory = historyBeforeUser
+                    conversationHistory = historyBeforeUser,
+                    attachedBitmaps = replayedBitmaps
                 )
             } catch (e: Exception) {
                 handleChatTurnError(sessionId, e)
@@ -2611,14 +2688,23 @@ class ChatViewModel(
             emptyList()
         }
 
+        val existingPrefix = originalMsg.text.trim().let { raw ->
+            if ((raw.startsWith("[Image:") || raw.startsWith("[Images (")) && raw.contains("\n")) {
+                raw.substringBefore("\n").trim()
+            } else {
+                null
+            }
+        }
+        val storedUpdatedText = if (existingPrefix != null) "$existingPrefix\n$cleanNewPrompt" else cleanNewPrompt
+
         viewModelScope.launch {
             try {
-                chatDao.updateMessageText(userMessageId, cleanNewPrompt)
+                chatDao.updateMessageText(userMessageId, storedUpdatedText)
                 firestoreSync?.upsertMessage(
                     messageId = userMessageId,
                     sessionId = sessionId,
                     role = "USER",
-                    text = cleanNewPrompt,
+                    text = storedUpdatedText,
                     bookmarked = originalMsg.isBookmarked,
                     clientTimestamp = originalMsg.timestamp
                 )
@@ -2628,10 +2714,16 @@ class ChatViewModel(
                     firestoreSync?.deleteMessagesByIds(idsToDelete)
                 }
 
+                val replayedBitmaps = if (originalMsg.localImagePaths.isNotEmpty()) {
+                    loadBitmapsFromPaths(originalMsg.localImagePaths)
+                } else {
+                    emptyList()
+                }
                 executeTextChatTurn(
                     sessionId = sessionId,
                     prompt = cleanNewPrompt,
-                    conversationHistory = historyBeforeUser
+                    conversationHistory = historyBeforeUser,
+                    attachedBitmaps = replayedBitmaps
                 )
             } catch (e: Exception) {
                 handleChatTurnError(sessionId, e)

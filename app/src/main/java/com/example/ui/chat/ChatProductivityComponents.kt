@@ -3,26 +3,36 @@ package com.example.ui.chat
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
 import com.example.data.ChatExportFormat
 import com.example.data.ChatExportHelper
 import com.example.data.ChatMessage
@@ -30,6 +40,7 @@ import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LocalAppLanguage
 import com.example.ui.i18n.LocalAppStrings
 import kotlinx.coroutines.launch
+import java.io.File
 
 data class PromptTemplateItem(
     val id: String,
@@ -560,4 +571,160 @@ fun ExportChatDialog(
         }
     )
 }
+
+@Composable
+fun MessageTextWithOptionalAttachedImages(
+    message: ChatMessage,
+    mainText: String,
+    contentColor: Color
+) {
+    val existingPaths = remember(message.localImagePaths) {
+        message.localImagePaths.filter { it.isNotBlank() && File(it).exists() }
+    }
+    if (existingPaths.isEmpty()) {
+        MarkdownText(
+            text = mainText,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            color = contentColor
+        )
+        return
+    }
+
+    var zoomedImagePath by remember { mutableStateOf<String?>(null) }
+    val cleanBodyText = remember(mainText) {
+        val trimmed = mainText.trim()
+        if ((trimmed.startsWith("[Image:") || trimmed.startsWith("[Images (")) && trimmed.contains("\n")) {
+            trimmed.substringAfter("\n").trim()
+        } else {
+            trimmed
+        }
+    }
+
+    Column(
+        modifier = Modifier.padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (existingPaths.size == 1) {
+            val singlePath = existingPaths.first()
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 220.dp)
+                    .heightIn(max = 200.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f))
+                    .clickable { zoomedImagePath = singlePath }
+                    .testTag("message_attached_image_0")
+            ) {
+                AsyncImage(
+                    model = File(singlePath),
+                    contentDescription = "Attached image 1",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        } else {
+            val rows = remember(existingPaths) { existingPaths.chunked(2) }
+            Column(
+                modifier = Modifier.widthIn(max = 240.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                rows.forEachIndexed { rowIndex, rowPaths ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        rowPaths.forEachIndexed { colIndex, path ->
+                            val globalIdx = rowIndex * 2 + colIndex
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.25f))
+                                    .clickable { zoomedImagePath = path }
+                                    .testTag("message_attached_image_$globalIdx")
+                            ) {
+                                AsyncImage(
+                                    model = File(path),
+                                    contentDescription = "Attached image ${globalIdx + 1}",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color.Black.copy(alpha = 0.6f),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(4.dp)
+                                ) {
+                                    Text(
+                                        text = "${globalIdx + 1}",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (rowPaths.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (cleanBodyText.isNotBlank()) {
+            MarkdownText(
+                text = cleanBodyText,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                color = contentColor
+            )
+        }
+    }
+
+    zoomedImagePath?.let { path ->
+        val strings = LocalAppStrings.current
+        Dialog(
+            onDismissRequest = { zoomedImagePath = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.92f))
+                    .clickable { zoomedImagePath = null }
+            ) {
+                AsyncImage(
+                    model = File(path),
+                    contentDescription = "Zoomed attached image",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                )
+                IconButton(
+                    onClick = { zoomedImagePath = null },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(12.dp)
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.6f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = strings.close,
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
 

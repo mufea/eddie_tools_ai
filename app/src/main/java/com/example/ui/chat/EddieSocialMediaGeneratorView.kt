@@ -80,6 +80,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LocalAppLanguage
+import com.example.ui.i18n.LocalAppStrings
+import com.example.ui.i18n.formatTextWithProfEddieBranding
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -105,6 +107,7 @@ fun EddieSocialMediaGeneratorView(
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     val appLanguage = LocalAppLanguage.current
+    val strings = LocalAppStrings.current
     val isIndonesian = appLanguage == AppLanguage.INDONESIAN
 
     var ideaInput by remember { mutableStateOf(uiState.socialIdea) }
@@ -174,10 +177,11 @@ fun EddieSocialMediaGeneratorView(
     fun shareContent(platformName: String, text: String) {
         if (text.isBlank()) return
         try {
+            val brandedText = formatTextWithProfEddieBranding(text, strings.shareBrandingFooter)
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "$platformName Draft")
-                putExtra(Intent.EXTRA_TEXT, text)
+                putExtra(Intent.EXTRA_SUBJECT, "$platformName Draft · Prof Eddie")
+                putExtra(Intent.EXTRA_TEXT, brandedText)
             }
             val shareIntent = Intent.createChooser(sendIntent, "Share $platformName Draft")
             context.startActivity(shareIntent)

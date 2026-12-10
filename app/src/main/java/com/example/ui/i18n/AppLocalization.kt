@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import java.util.Locale
 
@@ -118,290 +119,311 @@ enum class AppLanguage(
     }
 }
 
-data class AppStrings(
+@Immutable
+interface AppStrings {
     // Common
-    val close: String,
-    val cancel: String,
-    val save: String,
-    val done: String,
-    val add: String,
-    val delete: String,
-    val copy: String,
-    val share: String,
-    val read: String,
-    val stop: String,
-    val saveAction: String,
-    val savedAction: String,
-    val download: String,
-    val clear: String,
-    val search: String,
-    val all: String,
-    val selected: String,
-    val copiedToast: String,
-    val ttsNotReadyToast: String,
-    val sttNotSupportedToast: String,
-    val speakNowPrompt: String,
+    val close: String
+    val cancel: String
+    val save: String
+    val done: String
+    val add: String
+    val delete: String
+    val copy: String
+    val share: String
+    val read: String
+    val stop: String
+    val saveAction: String
+    val savedAction: String
+    val download: String
+    val clear: String
+    val search: String
+    val all: String
+    val selected: String
+    val copiedToast: String
+    val ttsNotReadyToast: String
+    val sttNotSupportedToast: String
+    val speakNowPrompt: String
 
     // Language Selector
-    val languageMenuLabel: String,
-    val languageSelectionTitle: String,
-    val languageSelectionSubtitle: String,
-    val rtlLabel: String,
+    val languageMenuLabel: String
+    val languageSelectionTitle: String
+    val languageSelectionSubtitle: String
+    val rtlLabel: String
 
     // Auth Screen & Dialog
-    val authWelcomeTitle: String,
-    val authWelcomeSubtitle: String,
-    val authContinueWithGoogle: String,
-    val authSigningIn: String,
-    val authBenefitPermanent: String,
-    val authBenefitSync: String,
-    val authBenefitPrivate: String,
-    val authFooterNote: String,
-    val authDialogTitle: String,
-    val authDialogSubtitle: String,
-    val authSignInCancelled: String,
+    val authWelcomeTitle: String
+    val authWelcomeSubtitle: String
+    val authContinueWithGoogle: String
+    val authSigningIn: String
+    val authBenefitPermanent: String
+    val authBenefitSync: String
+    val authBenefitPrivate: String
+    val authFooterNote: String
+    val authDialogTitle: String
+    val authDialogSubtitle: String
+    val authSignInCancelled: String
 
     // Top Bar & Tabs
-    val profEddie: String,
-    val imageStudio: String,
-    val videoStudio: String,
-    val sidebarTextGenStudio: String,
-    val sidebarImageGenStudio: String,
-    val sidebarVideoGenStudio: String,
-    val musicStudio: String,
-    val voiceAssistant: String,
-    val voiceMode: String,
-    val codeStudio: String,
-    val exploreAiLabs: String,
-    val visionAnalyzer: String,
-    val docPdfSummary: String,
-    val docPdfShort: String,
-    val mathScienceSolver: String,
-    val mathScienceShort: String,
-    val deepWebResearcher: String,
-    val webResearcherShort: String,
-    val copywriterTextGen: String,
-    val copywriterShort: String,
-    val socialStudio: String,
-    val tokenHistory: String,
-    val tabBackToChatSuffix: String,
-    val aiModelsCost: String,
-    val addNewAiModel: String,
-    val deleteAllModels: String,
-    val newConversationStarted: String,
+    val profEddie: String
+    val imageStudio: String
+    val videoStudio: String
+    val sidebarTextGenStudio: String
+    val sidebarImageGenStudio: String
+    val sidebarVideoGenStudio: String
+    val musicStudio: String
+    val voiceAssistant: String
+    val voiceMode: String
+    val codeStudio: String
+    val exploreAiLabs: String
+    val visionAnalyzer: String
+    val docPdfSummary: String
+    val docPdfShort: String
+    val mathScienceSolver: String
+    val mathScienceShort: String
+    val deepWebResearcher: String
+    val webResearcherShort: String
+    val copywriterTextGen: String
+    val copywriterShort: String
+    val socialStudio: String
+    val tokenHistory: String
+    val tabBackToChatSuffix: String
+    val aiModelsCost: String
+    val addNewAiModel: String
+    val deleteAllModels: String
+    val newConversationStarted: String
 
     // Sidebar
-    val tokensUnit: String,
-    val chats: String,
-    val searchResults: String,
-    val noConversationsYet: String,
-    val noMatchingChats: String,
-    val pageLabel: String,
-    val itemsPerPageLabel: String,
-    val topUp: String,
-    val skin: String,
-    val memory: String,
-    val savedTab: String,
-    val signInSignUp: String,
-    val tapToSignIn: String,
-    val spentLabel: String,
-    val customInstructions: String,
-    val topUpToken: String,
-    val managePremium: String,
-    val subscribePremium: String,
-    val cancelSubscription: String,
-    val agenticGuide: String,
-    val helpAndInfo: String,
-    val signOut: String,
+    val tokensUnit: String
+    val chats: String
+    val searchResults: String
+    val noConversationsYet: String
+    val noMatchingChats: String
+    val pageLabel: String
+    val itemsPerPageLabel: String
+    val topUp: String
+    val skin: String
+    val memory: String
+    val savedTab: String
+    val signInSignUp: String
+    val tapToSignIn: String
+    val spentLabel: String
+    val customInstructions: String
+    val topUpToken: String
+    val managePremium: String
+    val subscribePremium: String
+    val cancelSubscription: String
+    val agenticGuide: String
+    val helpAndInfo: String
+    val signOut: String
 
     // Empty State & Composer
-    val agenticQuickActions: String,
-    val draftEmail: String,
-    val whatsApp: String,
-    val createImage: String,
-    val writeOrEdit: String,
-    val codeAndSolve: String,
-    val askAboutImage: String,
-    val askAboutFile: String,
-    val describeImage: String,
-    val searchTheWeb: String,
-    val askProfEddie: String,
-    val imageReadyForEddie: String,
-    val fileAttached: String,
-    val readingFile: String,
-    val fileReadFailed: String,
-    val addAttachment: String,
-    val camera: String,
-    val gallery: String,
-    val files: String,
-    val imageEngine: String,
-    val searchingGoogleRealtime: String,
-    val readingWebsiteContent: String,
-    val actionAutomationTitle: String,
-    val openEmailDraft: String,
-    val sendToWhatsApp: String,
-    val messageSavedBookmark: String,
-    val messageRemovedBookmark: String,
-    val subscriptionCanceledToast: String,
+    val agenticQuickActions: String
+    val draftEmail: String
+    val whatsApp: String
+    val createImage: String
+    val writeOrEdit: String
+    val codeAndSolve: String
+    val askAboutImage: String
+    val askAboutImages: String
+    val attachedPhotosCountFormat: String
+    val addMorePhotos: String
+    val maxFourPhotosHint: String
+    val galleryMulti: String
+    val askAboutFile: String
+    val describeImage: String
+    val searchTheWeb: String
+    val askProfEddie: String
+    val imageReadyForEddie: String
+    val fileAttached: String
+    val readingFile: String
+    val fileReadFailed: String
+    val addAttachment: String
+    val camera: String
+    val gallery: String
+    val files: String
+    val imageEngine: String
+    val searchingGoogleRealtime: String
+    val readingWebsiteContent: String
+    val actionAutomationTitle: String
+    val openEmailDraft: String
+    val sendToWhatsApp: String
+    val messageSavedBookmark: String
+    val messageRemovedBookmark: String
+    val subscriptionCanceledToast: String
 
     // Dialogs (Instructions, Memory, Help, Bookmarks, Add Model, Theme)
-    val customizeInstructionsTitle: String,
-    val customizeInstructionsDesc: String,
-    val enterInstructionsPlaceholder: String,
-    val smartMemoryTitle: String,
-    val smartMemoryDesc: String,
-    val addNewMemory: String,
-    val categoryLabel: String,
-    val memoryContentLabel: String,
-    val saveMemoryBtn: String,
-    val noSavedMemories: String,
-    val helpAndInfoTitle: String,
-    val helpSubtitle: String,
-    val savedBookmarksTitle: String,
-    val noBookmarksYet: String,
-    val noBookmarksHint: String,
-    val bookmarkLabel: String,
-    val addModelDesc: String,
-    val displayNameOptional: String,
-    val modelIdRequired: String,
-    val providerLabel: String,
-    val modelIdEmptyError: String,
-    val themeSelectionTitle: String,
-    val themeSelectionSubtitle: String,
-    val darkLabel: String,
-    val lightLabel: String,
+    val customizeInstructionsTitle: String
+    val customizeInstructionsDesc: String
+    val enterInstructionsPlaceholder: String
+    val smartMemoryTitle: String
+    val smartMemoryDesc: String
+    val addNewMemory: String
+    val categoryLabel: String
+    val memoryContentLabel: String
+    val saveMemoryBtn: String
+    val noSavedMemories: String
+    val helpAndInfoTitle: String
+    val helpSubtitle: String
+    val savedBookmarksTitle: String
+    val noBookmarksYet: String
+    val noBookmarksHint: String
+    val bookmarkLabel: String
+    val addModelDesc: String
+    val displayNameOptional: String
+    val modelIdRequired: String
+    val providerLabel: String
+    val modelIdEmptyError: String
+    val themeSelectionTitle: String
+    val themeSelectionSubtitle: String
+    val darkLabel: String
+    val lightLabel: String
 
     // Voice Assistant
-    val voiceAssistantTitle: String,
-    val voiceAssistantSubtitle: String,
-    val voiceProviderLabel: String,
-    val voiceModelLabel: String,
-    val voiceTranscriptTitle: String,
-    val stopVoice: String,
-    val voiceEmptyHint: String,
-    val voiceAnalyzing: String,
-    val connectStartSpeaking: String,
+    val voiceAssistantTitle: String
+    val voiceAssistantSubtitle: String
+    val voiceProviderLabel: String
+    val voiceModelLabel: String
+    val voiceTranscriptTitle: String
+    val stopVoice: String
+    val voiceEmptyHint: String
+    val voiceAnalyzing: String
+    val connectStartSpeaking: String
 
     // Token Usage History
-    val tokenUsageSummary: String,
-    val totalTokensConsumed: String,
-    val availableBalance: String,
-    val textModelsLabel: String,
-    val multimediaAiLabel: String,
-    val totalTransactionsLabel: String,
-    val searchLogsPlaceholder: String,
-    val noUsageRecordsTitle: String,
-    val noUsageRecordsEmpty: String,
-    val noUsageRecordsFiltered: String,
-    val clearTokenHistoryTitle: String,
-    val clearTokenHistoryDesc: String,
-    val clearAll: String,
-    val filterAll: String,
-    val filterTextGen: String,
-    val filterImageGen: String,
-    val filterVideoGen: String,
-    val filterMusicGen: String,
+    val tokenUsageSummary: String
+    val totalTokensConsumed: String
+    val availableBalance: String
+    val textModelsLabel: String
+    val multimediaAiLabel: String
+    val totalTransactionsLabel: String
+    val searchLogsPlaceholder: String
+    val noUsageRecordsTitle: String
+    val noUsageRecordsEmpty: String
+    val noUsageRecordsFiltered: String
+    val clearTokenHistoryTitle: String
+    val clearTokenHistoryDesc: String
+    val clearAll: String
+    val filterAll: String
+    val filterTextGen: String
+    val filterImageGen: String
+    val filterVideoGen: String
+    val filterMusicGen: String
 
     // Subscription & Top-Up
-    val eddiePremiumTitle: String,
-    val proAccessSubtitle: String,
-    val activeSubscriptionStatus: String,
-    val additionalTokenTopUp: String,
-    val cancelSubscriptionDowngrade: String,
-    val selectSubscriptionPlan: String,
-    val paymentMethodTitle: String,
-    val signInToProceed: String,
-    val topUpTokenTitle: String,
-    val currentTokenBalance: String,
-    val notSignedInGuest: String,
-    val selectTopUpPackage: String,
-    val signInToTopUp: String,
-    val sandboxCheckoutSubtitleFormat: String,
-    val refreshPackagesDesc: String,
-    val paymentCardDebit: String,
-    val sandboxCheckoutConsoleTitle: String,
-    val tokenTopUpConsoleHeader: String,
-    val topUpAuthRequiredMsg: String,
-    val topUpConsoleReadyFormat: String,
-    val simulateTopUpFormat: String,
-    val topUpProcessingLabel: String,
-    val topUpSuccessToastFormat: String,
-    val topUpSandboxFooter: String,
-    val topUpLogInitiatingFormat: String,
-    val topUpLogConnecting: String,
-    val topUpLogSubmittingFormat: String,
-    val topUpLogVerified: String,
-    val topUpLogSettledFormat: String,
-    val packStarterName: String,
-    val packPlusName: String,
-    val packProName: String,
-    val packUltraName: String,
-    val packEnterpriseName: String,
-    val packStarterDesc: String,
-    val packPlusDesc: String,
-    val packProDesc: String,
-    val packUltraDesc: String,
-    val packEnterpriseDesc: String,
-    val badgePopular: String,
-    val badgeBestValue: String,
-    val badgeMaxSaver: String,
+    val eddiePremiumTitle: String
+    val proAccessSubtitle: String
+    val activeSubscriptionStatus: String
+    val additionalTokenTopUp: String
+    val cancelSubscriptionDowngrade: String
+    val selectSubscriptionPlan: String
+    val paymentMethodTitle: String
+    val signInToProceed: String
+    val topUpTokenTitle: String
+    val currentTokenBalance: String
+    val notSignedInGuest: String
+    val selectTopUpPackage: String
+    val signInToTopUp: String
+    val sandboxCheckoutSubtitleFormat: String
+    val refreshPackagesDesc: String
+    val paymentCardDebit: String
+    val sandboxCheckoutConsoleTitle: String
+    val tokenTopUpConsoleHeader: String
+    val topUpAuthRequiredMsg: String
+    val topUpConsoleReadyFormat: String
+    val simulateTopUpFormat: String
+    val topUpProcessingLabel: String
+    val topUpSuccessToastFormat: String
+    val topUpSandboxFooter: String
+    val topUpLogInitiatingFormat: String
+    val topUpLogConnecting: String
+    val topUpLogSubmittingFormat: String
+    val topUpLogVerified: String
+    val topUpLogSettledFormat: String
+    val packStarterName: String
+    val packPlusName: String
+    val packProName: String
+    val packUltraName: String
+    val packEnterpriseName: String
+    val packStarterDesc: String
+    val packPlusDesc: String
+    val packProDesc: String
+    val packUltraDesc: String
+    val packEnterpriseDesc: String
+    val badgePopular: String
+    val badgeBestValue: String
+    val badgeMaxSaver: String
 
     // Agentic Guide
-    val agenticGuideSubtitle: String,
-    val autoWebSearchTitle: String,
-    val autoWebSearchDesc: String,
-    val smartLongTermMemoryTitle: String,
-    val smartLongTermMemoryDesc: String,
-    val actionAutomationGuideTitle: String,
-    val actionAutomationGuideDesc: String,
-    val inlineCommandsTitle: String,
-    val inlineCommandsDesc: String,
-    val tryPromptPrefix: String,
+    val agenticGuideSubtitle: String
+    val autoWebSearchTitle: String
+    val autoWebSearchDesc: String
+    val smartLongTermMemoryTitle: String
+    val smartLongTermMemoryDesc: String
+    val actionAutomationGuideTitle: String
+    val actionAutomationGuideDesc: String
+    val inlineCommandsTitle: String
+    val inlineCommandsDesc: String
+    val tryPromptPrefix: String
 
     // Studios Headers / Prompts
-    val imageStudioSubtitle: String,
-    val videoStudioSubtitle: String,
-    val musicStudioSubtitle: String,
-    val generateImageBtn: String,
-    val generateVideoBtn: String,
-    val generateMusicBtn: String,
-    val renderingMasterpiece: String,
-    val synthesizingCanvas: String,
-    val aiDrawingLines: String,
-    val thinkingLabel: String,
+    val imageStudioSubtitle: String
+    val videoStudioSubtitle: String
+    val musicStudioSubtitle: String
+    val generateImageBtn: String
+    val generateVideoBtn: String
+    val generateMusicBtn: String
+    val renderingMasterpiece: String
+    val synthesizingCanvas: String
+    val aiDrawingLines: String
+    val thinkingLabel: String
 
     // Message Actions & Rich Markdown
-    val edit: String,
-    val regenerate: String,
-    val regenerateSameModel: String,
-    val regenerateSwitchModel: String,
-    val editMessageTitle: String,
-    val saveAndResend: String,
-    val copyCode: String,
-    val codeCopied: String,
-    val liveWebSearchFoundFormat: String,
-    val liveWebSearchUnavailable: String,
+    val edit: String
+    val regenerate: String
+    val regenerateSameModel: String
+    val regenerateSwitchModel: String
+    val editMessageTitle: String
+    val saveAndResend: String
+    val copyCode: String
+    val codeCopied: String
+    val liveWebSearchFoundFormat: String
+    val liveWebSearchUnavailable: String
 
     // Follow-up Chips & Prompt Templates
-    val promptTemplates: String,
-    val promptTemplatesSubtitle: String,
-    val followUpSummarize: String,
-    val followUpExample: String,
-    val followUpTranslateEn: String,
-    val followUpExplainCode: String,
-    val followUpStepByStep: String,
-    val exportChat: String,
-    val exportChatTitle: String,
-    val exportChatSubtitle: String,
-    val exportSaveDownloads: String,
-    val exportShareFile: String,
-    val exportSuccessFormat: String,
-    val pinChat: String,
-    val unpinChat: String,
+    val promptTemplates: String
+    val promptTemplatesSubtitle: String
+    val followUpSummarize: String
+    val followUpExample: String
+    val followUpTranslateEn: String
+    val followUpExplainCode: String
+    val followUpStepByStep: String
+    val exportChat: String
+    val exportChatTitle: String
+    val exportChatSubtitle: String
+    val exportSaveDownloads: String
+    val exportShareFile: String
+    val exportSuccessFormat: String
+    val pinChat: String
+    val unpinChat: String
     val messageMatchLabel: String
-)
+    val shareBrandingFooter: String
+}
 
-val LocalAppStrings = staticCompositionLocalOf { EnglishAppStrings }
+fun formatTextWithProfEddieBranding(rawText: String, brandingFooter: String): String {
+    val tokenIndex = listOf("\n\n---\n*Deducted Price:", "\n\n---\n*🪙")
+        .map { rawText.indexOf(it) }
+        .filter { it != -1 }
+        .minOrNull() ?: -1
+    val cleanText = (if (tokenIndex != -1) rawText.substring(0, tokenIndex) else rawText).trim()
+    if (cleanText.isBlank()) return "— $brandingFooter"
+    return if (cleanText.endsWith(brandingFooter)) {
+        cleanText
+    } else {
+        "$cleanText\n\n— $brandingFooter"
+    }
+}
+
+val LocalAppStrings = staticCompositionLocalOf<AppStrings> { EnglishAppStrings }
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.ENGLISH }
 
 fun stringsForLanguage(language: AppLanguage): AppStrings = when (language) {
