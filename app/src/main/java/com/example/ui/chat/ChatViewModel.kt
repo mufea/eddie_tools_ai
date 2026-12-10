@@ -6289,6 +6289,39 @@ class ChatViewModel(
         }
     }
 
+    fun loadElevenLabsVoicesByRegion(
+        languageCode: String?,
+        accent: String? = null,
+        searchQuery: String? = null
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingElevenLabsVoices = true) }
+            try {
+                val proxyRoot = _uiState.value.proxyBaseUrl.ifBlank { BackendProxyClient.DEFAULT_PROXY_ROOT }
+                val cachedOrFetchedKey = _uiState.value.elevenLabsApiKey.takeIf { it.isNotBlank() }
+                val regional = repository.fetchElevenLabsVoicesByRegion(
+                    languageCode = languageCode,
+                    accent = accent,
+                    searchQuery = searchQuery,
+                    customApiKey = cachedOrFetchedKey,
+                    customBaseUrl = proxyRoot
+                )
+                _uiState.update { state ->
+                    val merged = com.example.data.ElevenLabsTtsClient.mergeVoicesCatalog(
+                        existing = state.elevenLabsVoices.ifEmpty { com.example.data.ElevenLabsTtsCatalog.defaultVoices },
+                        incoming = regional
+                    )
+                    state.copy(
+                        elevenLabsVoices = merged,
+                        isLoadingElevenLabsVoices = false
+                    )
+                }
+            } catch (_: Exception) {
+                _uiState.update { it.copy(isLoadingElevenLabsVoices = false) }
+            }
+        }
+    }
+
     fun previewSpeechBlock(
         blockId: String,
         text: String,
@@ -6309,6 +6342,7 @@ class ChatViewModel(
                 ?.sampleGreeting
                 ?: "Hello! This is a voice preview powered by ElevenLabs."
         }
+        val matchedVoice = _uiState.value.elevenLabsVoices.firstOrNull { it.voiceId == voiceId }
         viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(ttsPreviewBlockId = blockId, ttsPreviewAudioUrl = null)
@@ -6322,7 +6356,8 @@ class ChatViewModel(
                     voiceDisplayLabel = voiceDisplayLabel,
                     languageCode = languageCode,
                     flagEmoji = flagEmoji,
-                    text = sampleText
+                    text = sampleText,
+                    publicOwnerId = matchedVoice?.publicOwnerId
                 )
                 val previewUrl = repository.generateElevenLabsTts(
                     segments = listOf(previewSegment),
@@ -6441,6 +6476,9 @@ class ChatViewModel(
                             put("languageCode", seg.languageCode)
                             put("flagEmoji", seg.flagEmoji)
                             put("text", seg.text.trim())
+                            if (!seg.publicOwnerId.isNullOrBlank()) {
+                                put("publicOwnerId", seg.publicOwnerId)
+                            }
                         })
                     }
                 }.toString()

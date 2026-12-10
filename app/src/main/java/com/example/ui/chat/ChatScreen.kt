@@ -1180,6 +1180,13 @@ fun ChatScreen(
                     uiState = uiState,
                     paddingValues = paddingValues,
                     onLoadVoices = { forceRefresh -> viewModel.loadElevenLabsVoices(forceRefresh) },
+                    onLoadVoicesByRegion = { langCode, accent, search ->
+                        viewModel.loadElevenLabsVoicesByRegion(
+                            languageCode = langCode,
+                            accent = accent,
+                            searchQuery = search
+                        )
+                    },
                     onPreviewSpeechBlock = { blockId, text, voiceId, voiceDisplayLabel, languageCode, flagEmoji, modelId, speed ->
                         viewModel.previewSpeechBlock(
                             blockId = blockId,

@@ -3500,6 +3500,27 @@ class ChatRepository {
         )
     }
 
+    suspend fun fetchElevenLabsVoicesByRegion(
+        languageCode: String?,
+        accent: String? = null,
+        searchQuery: String? = null,
+        customApiKey: String? = null,
+        customBaseUrl: String? = null
+    ): List<ElevenLabsVoicePreset> {
+        val rootProxy = BackendProxyClient.normalizeProxyRoot(customBaseUrl)
+        val resolvedKey = customApiKey?.trim()?.takeIf { it.isNotBlank() && it != "proxy_active" }
+            ?: fetchElevenLabsApiKeyFromProxy(rootProxy)
+        return ElevenLabsTtsClient.fetchSharedVoicesForCountry(
+            baseClient = client,
+            elevenLabsApiKey = resolvedKey,
+            proxyBaseUrl = rootProxy,
+            languageCode = languageCode,
+            accent = accent,
+            searchQuery = searchQuery,
+            pageSize = 24
+        )
+    }
+
     suspend fun generateElevenLabsTts(
         segments: List<VoiceoverSpeechSegmentInput>,
         modelId: String = "eleven_multilingual_v2",

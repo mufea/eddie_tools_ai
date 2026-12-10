@@ -150,6 +150,7 @@ fun EddieTtsVoiceoverView(
     uiState: ChatUiState,
     paddingValues: PaddingValues,
     onLoadVoices: (Boolean) -> Unit,
+    onLoadVoicesByRegion: (String?, String?, String?) -> Unit = { _, _, _ -> },
     onPreviewSpeechBlock: (
         blockId: String,
         text: String,
@@ -222,8 +223,28 @@ fun EddieTtsVoiceoverView(
                 voiceDisplayLabel = availableVoices.first().displayLabel,
                 languageCode = languages.first().languageCode,
                 flagEmoji = languages.first().flagEmoji,
-                text = ""
+                text = "",
+                publicOwnerId = availableVoices.first().publicOwnerId
             )
+        )
+    }
+
+    val dropdownVoices = remember(availableVoices, selectedLanguage.id) {
+        val targetLang = selectedLanguage.languageCode.lowercase()
+        val targetCountry = when (selectedLanguage.id) {
+            "en-GB" -> "United Kingdom"
+            "en-US" -> "United States"
+            else -> ""
+        }
+        availableVoices.sortedWith(
+            compareByDescending<ElevenLabsVoicePreset> { v ->
+                when {
+                    targetCountry.isNotBlank() && v.country.equals(targetCountry, ignoreCase = true) -> 3
+                    targetLang != "en" && v.languageCode.equals(targetLang, ignoreCase = true) -> 3
+                    v.country != "United States" -> 1
+                    else -> 0
+                }
+            }
         )
     }
 
@@ -639,7 +660,7 @@ fun EddieTtsVoiceoverView(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Text(
-                                                text = selectedVoice.displayLabel,
+                                                text = "${selectedVoice.countryFlag} ${selectedVoice.displayLabel}",
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
@@ -658,9 +679,25 @@ fun EddieTtsVoiceoverView(
                                     DropdownMenu(
                                         expanded = showVoiceMenu,
                                         onDismissRequest = { showVoiceMenu = false },
-                                        modifier = Modifier.heightIn(max = 360.dp)
+                                        modifier = Modifier.heightIn(max = 380.dp)
                                     ) {
-                                        availableVoices.take(14).forEach { voice ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = "Browse All Global Voices (${availableVoices.size})...",
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            },
+                                            onClick = {
+                                                showVoiceMenu = false
+                                                libraryTargetBlockId = null
+                                                showVoiceLibrarySheet = true
+                                                onLoadVoices(false)
+                                            }
+                                        )
+                                        HorizontalDivider()
+                                        dropdownVoices.take(36).forEach { voice ->
                                             val isSelected = voice.voiceId == selectedVoice.voiceId
                                             DropdownMenuItem(
                                                 text = {
@@ -669,6 +706,7 @@ fun EddieTtsVoiceoverView(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                         ) {
+                                                            Text(voice.countryFlag, fontSize = 14.sp)
                                                             Text(
                                                                 text = voice.displayLabel,
                                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
@@ -686,7 +724,7 @@ fun EddieTtsVoiceoverView(
                                                             }
                                                         }
                                                         Text(
-                                                            text = "${voice.gender} • ${voice.accent} • ${voice.useCase}",
+                                                            text = "${voice.country} • ${voice.gender} • ${voice.accent} • ${voice.useCase}",
                                                             style = MaterialTheme.typography.labelSmall,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                                         )
@@ -697,7 +735,8 @@ fun EddieTtsVoiceoverView(
                                                     if (speechBlocks.isNotEmpty()) {
                                                         speechBlocks[0] = speechBlocks[0].copy(
                                                             voiceId = voice.voiceId,
-                                                            voiceDisplayLabel = voice.displayLabel
+                                                            voiceDisplayLabel = voice.displayLabel,
+                                                            publicOwnerId = voice.publicOwnerId
                                                         )
                                                     }
                                                     showVoiceMenu = false
@@ -1180,7 +1219,8 @@ fun EddieTtsVoiceoverView(
                                         voiceDisplayLabel = nextVoice.displayLabel,
                                         languageCode = selectedLanguage.languageCode,
                                         flagEmoji = selectedLanguage.flagEmoji,
-                                        text = ""
+                                        text = "",
+                                        publicOwnerId = nextVoice.publicOwnerId
                                     )
                                 )
                             },
@@ -1229,14 +1269,15 @@ fun EddieTtsVoiceoverView(
                                 index = index,
                                 block = block,
                                 totalBlocks = speechBlocks.size,
-                                availableVoices = availableVoices,
+                                availableVoices = dropdownVoices,
                                 isPreviewLoading = isPreviewingThis,
                                 placeholderText = strings.ttsWriteSomethingHint,
                                 isDark = isDark,
                                 onSelectVoice = { v ->
                                     speechBlocks[index] = block.copy(
                                         voiceId = v.voiceId,
-                                        voiceDisplayLabel = v.displayLabel
+                                        voiceDisplayLabel = v.displayLabel,
+                                        publicOwnerId = v.publicOwnerId
                                     )
                                 },
                                 onOpenLibraryForBlock = {
@@ -1603,11 +1644,29 @@ fun EddieTtsVoiceoverView(
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var searchQuery by remember { mutableStateOf("") }
         var selectedFilter by remember { mutableStateOf("All") }
+        val countryFilters = ElevenLabsTtsCatalog.countryFilters
+        var selectedCountry by remember { mutableStateOf(countryFilters.first()) }
 
         val filterChips = listOf("All", "Male", "Female", "Conversational", "Narration", "Audiobook", "Commercial", "Social Media")
-        val filteredVoices = remember(availableVoices, searchQuery, selectedFilter) {
+        val filteredVoices = remember(availableVoices, searchQuery, selectedFilter, selectedCountry) {
             val q = searchQuery.trim()
             availableVoices.filter { v ->
+                val matchesCountry = when (selectedCountry.id) {
+                    "all" -> true
+                    "gb" -> v.country.equals("United Kingdom", ignoreCase = true) || v.accent.contains("british", ignoreCase = true)
+                    "au" -> v.country.equals("Australia", ignoreCase = true) || v.accent.contains("australian", ignoreCase = true)
+                    "ie" -> v.country.equals("Ireland", ignoreCase = true) || v.accent.contains("irish", ignoreCase = true)
+                    "us" -> v.country.equals("United States", ignoreCase = true) || v.accent.contains("american", ignoreCase = true)
+                    "es" -> v.languageCode.equals("es", ignoreCase = true) || v.country.contains("Spain", ignoreCase = true) || v.country.contains("Latin", ignoreCase = true)
+                    "br" -> v.languageCode.equals("pt", ignoreCase = true) || v.country.contains("Brazil", ignoreCase = true) || v.country.contains("Portugal", ignoreCase = true)
+                    "in" -> v.country.equals("India", ignoreCase = true) || v.languageCode.equals("hi", ignoreCase = true) || v.accent.contains("indian", ignoreCase = true)
+                    else -> {
+                        val langMatch = !selectedCountry.languageCode.isNullOrBlank() &&
+                            v.languageCode.equals(selectedCountry.languageCode, ignoreCase = true)
+                        val countryMatch = v.country.contains(selectedCountry.label, ignoreCase = true)
+                        langMatch || countryMatch
+                    }
+                }
                 val matchesFilter = when (selectedFilter) {
                     "All" -> true
                     "Male", "Female" -> v.gender.equals(selectedFilter, ignoreCase = true)
@@ -1618,8 +1677,9 @@ fun EddieTtsVoiceoverView(
                     v.name.contains(q, ignoreCase = true) ||
                     v.tagline.contains(q, ignoreCase = true) ||
                     v.accent.contains(q, ignoreCase = true) ||
+                    v.country.contains(q, ignoreCase = true) ||
                     v.useCase.contains(q, ignoreCase = true)
-                matchesFilter && matchesQuery
+                matchesCountry && matchesFilter && matchesQuery
             }
         }
 
@@ -1631,10 +1691,10 @@ fun EddieTtsVoiceoverView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 380.dp, max = 640.dp)
+                    .heightIn(min = 420.dp, max = 680.dp)
                     .padding(horizontal = 16.dp)
                     .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1643,17 +1703,27 @@ fun EddieTtsVoiceoverView(
                 ) {
                     Column {
                         Text(
-                            text = "ElevenLabs Voice Library",
+                            text = "ElevenLabs Global Voice Library",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${availableVoices.size} curated & synced studio voices",
+                            text = "${filteredVoices.size} of ${availableVoices.size} international & studio voices",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IconButton(onClick = { onLoadVoices(true) }) {
+                    IconButton(onClick = {
+                        if (selectedCountry.id == "all") {
+                            onLoadVoices(true)
+                        } else {
+                            onLoadVoicesByRegion(
+                                selectedCountry.languageCode,
+                                selectedCountry.accentFilter,
+                                searchQuery.trim().ifBlank { null }
+                            )
+                        }
+                    }) {
                         if (uiState.isLoadingElevenLabsVoices) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
@@ -1669,7 +1739,7 @@ fun EddieTtsVoiceoverView(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search name, accent, or style...") },
+                    placeholder = { Text("Search name, country, accent, or style...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -1683,6 +1753,37 @@ fun EddieTtsVoiceoverView(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // Country / Region filter chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    countryFilters.forEach { country ->
+                        FilterChip(
+                            selected = selectedCountry.id == country.id,
+                            onClick = {
+                                selectedCountry = country
+                                if (country.id != "all") {
+                                    onLoadVoicesByRegion(
+                                        country.languageCode,
+                                        country.accentFilter,
+                                        searchQuery.trim().ifBlank { null }
+                                    )
+                                }
+                            },
+                            label = {
+                                Text(
+                                    text = "${country.flagEmoji} ${country.label}",
+                                    fontSize = 12.sp
+                                )
+                            }
+                        )
+                    }
+                }
+
+                // Gender & Style filter chips
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1698,135 +1799,182 @@ fun EddieTtsVoiceoverView(
                     }
                 }
 
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 18.dp)
-                ) {
-                    items(filteredVoices, key = { it.voiceId }) { voice ->
-                        val activeTargetId = if (libraryTargetBlockId != null) {
-                            speechBlocks.firstOrNull { it.id == libraryTargetBlockId }?.voiceId
-                        } else {
-                            selectedVoice.voiceId
-                        }
-                        val isChosen = voice.voiceId == activeTargetId
-                        val isPreviewLoading = uiState.ttsPreviewBlockId == "lib_${voice.voiceId}"
-
-                        Surface(
-                            onClick = {
-                                if (libraryTargetBlockId != null) {
-                                    val idx = speechBlocks.indexOfFirst { it.id == libraryTargetBlockId }
-                                    if (idx >= 0) {
-                                        speechBlocks[idx] = speechBlocks[idx].copy(
-                                            voiceId = voice.voiceId,
-                                            voiceDisplayLabel = voice.displayLabel
-                                        )
-                                    }
-                                } else {
-                                    selectedVoice = voice
-                                    if (speechBlocks.isNotEmpty()) {
-                                        speechBlocks[0] = speechBlocks[0].copy(
-                                            voiceId = voice.voiceId,
-                                            voiceDisplayLabel = voice.displayLabel
-                                        )
-                                    }
-                                }
-                                showVoiceLibrarySheet = false
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isChosen) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-                            },
-                            border = BorderStroke(
-                                width = if (isChosen) 1.5.dp else 1.dp,
-                                color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                if (filteredVoices.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Surface(
+                            Text(
+                                text = if (uiState.isLoadingElevenLabsVoices) {
+                                    "Fetching ${selectedCountry.flagEmoji} ${selectedCountry.label} voices from ElevenLabs..."
+                                } else {
+                                    "No voices match ${selectedCountry.flagEmoji} ${selectedCountry.label} with current filters."
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            if (!uiState.isLoadingElevenLabsVoices && selectedCountry.id != "all") {
+                                OutlinedButton(
                                     onClick = {
-                                        if (!voice.previewUrl.isNullOrBlank()) {
-                                            playAudioUri("preview_lib_${voice.voiceId}", voice.previewUrl)
-                                        } else {
-                                            onPreviewSpeechBlock(
-                                                "lib_${voice.voiceId}",
-                                                selectedLanguage.sampleGreeting,
-                                                voice.voiceId,
-                                                voice.displayLabel,
-                                                selectedLanguage.languageCode,
-                                                selectedLanguage.flagEmoji,
-                                                selectedModel.modelId,
-                                                selectedPace.speed
+                                        onLoadVoicesByRegion(
+                                            selectedCountry.languageCode,
+                                            selectedCountry.accentFilter,
+                                            searchQuery.trim().ifBlank { null }
+                                        )
+                                    }
+                                ) {
+                                    Text("Load ${selectedCountry.label} Talents")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 18.dp)
+                    ) {
+                        items(filteredVoices, key = { it.voiceId }) { voice ->
+                            val activeTargetId = if (libraryTargetBlockId != null) {
+                                speechBlocks.firstOrNull { it.id == libraryTargetBlockId }?.voiceId
+                            } else {
+                                selectedVoice.voiceId
+                            }
+                            val isChosen = voice.voiceId == activeTargetId
+                            val isPreviewLoading = uiState.ttsPreviewBlockId == "lib_${voice.voiceId}"
+
+                            Surface(
+                                onClick = {
+                                    if (libraryTargetBlockId != null) {
+                                        val idx = speechBlocks.indexOfFirst { it.id == libraryTargetBlockId }
+                                        if (idx >= 0) {
+                                            speechBlocks[idx] = speechBlocks[idx].copy(
+                                                voiceId = voice.voiceId,
+                                                voiceDisplayLabel = voice.displayLabel,
+                                                publicOwnerId = voice.publicOwnerId
                                             )
                                         }
-                                    },
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        if (isPreviewLoading) {
-                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                        } else {
-                                            TtsSpeakerWaveIcon(
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                size = 18.dp
+                                    } else {
+                                        selectedVoice = voice
+                                        if (speechBlocks.isNotEmpty()) {
+                                            speechBlocks[0] = speechBlocks[0].copy(
+                                                voiceId = voice.voiceId,
+                                                voiceDisplayLabel = voice.displayLabel,
+                                                publicOwnerId = voice.publicOwnerId
                                             )
                                         }
                                     }
-                                }
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    showVoiceLibrarySheet = false
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isChosen) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                                },
+                                border = BorderStroke(
+                                    width = if (isChosen) 1.5.dp else 1.dp,
+                                    color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Surface(
+                                        onClick = {
+                                            if (!voice.previewUrl.isNullOrBlank()) {
+                                                playAudioUri("preview_lib_${voice.voiceId}", voice.previewUrl)
+                                            } else {
+                                                onPreviewSpeechBlock(
+                                                    "lib_${voice.voiceId}",
+                                                    selectedLanguage.sampleGreeting,
+                                                    voice.voiceId,
+                                                    voice.displayLabel,
+                                                    selectedLanguage.languageCode,
+                                                    selectedLanguage.flagEmoji,
+                                                    selectedModel.modelId,
+                                                    selectedPace.speed
+                                                )
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                        modifier = Modifier.size(40.dp)
                                     ) {
-                                        Text(
-                                            text = voice.name,
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.secondaryContainer,
-                                            shape = RoundedCornerShape(6.dp)
+                                        Box(contentAlignment = Alignment.Center) {
+                                            if (isPreviewLoading) {
+                                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                            } else {
+                                                TtsSpeakerWaveIcon(
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    size = 18.dp
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
                                             Text(
-                                                text = voice.useCase,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                text = voice.countryFlag,
+                                                fontSize = 15.sp
+                                            )
+                                            Text(
+                                                text = voice.name,
+                                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = voice.useCase,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        if (voice.tagline.isNotBlank()) {
+                                            Text(
+                                                text = voice.tagline,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                    }
-                                    if (voice.tagline.isNotBlank()) {
                                         Text(
-                                            text = voice.tagline,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            text = "${voice.country} • ${voice.gender} • ${voice.accent} • ${voice.age}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                                         )
                                     }
-                                    Text(
-                                        text = "${voice.gender} • ${voice.accent} • ${voice.age}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                                    )
-                                }
 
-                                if (isChosen) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = "Selected voice",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                                    if (isChosen) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "Selected voice",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1985,12 +2133,12 @@ private fun SpeechBlockCard(
                         }
                     )
                     HorizontalDivider()
-                    availableVoices.take(12).forEach { voice ->
+                    availableVoices.take(30).forEach { voice ->
                         val selected = voice.voiceId == block.voiceId
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    text = voice.displayLabel,
+                                    text = "${voice.countryFlag} ${voice.displayLabel} (${voice.country})",
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -2417,7 +2565,8 @@ private fun parseSegmentsJson(json: String): List<VoiceoverSpeechSegmentInput> {
                         voiceDisplayLabel = obj.optString("voiceDisplayLabel", ElevenLabsTtsCatalog.defaultVoices.first().displayLabel),
                         languageCode = obj.optString("languageCode", "en"),
                         flagEmoji = obj.optString("flagEmoji", "🇺🇸"),
-                        text = obj.optString("text", "")
+                        text = obj.optString("text", ""),
+                        publicOwnerId = obj.optString("publicOwnerId").takeIf { it.isNotBlank() }
                     )
                 )
             }
