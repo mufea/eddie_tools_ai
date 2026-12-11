@@ -320,4 +320,12 @@ object SpanishAppStrings : AppStrings {
     override val aiGraphicsBrushSize = "Tamaño pincel"
     override val aiGraphicsBrushEraser = "Borrador"
     override val aiGraphicsClearMask = "Limpiar máscara"
+
+    override val composerWebBtn = "Web"
+    override val composerSpeakBtn = "Hablar"
+    override val composerSendBtn = "Enviar"
+    override val quickActionsChipLabel = "4 acciones rápidas"
+
+    override val videoEditorStudio = "Estudio Editor de Video IA"
+    override val videoEditorStudioSubtitle = "Edición por prompt, transferencia de estilo, cambio de objetos, upscale 2x/4x, quitar fondo, reencuadre y extensión IA."
 }

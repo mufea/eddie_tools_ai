@@ -4,40 +4,40 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.JetBrainsMonoFontFamily
 
@@ -45,6 +45,9 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 fun ChatGptEmptyState(
     showAgenticTooltip: Boolean,
     onDismissTooltip: () -> Unit,
+    isQuickCardsExpanded: Boolean,
+    onExpandQuickCards: () -> Unit,
+    onCollapseQuickCards: () -> Unit,
     onCreateImageClick: () -> Unit,
     onWriteOrEditClick: () -> Unit,
     onCodeAndSolveClick: () -> Unit,
@@ -54,36 +57,35 @@ fun ChatGptEmptyState(
 ) {
     val strings = LocalAppStrings.current
     val primaryGlow = MaterialTheme.colorScheme.primary
-    val tertiaryGlow = MaterialTheme.colorScheme.tertiary
+    val canvasInteractionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .then(
+                if (isQuickCardsExpanded) {
+                    Modifier.clickable(
+                        interactionSource = canvasInteractionSource,
+                        indication = null
+                    ) {
+                        onCollapseQuickCards()
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .drawBehind {
-                // Subtle ambient glow anchored behind the top-left stacked cards & composer
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            primaryGlow.copy(alpha = 0.08f),
+                            primaryGlow.copy(alpha = 0.06f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.24f, size.height * 0.84f),
+                        center = Offset(size.width * 0.22f, size.height * 0.78f),
                         radius = size.minDimension * 0.72f
                     ),
                     radius = size.minDimension * 0.72f,
-                    center = Offset(size.width * 0.24f, size.height * 0.84f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            tertiaryGlow.copy(alpha = 0.05f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.78f, size.height * 0.30f),
-                        radius = size.minDimension * 0.65f
-                    ),
-                    radius = size.minDimension * 0.65f,
-                    center = Offset(size.width * 0.78f, size.height * 0.30f)
+                    center = Offset(size.width * 0.22f, size.height * 0.78f)
                 )
             },
         contentAlignment = Alignment.BottomCenter
@@ -93,7 +95,7 @@ fun ChatGptEmptyState(
                 .fillMaxWidth()
                 .widthIn(max = 720.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 2.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Bottom
         ) {
@@ -106,10 +108,10 @@ fun ChatGptEmptyState(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
+                        .padding(bottom = 14.dp),
                     shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.68f),
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -156,102 +158,126 @@ fun ChatGptEmptyState(
                 }
             }
 
-            // 4 Quick Cards stacked neatly above the top-left of the main chat composer
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 2.dp),
-                contentAlignment = Alignment.BottomStart
+            // Collapsed single stacked pill when user hasn't entered the main chat box yet
+            AnimatedVisibility(
+                visible = !isQuickCardsExpanded,
+                enter = fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                        expandVertically(expandFrom = Alignment.Bottom),
+                exit = fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                        shrinkVertically(shrinkTowards = Alignment.Bottom)
             ) {
-                val deckMaxWidth = (maxWidth * 0.78f).coerceIn(220.dp, 292.dp)
-                Column(
-                    modifier = Modifier.width(deckMaxWidth),
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy((-10).dp)
-                ) {
-                    StackedQuickCard(
-                        label = strings.createImage,
-                        accentColor = Color(0xFF0F766E),
-                        stackIndex = 0,
-                        isFrontCard = false,
-                        widthFraction = 0.84f,
-                        horizontalOffset = 14.dp,
-                        tiltDegrees = -1.1f,
-                        onClick = onCreateImageClick,
-                        modifier = Modifier
-                            .zIndex(1f)
-                            .testTag("quick_action_create_image"),
-                        icon = { tint ->
-                            ChatGptImageGalleryIcon(
-                                tint = tint,
-                                size = 16.dp
-                            )
-                        }
-                    )
+                CollapsedQuickCardsStackPill(
+                    label = strings.quickActionsChipLabel,
+                    onClick = onExpandQuickCards,
+                    modifier = Modifier.testTag("quick_actions_collapsed_pill")
+                )
+            }
 
-                    StackedQuickCard(
+            // Expanded 4 quick action capsule pills stacked vertically above top-left of main chat box
+            AnimatedVisibility(
+                visible = isQuickCardsExpanded,
+                enter = fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                        expandVertically(
+                            expandFrom = Alignment.Bottom,
+                            animationSpec = spring(
+                                dampingRatio = 0.85f,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ),
+                exit = fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                        shrinkVertically(
+                            shrinkTowards = Alignment.Bottom,
+                            animationSpec = spring(stiffness = Spring.StiffnessMedium)
+                        )
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StackedQuickPill(
+                            label = strings.createImage,
+                            highlighted = true,
+                            onClick = onCreateImageClick,
+                            modifier = Modifier.testTag("quick_action_create_image"),
+                            icon = { tint ->
+                                ChatGptImageGalleryIcon(
+                                    tint = tint,
+                                    size = 18.dp
+                                )
+                            }
+                        )
+
+                        Surface(
+                            onClick = onCollapseQuickCards,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                            border = BorderStroke(
+                                0.75.dp,
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.24f)
+                            ),
+                            modifier = Modifier
+                                .size(36.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("quick_actions_collapse_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = strings.close,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    StackedQuickPill(
                         label = strings.writeOrEdit,
-                        accentColor = Color(0xFF4F46E5),
-                        stackIndex = 1,
-                        isFrontCard = false,
-                        widthFraction = 0.90f,
-                        horizontalOffset = 9.dp,
-                        tiltDegrees = 0.7f,
+                        highlighted = false,
                         onClick = onWriteOrEditClick,
-                        modifier = Modifier
-                            .zIndex(2f)
-                            .testTag("quick_action_write_edit"),
+                        modifier = Modifier.testTag("quick_action_write_edit"),
                         icon = { tint ->
                             ChatGptPencilEditIcon(
                                 tint = tint,
-                                size = 16.dp
+                                size = 18.dp
                             )
                         }
                     )
 
-                    StackedQuickCard(
+                    StackedQuickPill(
                         label = strings.codeAndSolve,
-                        accentColor = Color(0xFFD97706),
-                        stackIndex = 2,
-                        isFrontCard = false,
-                        widthFraction = 0.95f,
-                        horizontalOffset = 4.dp,
-                        tiltDegrees = -0.45f,
+                        highlighted = false,
                         onClick = onCodeAndSolveClick,
-                        modifier = Modifier
-                            .zIndex(3f)
-                            .testTag("quick_action_code_solve"),
+                        modifier = Modifier.testTag("quick_action_code_solve"),
                         icon = { tint ->
                             Text(
                                 text = "</>",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     color = tint
                                 )
                             )
                         }
                     )
 
-                    StackedQuickCard(
+                    StackedQuickPill(
                         label = strings.promptTemplates,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        stackIndex = 3,
-                        isFrontCard = true,
-                        widthFraction = 1.0f,
-                        horizontalOffset = 0.dp,
-                        tiltDegrees = 0f,
+                        highlighted = false,
                         onClick = onOpenTemplatesClick,
-                        modifier = Modifier
-                            .zIndex(4f)
-                            .testTag("quick_action_prompt_templates"),
+                        modifier = Modifier.testTag("quick_action_prompt_templates"),
                         icon = { tint ->
                             Text(
                                 text = "✦",
-                                style = MaterialTheme.typography.labelLarge.copy(
+                                style = MaterialTheme.typography.titleSmall.copy(
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
+                                    fontSize = 15.sp,
                                     color = tint
                                 )
                             )
@@ -264,14 +290,98 @@ fun ChatGptEmptyState(
 }
 
 @Composable
-private fun StackedQuickCard(
+private fun CollapsedQuickCardsStackPill(
     label: String,
-    accentColor: Color,
-    stackIndex: Int,
-    isFrontCard: Boolean,
-    widthFraction: Float,
-    horizontalOffset: Dp,
-    tiltDegrees: Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "collapsed_stack_press_scale"
+    )
+
+    Box(
+        modifier = Modifier
+            .padding(top = 6.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        contentAlignment = Alignment.BottomStart
+    ) {
+        // Subtle peeking back card layer to convey collapsed stack
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.42f else 0.52f),
+            border = BorderStroke(
+                0.75.dp,
+                MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.24f else 0.16f)
+            ),
+            modifier = Modifier
+                .offset(x = 8.dp, y = (-5).dp)
+                .widthIn(min = 126.dp)
+                .height(38.dp)
+        ) {}
+
+        Surface(
+            onClick = onClick,
+            interactionSource = interactionSource,
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.20f else 0.12f),
+            border = BorderStroke(
+                0.75.dp,
+                MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.36f else 0.24f)
+            ),
+            modifier = modifier
+                .wrapContentWidth()
+                .defaultMinSize(minHeight = 42.dp)
+                .minimumInteractiveComponentSize()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "✦",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StackedQuickPill(
+    label: String,
+    highlighted: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: @Composable (Color) -> Unit
@@ -285,88 +395,61 @@ private fun StackedQuickCard(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
-        label = "quick_card_press_scale"
+        label = "quick_pill_press_scale"
     )
 
-    val depthFraction = stackIndex / 3f
-    val cardColor = if (isDark) {
-        lerp(
-            MaterialTheme.colorScheme.surface,
-            MaterialTheme.colorScheme.surfaceVariant,
-            0.35f + depthFraction * 0.55f
-        )
-    } else {
-        lerp(
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-            MaterialTheme.colorScheme.surface,
-            0.30f + depthFraction * 0.70f
-        )
+    val containerColor = when {
+        highlighted -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.13f)
+        isDark -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
     }
 
-    val borderColor = lerp(
-        MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.55f else 0.48f),
-        accentColor.copy(alpha = if (isDark) 0.52f else 0.42f),
-        if (isFrontCard) 0.42f else 0.24f
-    )
+    val contentColor = when {
+        highlighted -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    val iconColor = when {
+        highlighted -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val borderStroke = if (highlighted) {
+        BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.36f else 0.22f))
+    } else {
+        BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.30f else 0.16f))
+    }
 
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(16.dp),
-        color = cardColor,
-        tonalElevation = (1 + stackIndex).dp,
-        shadowElevation = if (isDark) (2 + stackIndex).dp else (2 + stackIndex * 1.5f).dp,
-        border = BorderStroke(width = if (isFrontCard) 1.dp else 0.85.dp, color = borderColor),
+        shape = RoundedCornerShape(50),
+        color = containerColor,
+        border = borderStroke,
         modifier = modifier
-            .fillMaxWidth(widthFraction)
-            .offset(x = horizontalOffset)
+            .wrapContentWidth()
+            .defaultMinSize(minHeight = 42.dp)
+            .minimumInteractiveComponentSize()
             .graphicsLayer {
-                rotationZ = tiltDegrees
                 scaleX = scale
                 scaleY = scale
             }
-            .height(54.dp)
-            .minimumInteractiveComponentSize()
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    start = 10.dp,
-                    end = 10.dp,
-                    top = if (isFrontCard) 8.dp else 6.dp,
-                    bottom = if (isFrontCard) 8.dp else 14.dp
-                ),
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(accentColor.copy(alpha = if (isDark) 0.18f else 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                icon(accentColor)
-            }
-
+            icon(iconColor)
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (isFrontCard) FontWeight.SemiBold else FontWeight.Medium,
-                    fontSize = 12.5.sp
+                    fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = 14.sp
                 ),
-                color = MaterialTheme.colorScheme.onSurface,
+                color = contentColor,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                modifier = Modifier.size(16.dp)
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

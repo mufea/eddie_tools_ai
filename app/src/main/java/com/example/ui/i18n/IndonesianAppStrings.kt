@@ -320,4 +320,12 @@ object IndonesianAppStrings : AppStrings {
     override val aiGraphicsBrushSize = "Ukuran Kuas"
     override val aiGraphicsBrushEraser = "Penghapus"
     override val aiGraphicsClearMask = "Hapus Mask"
+
+    override val composerWebBtn = "Web"
+    override val composerSpeakBtn = "Bicara"
+    override val composerSendBtn = "Kirim"
+    override val quickActionsChipLabel = "4 Aksi Cepat"
+
+    override val videoEditorStudio = "Studio Editor Video AI"
+    override val videoEditorStudioSubtitle = "Edit video dengan prompt, transfer gaya, tukar objek, upscale 2x/4x, hapus latar, reframe & extend AI via Fal.ai + Stability AI."
 }

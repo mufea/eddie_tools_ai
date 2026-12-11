@@ -320,4 +320,12 @@ object ArabicAppStrings : AppStrings {
     override val aiGraphicsBrushSize = "حجم الفرشاة"
     override val aiGraphicsBrushEraser = "ممحاة"
     override val aiGraphicsClearMask = "مسح القناع"
+
+    override val composerWebBtn = "ويب"
+    override val composerSpeakBtn = "تحدث"
+    override val composerSendBtn = "إرسال"
+    override val quickActionsChipLabel = "4 إجراءات سريعة"
+
+    override val videoEditorStudio = "استوديو تحرير الفيديو AI"
+    override val videoEditorStudioSubtitle = "تعديل الفيديو بالأوامر، نقل الأسلوب، تبديل العناصر، تكبير 2x/4x، إزالة الخلفية وتمديد اللقطات."
 }

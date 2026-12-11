@@ -368,6 +368,17 @@ fun ChatGptSidebar(
                 )
 
                 SidebarNavRow(
+                    icon = { tint -> Icon(Icons.Default.Edit, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
+                    title = strings.videoEditorStudio,
+                    selected = activeTab == "ai_video_editor",
+                    modifier = Modifier.testTag("sidebar_nav_ai_video_editor_studio"),
+                    onClick = {
+                        onSelectTab("ai_video_editor")
+                        onCloseDrawer()
+                    }
+                )
+
+                SidebarNavRow(
                     icon = { tint -> Icon(Icons.Default.Notifications, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
                     title = strings.musicStudio,
                     selected = activeTab == "music_gen",

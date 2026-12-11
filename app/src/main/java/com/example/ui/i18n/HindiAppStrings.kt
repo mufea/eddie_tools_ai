@@ -320,4 +320,12 @@ object HindiAppStrings : AppStrings {
     override val aiGraphicsBrushSize = "ब्रश आकार"
     override val aiGraphicsBrushEraser = "इरेज़र"
     override val aiGraphicsClearMask = "मास्क साफ़ करें"
+
+    override val composerWebBtn = "वेब"
+    override val composerSpeakBtn = "बोलें"
+    override val composerSendBtn = "भेजें"
+    override val quickActionsChipLabel = "4 त्वरित क्रियाएं"
+
+    override val videoEditorStudio = "AI वीडियो एडिटर स्टूडियो"
+    override val videoEditorStudioSubtitle = "प्रॉम्प्ट वीडियो एडिट, स्टाइल ट्रांसफर, ऑब्जेक्ट स्वैप, 2x/4x अपस्केल, बैकग्राउंड रिमूव, AI रीफ़्रेम और एक्सटेंड।"
 }

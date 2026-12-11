@@ -456,6 +456,16 @@ interface AppStrings {
     val aiGraphicsBrushSize: String
     val aiGraphicsBrushEraser: String
     val aiGraphicsClearMask: String
+
+    // Redesigned Chat Composer Pills
+    val composerWebBtn: String
+    val composerSpeakBtn: String
+    val composerSendBtn: String
+    val quickActionsChipLabel: String
+
+    // Advanced AI Video Editor Studio
+    val videoEditorStudio: String
+    val videoEditorStudioSubtitle: String
 }
 
 fun formatTextWithProfEddieBranding(rawText: String, brandingFooter: String): String {

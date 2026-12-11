@@ -320,4 +320,12 @@ object MandarinAppStrings : AppStrings {
     override val aiGraphicsBrushSize = "画笔大小"
     override val aiGraphicsBrushEraser = "橡皮擦"
     override val aiGraphicsClearMask = "清除选区"
+
+    override val composerWebBtn = "联网"
+    override val composerSpeakBtn = "语音"
+    override val composerSendBtn = "发送"
+    override val quickActionsChipLabel = "4 项快捷操作"
+
+    override val videoEditorStudio = "AI 高级视频编辑工坊"
+    override val videoEditorStudioSubtitle = "支持自然语言改视频、风格迁移、主体替换、2x/4x 超清放大、去背景与智能扩画延长。"
 }

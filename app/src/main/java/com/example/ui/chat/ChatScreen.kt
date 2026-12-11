@@ -77,6 +77,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -176,9 +177,13 @@ fun ChatScreen(
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val strings = LocalAppStrings.current
     val currentLanguage = LocalAppLanguage.current
     var activeTab by remember { mutableStateOf("chat") } // Main active tab indicator
+    var isQuickCardsExpanded by remember { mutableStateOf(false) }
+    var isComposerFocused by remember { mutableStateOf(false) }
+    var wasKeyboardVisible by remember { mutableStateOf(false) }
 
     // Dialog state controllers
     var showInstructionDialog by remember { mutableStateOf(false) }
@@ -428,6 +433,12 @@ fun ChatScreen(
 
     val isKeyboardVisible = WindowInsets.isImeVisible
     LaunchedEffect(isKeyboardVisible) {
+        if (wasKeyboardVisible && !isKeyboardVisible && isComposerFocused) {
+            focusManager.clearFocus()
+            isQuickCardsExpanded = false
+        }
+        wasKeyboardVisible = isKeyboardVisible
+
         if (isKeyboardVisible && uiState.messages.isNotEmpty()) {
             val targetIndex = if (uiState.isLoading) uiState.messages.size else uiState.messages.size - 1
             if (targetIndex >= 0) {
@@ -565,6 +576,12 @@ fun ChatScreen(
                         ChatGptEmptyState(
                             showAgenticTooltip = uiState.showAgenticTooltip && inputText.isEmpty() && !isKeyboardVisible,
                             onDismissTooltip = { viewModel.dismissAgenticTooltip() },
+                            isQuickCardsExpanded = isQuickCardsExpanded,
+                            onExpandQuickCards = { isQuickCardsExpanded = true },
+                            onCollapseQuickCards = {
+                                focusManager.clearFocus()
+                                isQuickCardsExpanded = false
+                            },
                             onCreateImageClick = {
                                 viewModel.setWebSearchEnabled(false)
                                 val clean = inputText
@@ -573,17 +590,22 @@ fun ChatScreen(
                                     .removePrefix("/generate")
                                     .trim()
                                 inputText = "/draw $clean"
+                                isQuickCardsExpanded = false
                             },
                             onWriteOrEditClick = {
                                 inputText = "Write or edit: "
+                                isQuickCardsExpanded = false
                             },
                             onCodeAndSolveClick = {
                                 inputText = "Help me debug or solve: "
+                                isQuickCardsExpanded = false
                             },
                             onSelectPreset = { presetText ->
                                 inputText = presetText
+                                isQuickCardsExpanded = false
                             },
                             onOpenTemplatesClick = {
+                                isQuickCardsExpanded = false
                                 showPromptTemplatesSheet = true
                             },
                             modifier = Modifier.weight(1f)
@@ -874,6 +896,8 @@ fun ChatScreen(
                         onSend = {
                             viewModel.sendMessage(inputText)
                             inputText = ""
+                            focusManager.clearFocus()
+                            isQuickCardsExpanded = false
                         },
                         onMicClick = startSpeechToText,
                         onVoiceModeClick = { activeTab = "voice_ai" },
@@ -946,6 +970,10 @@ fun ChatScreen(
                         },
                         onOpenTemplatesClick = {
                             showPromptTemplatesSheet = true
+                        },
+                        onInputFocusChanged = { focused ->
+                            isComposerFocused = focused
+                            isQuickCardsExpanded = focused
                         }
                     )
                 }
@@ -1173,6 +1201,71 @@ fun ChatScreen(
                     onOpenSubscription = {
                         showSubscriptionDialog = true
                     },
+                    onOpenTopUp = {
+                        viewModel.fetchTopUpPackagesFromProxy()
+                        showTopUpDialog = true
+                    },
+                    onOpenAiVideoEditor = {
+                        activeTab = "ai_video_editor"
+                    },
+                    onEditWithAiVideoStudio = { video ->
+                        viewModel.openAiVideoEditorWithVideo(video.videoUrl, video.prompt)
+                        activeTab = "ai_video_editor"
+                    }
+                )
+            } else if (activeTab == "ai_video_editor") {
+                com.example.ui.video.EddieAiVideoEditorStudioView(
+                    uiState = uiState,
+                    paddingValues = paddingValues,
+                    onInspectVideo = { url -> viewModel.inspectVideoForEditor(url) },
+                    onRunAiEdit = { srcUrl, editParams, refImageUrl ->
+                        viewModel.runAiVideoEdit(
+                            sourceVideoUrl = srcUrl,
+                            params = editParams,
+                            referenceImageUrl = refImageUrl,
+                            onSubscriptionRequired = {
+                                showSubscriptionDialog = true
+                                Toast.makeText(context, "PRO AI Video Editor models require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
+                            },
+                            onTopUpRequired = {
+                                viewModel.fetchTopUpPackagesFromProxy()
+                                showTopUpDialog = true
+                                Toast.makeText(context, "Insufficient credits for this AI video edit. Please top up!", Toast.LENGTH_LONG).show()
+                            },
+                            onError = { errMsg ->
+                                Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    },
+                    onCancelEdit = { viewModel.cancelAiVideoEdit() },
+                    onPreviewStabilityFrame = { srcUrl, editParams ->
+                        viewModel.previewStabilityFrameForVideoEditor(
+                            sourceVideoUrl = srcUrl,
+                            params = editParams,
+                            onTopUpRequired = {
+                                viewModel.fetchTopUpPackagesFromProxy()
+                                showTopUpDialog = true
+                            },
+                            onError = { errMsg ->
+                                Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    },
+                    onClearPendingSource = { viewModel.clearAiVideoEditorPendingSource() },
+                    onClearLog = { viewModel.clearAiVideoEditorLog() },
+                    onSaveToHistory = { promptText, modelId, ratio, res, dur, outUrl ->
+                        viewModel.saveEditedVideo(
+                            originalId = "",
+                            prompt = promptText,
+                            style = "AI Video Editor",
+                            aspectRatio = ratio,
+                            resolution = res,
+                            duration = dur,
+                            videoUrl = outUrl,
+                            model = modelId
+                        )
+                    },
+                    onOpenSubscription = { showSubscriptionDialog = true },
                     onOpenTopUp = {
                         viewModel.fetchTopUpPackagesFromProxy()
                         showTopUpDialog = true
@@ -7265,7 +7358,9 @@ fun EddieVideoGeneratorView(
     onProviderChange: (String) -> Unit,
     onModelChange: (String) -> Unit,
     onOpenSubscription: () -> Unit = {},
-    onOpenTopUp: () -> Unit = onOpenSubscription
+    onOpenTopUp: () -> Unit = onOpenSubscription,
+    onOpenAiVideoEditor: () -> Unit = {},
+    onEditWithAiVideoStudio: (com.example.data.db.GeneratedVideoEntity) -> Unit = {}
 ) {
     val context = LocalContext.current
     val menuScope = rememberCoroutineScope()
@@ -8310,6 +8405,28 @@ fun EddieVideoGeneratorView(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onOpenAiVideoEditor,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 46.dp)
+                        .testTag("open_ai_video_editor_from_generator_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Open AI Video Editor Studio (Fal.ai + Stability AI)",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
             }
@@ -9407,7 +9524,11 @@ fun EddieVideoGeneratorView(
         EddieVideoEditorDialog(
             videoItem = item,
             onDismissRequest = { editingVideoItem = null },
-            onSaveEditedVideo = onSaveEditedVideo
+            onSaveEditedVideo = onSaveEditedVideo,
+            onOpenAiVideoEditorStudio = {
+                editingVideoItem = null
+                onEditWithAiVideoStudio(item)
+            }
         )
     }
 }
@@ -12753,7 +12874,8 @@ fun downloadAndroidMusic(
 fun EddieVideoEditorDialog(
     videoItem: com.example.data.db.GeneratedVideoEntity,
     onDismissRequest: () -> Unit,
-    onSaveEditedVideo: (String, String, String, String, String, String, String, String) -> Unit
+    onSaveEditedVideo: (String, String, String, String, String, String, String, String) -> Unit,
+    onOpenAiVideoEditorStudio: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var startTrim by remember { mutableStateOf(0f) }
@@ -12822,6 +12944,26 @@ fun EddieVideoEditorDialog(
                             color = Color.LightGray,
                             style = MaterialTheme.typography.labelSmall
                         )
+                    }
+                }
+
+                if (onOpenAiVideoEditorStudio != null) {
+                    OutlinedButton(
+                        onClick = onOpenAiVideoEditorStudio,
+                        enabled = !isSaving,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .testTag("launch_full_ai_video_editor_from_dialog")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Upgrade: Edit in AI Video Editor Studio (Fal + Stability)", fontSize = 12.sp)
                     }
                 }
 

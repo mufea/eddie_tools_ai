@@ -504,7 +504,15 @@ data class ChatUiState(
     val aiGraphicsIsLoading: Boolean = false,
     val aiGraphicsLog: String = "",
     val aiGraphicsPendingSourceUrl: String? = null,
-    val aiGraphicsPendingSourceLabel: String? = null
+    val aiGraphicsPendingSourceLabel: String? = null,
+
+    // Advanced AI Video Editor Studio state
+    val aiVideoEditorIsLoading: Boolean = false,
+    val aiVideoEditorLog: String = "",
+    val aiVideoEditorResultUrl: String? = null,
+    val aiVideoEditorStabilityFramePath: String? = null,
+    val aiVideoEditorPendingSourceUrl: String? = null,
+    val aiVideoEditorPendingSourceLabel: String? = null
 ) {
     val currentSession: ChatSession
         get() = sessions.find { it.id == currentSessionId } ?: sessions.firstOrNull() ?: ChatSession()
@@ -6951,6 +6959,226 @@ class ChatViewModel(
                     it.copy(
                         aiGraphicsIsLoading = false,
                         aiGraphicsLog = "${it.aiGraphicsLog}> Error: $safeMsg\n> 0 Credits deducted.\n"
+                    )
+                }
+                onError(safeMsg)
+            }
+        }
+    }
+
+    // ==========================================
+    // ADVANCED AI VIDEO EDITOR STUDIO (Fal.ai + Stability AI)
+    // ==========================================
+    private val falVideoEditorClient = com.example.data.FalVideoEditorClient()
+    private var aiVideoEditorJob: Job? = null
+
+    fun openAiVideoEditorWithVideo(videoUrl: String, label: String = "App Video") {
+        _uiState.update {
+            it.copy(
+                aiVideoEditorPendingSourceUrl = videoUrl,
+                aiVideoEditorPendingSourceLabel = label
+            )
+        }
+    }
+
+    fun clearAiVideoEditorPendingSource() {
+        _uiState.update {
+            it.copy(
+                aiVideoEditorPendingSourceUrl = null,
+                aiVideoEditorPendingSourceLabel = null
+            )
+        }
+    }
+
+    fun clearAiVideoEditorLog() {
+        _uiState.update { it.copy(aiVideoEditorLog = "") }
+    }
+
+    suspend fun inspectVideoForEditor(sourceUrl: String): com.example.data.VideoMetadataSnapshot {
+        return falVideoEditorClient.inspectVideoMetadata(AppContextProvider.context, sourceUrl)
+    }
+
+    fun cancelAiVideoEdit() {
+        aiVideoEditorJob?.cancel()
+        aiVideoEditorJob = null
+        _uiState.update {
+            it.copy(
+                aiVideoEditorIsLoading = false,
+                aiVideoEditorLog = "${it.aiVideoEditorLog}> [Cancelled] AI video editing job cancelled by user. 0 Credits deducted.\n"
+            )
+        }
+    }
+
+    fun previewStabilityFrameForVideoEditor(
+        sourceVideoUrl: String,
+        params: com.example.ui.video.AiVideoEditorParametersState,
+        onTopUpRequired: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (_uiState.value.aiVideoEditorIsLoading) return
+        val cost = 2.0
+        if (_uiState.value.userTokens < cost) {
+            onTopUpRequired()
+            return
+        }
+        val proxyRoot = _uiState.value.proxyBaseUrl
+        aiVideoEditorJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    aiVideoEditorIsLoading = true,
+                    aiVideoEditorLog = "${it.aiVideoEditorLog}\n=== Stability AI Keyframe Preview ===\n"
+                )
+            }
+            try {
+                val framePath = falVideoEditorClient.previewStabilityFrameAssist(
+                    sourceVideoUrl = sourceVideoUrl,
+                    params = params,
+                    proxyBaseUrl = proxyRoot,
+                    onLog = { msg ->
+                        val safe = BackendProxyClient.sanitizeForDisplay(msg, proxyRoot)
+                        _uiState.update { s -> s.copy(aiVideoEditorLog = s.aiVideoEditorLog + safe) }
+                    }
+                )
+                val nextTokens = (_uiState.value.userTokens - cost).coerceAtLeast(0.0)
+                _uiState.update {
+                    it.copy(
+                        userTokens = nextTokens,
+                        aiVideoEditorIsLoading = false,
+                        aiVideoEditorStabilityFramePath = framePath,
+                        aiVideoEditorLog = "${it.aiVideoEditorLog}> Deducted ${cost.formatTokens()} Cr for Stability AI preview frame.\n"
+                    )
+                }
+                saveTokensToPrefs(nextTokens)
+                logTokenUsage(
+                    featureType = "AI Video Editor (Stability Frame)",
+                    detail = "Model: ${params.stabilityModel}",
+                    tokenCost = cost
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val safeMsg = BackendProxyClient.sanitizeForDisplay(
+                    e.localizedMessage ?: "Stability AI preview failed.",
+                    proxyRoot
+                )
+                _uiState.update {
+                    it.copy(
+                        aiVideoEditorIsLoading = false,
+                        aiVideoEditorLog = "${it.aiVideoEditorLog}> Stability Preview Error: $safeMsg\n> 0 Credits deducted.\n"
+                    )
+                }
+                onError(safeMsg)
+            }
+        }
+    }
+
+    fun runAiVideoEdit(
+        sourceVideoUrl: String,
+        params: com.example.ui.video.AiVideoEditorParametersState,
+        referenceImageUrl: String?,
+        onSubscriptionRequired: () -> Unit,
+        onTopUpRequired: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (_uiState.value.aiVideoEditorIsLoading) return
+
+        val modelSpec = com.example.ui.video.AiVideoEditorCatalog.findModel(params.selectedMode, params.selectedModelId)
+        if (modelSpec.isPro && !_uiState.value.isSubscribed) {
+            _uiState.update {
+                it.copy(aiVideoEditorLog = "${it.aiVideoEditorLog}> [PRO Required] ${modelSpec.displayName} requires an active Eddie Pro subscription.\n")
+            }
+            onSubscriptionRequired()
+            return
+        }
+
+        val tokenCost = com.example.ui.video.AiVideoEditorPricing.estimateCredits(params)
+        if (_uiState.value.userTokens < tokenCost) {
+            _uiState.update {
+                it.copy(
+                    aiVideoEditorLog = "${it.aiVideoEditorLog}> Insufficient Credits (${tokenCost.formatTokens()} Cr required). 0 Credits deducted.\n"
+                )
+            }
+            onTopUpRequired()
+            return
+        }
+
+        val proxyRoot = _uiState.value.proxyBaseUrl
+        aiVideoEditorJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    aiVideoEditorIsLoading = true,
+                    aiVideoEditorLog = "${it.aiVideoEditorLog}\n=== AI Video Editor: ${params.selectedMode.title} ===\n> Estimated Cost: ${tokenCost.formatTokens()} Cr\n"
+                )
+            }
+            try {
+                val result = falVideoEditorClient.editVideoAsync(
+                    sourceVideoUrl = sourceVideoUrl,
+                    params = params,
+                    referenceImageUrl = referenceImageUrl,
+                    proxyBaseUrl = proxyRoot,
+                    onRequestIdReceived = { reqId ->
+                        _uiState.update { s ->
+                            s.copy(aiVideoEditorLog = "${s.aiVideoEditorLog}> Active Queue Request ID: $reqId\n")
+                        }
+                    },
+                    onLog = { msg ->
+                        val safe = BackendProxyClient.sanitizeForDisplay(msg, proxyRoot)
+                        _uiState.update { s -> s.copy(aiVideoEditorLog = s.aiVideoEditorLog + safe) }
+                    }
+                )
+
+                val meta = falVideoEditorClient.inspectVideoMetadata(AppContextProvider.context, result.outputVideoUrl)
+                val durationLabel = if (meta.durationMs > 0L) "${(meta.durationMs / 1000L).coerceAtLeast(1L)}s" else "5s"
+                val savedEntity = com.example.data.db.GeneratedVideoEntity(
+                    id = UUID.randomUUID().toString(),
+                    prompt = "${params.selectedMode.shortLabel}: ${params.prompt.trim().ifBlank { modelSpec.displayName }}",
+                    videoUrl = result.outputVideoUrl,
+                    style = params.selectedMode.title,
+                    aspectRatio = params.aspectRatio,
+                    resolution = params.resolution,
+                    duration = durationLabel,
+                    timestamp = System.currentTimeMillis(),
+                    userEmail = activeUserScopeKey,
+                    model = result.modelUsed
+                )
+                chatDao.insertGeneratedVideo(savedEntity)
+                firestoreSync?.saveGeneratedVideo(
+                    id = savedEntity.id,
+                    prompt = savedEntity.prompt,
+                    videoUrl = savedEntity.videoUrl,
+                    style = savedEntity.style,
+                    aspectRatio = savedEntity.aspectRatio,
+                    resolution = savedEntity.resolution,
+                    duration = savedEntity.duration,
+                    model = savedEntity.model,
+                    clientTimestamp = savedEntity.timestamp
+                )
+
+                val nextTokens = (_uiState.value.userTokens - tokenCost).coerceAtLeast(0.0)
+                _uiState.update {
+                    it.copy(
+                        userTokens = nextTokens,
+                        aiVideoEditorIsLoading = false,
+                        aiVideoEditorResultUrl = result.outputVideoUrl,
+                        aiVideoEditorStabilityFramePath = result.stabilityReferenceFramePath ?: it.aiVideoEditorStabilityFramePath,
+                        aiVideoEditorLog = "${it.aiVideoEditorLog}> ${result.summaryNote}\n> Auto-saved to Video Collection. Deducted ${tokenCost.formatTokens()} Cr.\n"
+                    )
+                }
+                saveTokensToPrefs(nextTokens)
+                logTokenUsage(
+                    featureType = "AI Video Editor Studio",
+                    detail = "${params.selectedMode.title} | ${modelSpec.displayName}",
+                    tokenCost = tokenCost
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val safeMsg = BackendProxyClient.sanitizeForDisplay(
+                    e.localizedMessage ?: "AI Video Editor error.",
+                    proxyRoot
+                )
+                _uiState.update {
+                    it.copy(
+                        aiVideoEditorIsLoading = false,
+                        aiVideoEditorLog = "${it.aiVideoEditorLog}> Error: $safeMsg\n> 0 Credits deducted.\n"
                     )
                 }
                 onError(safeMsg)

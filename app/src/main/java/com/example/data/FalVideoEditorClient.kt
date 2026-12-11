@@ -1,0 +1,813 @@
+package com.example.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.util.Base64
+import android.util.Log
+import com.example.AppContextProvider
+import com.example.data.BackendProxyClient.withProxyAuth
+import com.example.ui.video.AiVideoBgReplaceMode
+import com.example.ui.video.AiVideoEditMode
+import com.example.ui.video.AiVideoEditorCatalog
+import com.example.ui.video.AiVideoEditorParametersState
+import com.example.ui.video.StabilityVideoAssistMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.URLEncoder
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.coroutineContext
+
+data class VideoMetadataSnapshot(
+    val durationMs: Long = 0L,
+    val width: Int = 0,
+    val height: Int = 0,
+    val sizeBytes: Long = -1L,
+    val keyframeBitmap: Bitmap? = null
+)
+
+data class AiVideoEditExecutionResult(
+    val outputVideoUrl: String,
+    val localCachedFilePath: String? = null,
+    val requestId: String,
+    val modelUsed: String,
+    val stabilityReferenceFramePath: String? = null,
+    val summaryNote: String
+)
+
+data class VideoEditorQueueSubmitResponse(
+    val requestId: String,
+    val statusUrl: String,
+    val responseUrl: String
+)
+
+class FalVideoEditorClient {
+
+    private val tag = "FalVideoEditorClient"
+
+    private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(BackendProxyClient.proxyAuthInterceptor())
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(90, TimeUnit.SECONDS)
+        .build()
+
+    companion object {
+        private const val MAX_VIDEO_UPLOAD_BYTES = 28L * 1024L * 1024L // 28 MB safe upload ceiling
+        private const val POLL_INTERVAL_MS = 5000L
+        private const val MAX_TIMEOUT_MS = 10L * 60L * 1000L
+    }
+
+    suspend fun inspectVideoMetadata(
+        context: Context,
+        sourceUrlOrUri: String
+    ): VideoMetadataSnapshot = withContext(Dispatchers.IO) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            var sizeBytes = -1L
+            when {
+                sourceUrlOrUri.startsWith("content://") -> {
+                    val uri = Uri.parse(sourceUrlOrUri)
+                    runCatching {
+                        context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { afd ->
+                            sizeBytes = afd.length
+                        }
+                    }
+                    retriever.setDataSource(context, uri)
+                }
+                sourceUrlOrUri.startsWith("file://") -> {
+                    val file = File(sourceUrlOrUri.removePrefix("file://"))
+                    if (file.exists()) sizeBytes = file.length()
+                    retriever.setDataSource(file.absolutePath)
+                }
+                !sourceUrlOrUri.startsWith("http://") && !sourceUrlOrUri.startsWith("https://") -> {
+                    val file = File(sourceUrlOrUri)
+                    if (file.exists()) {
+                        sizeBytes = file.length()
+                        retriever.setDataSource(file.absolutePath)
+                    } else {
+                        return@withContext VideoMetadataSnapshot()
+                    }
+                }
+                else -> {
+                    retriever.setDataSource(sourceUrlOrUri, emptyMap())
+                }
+            }
+
+            val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+            val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                ?.toIntOrNull() ?: 0
+            val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                ?.toIntOrNull() ?: 0
+            val targetTimeUs = if (durMs > 400L) (durMs / 2L) * 1000L else 0L
+            val rawFrame = runCatching {
+                retriever.getFrameAtTime(targetTimeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            }.getOrNull()
+            val boundedFrame = rawFrame?.let { clampBitmapMaxDim(it, 1024) }
+
+            VideoMetadataSnapshot(
+                durationMs = durMs,
+                width = w,
+                height = h,
+                sizeBytes = sizeBytes,
+                keyframeBitmap = boundedFrame
+            )
+        } catch (e: Exception) {
+            Log.w(tag, "inspectVideoMetadata partial/failed: ${e.message}")
+            VideoMetadataSnapshot()
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    suspend fun previewStabilityFrameAssist(
+        sourceVideoUrl: String,
+        params: AiVideoEditorParametersState,
+        proxyBaseUrl: String,
+        onLog: (String) -> Unit
+    ): String = withContext(Dispatchers.IO) {
+        val context = AppContextProvider.context
+        val firebaseToken = BackendProxyClient.getFirebaseIdToken()
+        val metadata = inspectVideoMetadata(context, sourceVideoUrl)
+        val keyframe = metadata.keyframeBitmap
+            ?: throw IllegalStateException("Could not extract a video keyframe for Stability AI preview.")
+
+        val modeToRun = if (params.stabilityAssistMode == StabilityVideoAssistMode.OFF) {
+            StabilityVideoAssistMode.STYLE_KEYFRAME
+        } else {
+            params.stabilityAssistMode
+        }
+
+        val result = runStabilityFrameAssist(
+            keyframe = keyframe,
+            params = params.copy(stabilityAssistMode = modeToRun),
+            proxyBaseUrl = proxyBaseUrl,
+            firebaseToken = firebaseToken,
+            onLog = onLog
+        )
+        result.first
+    }
+
+    suspend fun editVideoAsync(
+        sourceVideoUrl: String,
+        params: AiVideoEditorParametersState,
+        referenceImageUrl: String? = null,
+        proxyBaseUrl: String,
+        onRequestIdReceived: (String) -> Unit = {},
+        onLog: (String) -> Unit
+    ): AiVideoEditExecutionResult = withContext(Dispatchers.IO) {
+        coroutineContext.ensureActive()
+        val context = AppContextProvider.context
+        val firebaseToken = BackendProxyClient.getFirebaseIdToken()
+        val modelSpec = AiVideoEditorCatalog.findModel(params.selectedMode, params.selectedModelId)
+
+        onLog("> [AI Video Editor] Mode: ${params.selectedMode.title} | Model: ${modelSpec.displayName} (${modelSpec.id})\n")
+
+        // Step 1: Optional complementary Stability AI keyframe restyle / polish
+        var stabilityFramePath: String? = null
+        var stabilityFrameDataUrl: String? = null
+        if (params.selectedMode.supportsStabilityAssist && params.stabilityAssistMode != StabilityVideoAssistMode.OFF) {
+            onLog("> [Stability AI] Extracting representative video keyframe for ${params.stabilityAssistMode.label}...\n")
+            val meta = inspectVideoMetadata(context, sourceVideoUrl)
+            val keyframe = meta.keyframeBitmap
+            if (keyframe != null) {
+                val (savedPath, dataUrl) = runStabilityFrameAssist(
+                    keyframe = keyframe,
+                    params = params,
+                    proxyBaseUrl = proxyBaseUrl,
+                    firebaseToken = firebaseToken,
+                    onLog = onLog
+                )
+                stabilityFramePath = savedPath
+                stabilityFrameDataUrl = dataUrl
+            } else {
+                onLog("> [Stability AI] Keyframe extraction skipped for remote stream; continuing with Fal.ai pipeline.\n")
+            }
+        }
+
+        coroutineContext.ensureActive()
+
+        // Step 2: Prepare video URL / upload data URI cleanly
+        val preparedVideoUrl = resolveVideoToProxyInput(context, sourceVideoUrl, onLog)
+        val resolvedRefImg = when {
+            !referenceImageUrl.isNullOrBlank() -> resolveImageToDataUrlOrKeep(context, referenceImageUrl)
+            !stabilityFrameDataUrl.isNullOrBlank() -> stabilityFrameDataUrl
+            else -> null
+        }
+
+        coroutineContext.ensureActive()
+
+        // Step 3: Submit to Fal.ai async queue via BackendProxyClient
+        val submitRes = submitToQueue(
+            modelId = modelSpec.id,
+            preparedVideoUrl = preparedVideoUrl,
+            resolvedRefImageUrl = resolvedRefImg,
+            stabilityGuideUrl = stabilityFrameDataUrl,
+            params = params,
+            firebaseToken = firebaseToken,
+            proxyBaseUrl = proxyBaseUrl,
+            onLog = onLog
+        )
+
+        persistRequestId(submitRes.requestId)
+        onRequestIdReceived(submitRes.requestId)
+
+        // Step 4: Poll every 5s (IN_QUEUE, IN_PROGRESS, COMPLETED, FAILED, 10m timeout)
+        pollStatus(
+            statusUrl = submitRes.statusUrl,
+            firebaseToken = firebaseToken,
+            proxyBaseUrl = proxyBaseUrl,
+            onLog = onLog
+        )
+
+        coroutineContext.ensureActive()
+
+        // Step 5: Retrieve final edited video URL
+        val finalVideoUrl = retrieveResult(
+            responseUrl = submitRes.responseUrl,
+            firebaseToken = firebaseToken,
+            proxyBaseUrl = proxyBaseUrl,
+            onLog = onLog
+        )
+
+        // Step 6: Cache a local copy if accessible so Before/After playback & offline export work smoothly
+        val cachedLocalPath = cacheEditedVideoLocally(context, finalVideoUrl, onLog)
+
+        AiVideoEditExecutionResult(
+            outputVideoUrl = cachedLocalPath ?: finalVideoUrl,
+            localCachedFilePath = cachedLocalPath,
+            requestId = submitRes.requestId,
+            modelUsed = modelSpec.id,
+            stabilityReferenceFramePath = stabilityFramePath,
+            summaryNote = "${params.selectedMode.title} completed via ${modelSpec.displayName}" +
+                if (stabilityFramePath != null) " + Stability AI (${params.stabilityModel})" else ""
+        )
+    }
+
+    private suspend fun runStabilityFrameAssist(
+        keyframe: Bitmap,
+        params: AiVideoEditorParametersState,
+        proxyBaseUrl: String,
+        firebaseToken: String?,
+        onLog: (String) -> Unit
+    ): Pair<String, String> = withContext(Dispatchers.IO) {
+        val context = AppContextProvider.context
+        val resolvedProxyUrl = BackendProxyClient.resolveEndpoint(proxyBaseUrl, "/api/image")
+        val modelLower = params.stabilityModel.lowercase()
+        val endpointPath = when {
+            modelLower.startsWith("sd3") -> "sd3"
+            modelLower == "ultra" -> "ultra"
+            else -> "core"
+        }
+
+        val jpegBytes = ByteArrayOutputStream().use { baos ->
+            keyframe.compress(Bitmap.CompressFormat.JPEG, 92, baos)
+            baos.toByteArray()
+        }
+        val inputDataUri = "data:image/jpeg;base64," + Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+
+        val effectivePrompt = buildString {
+            if (params.stabilityAssistMode == StabilityVideoAssistMode.FRAME_UPSCALE_POLISH) {
+                append("ultra sharp 4K photorealistic frame restoration, crisp edges, clean textures, natural lighting")
+                if (params.prompt.isNotBlank()) append(", ${params.prompt.trim()}")
+            } else {
+                append(params.prompt.trim().ifBlank { params.stylePreset })
+                if (params.selectedMode == AiVideoEditMode.STYLE_TRANSFER && !params.prompt.contains(params.stylePreset, ignoreCase = true)) {
+                    append(", ${params.stylePreset}")
+                }
+            }
+        }
+
+        val payload = JSONObject().apply {
+            put("provider", "stability")
+            put("endpoint", endpointPath)
+            put("model", params.stabilityModel)
+            put("mode", "image-to-image")
+            put("image", inputDataUri)
+            put("image_url", inputDataUri)
+            put("strength", params.stabilityStrength.coerceIn(0.25f, 0.90f).toDouble())
+            put("prompt", effectivePrompt)
+            if (params.negativePrompt.isNotBlank()) {
+                put("negative_prompt", params.negativePrompt.trim())
+            }
+            put("output_format", "png")
+        }
+
+        val request = Request.Builder()
+            .url(resolvedProxyUrl)
+            .withProxyAuth("Bearer", firebaseToken)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json")
+            .post(payload.toString().toRequestBody("application/json".toMediaTypeOrNull()))
+            .build()
+
+        onLog("> [Stability AI] Dispatching ${params.stabilityModel} frame guidance to $resolvedProxyUrl...\n")
+
+        httpClient.newCall(request).execute().use { response ->
+            val contentType = response.header("Content-Type").orEmpty().lowercase()
+            if (!response.isSuccessful) {
+                val errBody = response.body?.string().orEmpty()
+                val safeErr = BackendProxyClient.sanitizeForDisplay(errBody, proxyBaseUrl)
+                throw IllegalStateException("Stability AI Assist Error (${response.code}): $safeErr")
+            }
+
+            val outDir = File(context.filesDir, "edited_videos").apply { mkdirs() }
+            val outFile = File(outDir, "stability_guide_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.png")
+
+            val outBytes: ByteArray = if (contentType.startsWith("image/")) {
+                response.body?.bytes() ?: throw IllegalStateException("Stability AI returned empty image.")
+            } else {
+                val bodyStr = response.body?.string().orEmpty()
+                val json = JSONObject(bodyStr)
+                val b64 = json.optString("image", "").ifBlank { json.optString("b64_json", "") }
+                if (b64.isNotBlank()) {
+                    Base64.decode(b64.substringAfter("base64,", b64), Base64.DEFAULT)
+                } else {
+                    val imgUrl = json.optString("url")
+                        .ifBlank { json.optString("image_url") }
+                        .ifBlank { json.optJSONArray("images")?.optJSONObject(0)?.optString("url").orEmpty() }
+                    if (imgUrl.isBlank()) {
+                        throw IllegalStateException("Stability AI returned no image URL or base64 payload.")
+                    }
+                    downloadBytesFromUrl(imgUrl)
+                }
+            }
+
+            FileOutputStream(outFile).use { it.write(outBytes) }
+            val dataUrl = "data:image/png;base64," + Base64.encodeToString(outBytes, Base64.NO_WRAP)
+            onLog("> [Stability AI] Enhanced reference frame ready (${outFile.name}).\n")
+            return@withContext outFile.absolutePath to dataUrl
+        }
+    }
+
+    private suspend fun submitToQueue(
+        modelId: String,
+        preparedVideoUrl: String,
+        resolvedRefImageUrl: String?,
+        stabilityGuideUrl: String?,
+        params: AiVideoEditorParametersState,
+        firebaseToken: String?,
+        proxyBaseUrl: String,
+        onLog: (String) -> Unit
+    ): VideoEditorQueueSubmitResponse {
+        val submitUrl = BackendProxyClient.resolveEndpoint(proxyBaseUrl, "/api/video")
+        onLog("> [Fal Video Queue] Submitting job to $modelId via secure proxy...\n")
+
+        val effectivePrompt = buildEffectivePrompt(params)
+        val parsedSeed = params.seed.trim().toIntOrNull()
+        val mLower = modelId.lowercase()
+
+        val requestJson = JSONObject().apply {
+            put("provider", "fal")
+            put("model", modelId)
+            put("video_url", preparedVideoUrl)
+
+            when (params.selectedMode) {
+                AiVideoEditMode.PROMPT_EDIT -> {
+                    put("prompt", effectivePrompt)
+                    if (params.negativePrompt.isNotBlank()) put("negative_prompt", params.negativePrompt.trim())
+                    put("strength", params.strength.coerceIn(0.15f, 0.95f).toDouble())
+                    put("keep_audio", params.keepOriginalAudio)
+                    if (params.resolution != "auto") put("resolution", params.resolution)
+                    if (!resolvedRefImageUrl.isNullOrBlank()) {
+                        put("image_url", resolvedRefImageUrl)
+                        put("reference_image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                    }
+                }
+
+                AiVideoEditMode.STYLE_TRANSFER -> {
+                    put("prompt", effectivePrompt)
+                    if (params.negativePrompt.isNotBlank()) put("negative_prompt", params.negativePrompt.trim())
+                    put("strength", params.strength.coerceIn(0.20f, 0.95f).toDouble())
+                    put("keep_audio", params.keepOriginalAudio)
+                    if (params.resolution != "auto") put("resolution", params.resolution)
+                    val styleRef = resolvedRefImageUrl ?: stabilityGuideUrl
+                    if (!styleRef.isNullOrBlank()) {
+                        put("image_url", styleRef)
+                        put("style_reference_url", styleRef)
+                    }
+                }
+
+                AiVideoEditMode.OBJECT_SWAP -> {
+                    put("prompt", effectivePrompt)
+                    if (params.negativePrompt.isNotBlank()) put("negative_prompt", params.negativePrompt.trim())
+                    put("strength", params.strength.coerceIn(0.20f, 0.95f).toDouble())
+                    put("keep_audio", params.keepOriginalAudio)
+                    if (!resolvedRefImageUrl.isNullOrBlank()) {
+                        put("image_url", resolvedRefImageUrl)
+                        put("reference_image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                        if (mLower.contains("kling-video/o3") || mLower.contains("kling-video/o1")) {
+                            put("elements", JSONArray().apply {
+                                put(JSONObject().apply {
+                                    put("frontal_image_url", resolvedRefImageUrl)
+                                })
+                            })
+                        }
+                    }
+                }
+
+                AiVideoEditMode.UPSCALE_ENHANCE -> {
+                    put("upscale_factor", params.upscaleFactor.coerceIn(2, 4))
+                    if (effectivePrompt.isNotBlank()) put("prompt", effectivePrompt)
+                    if (mLower.contains("seedvr")) {
+                        put("noise_scale", (1f - params.strength).coerceIn(0.05f, 0.6f).toDouble())
+                    }
+                    put("keep_audio", params.keepOriginalAudio)
+                    if (!stabilityGuideUrl.isNullOrBlank()) {
+                        put("reference_image_url", stabilityGuideUrl)
+                    }
+                }
+
+                AiVideoEditMode.BG_REMOVE_REPLACE -> {
+                    when (params.bgReplaceMode) {
+                        AiVideoBgReplaceMode.TRANSPARENT_CLEAN -> {
+                            put("background_color", "transparent")
+                            put("output_format", "mp4")
+                        }
+                        AiVideoBgReplaceMode.SOLID_COLOR -> {
+                            put("background_color", params.bgColorHex)
+                        }
+                        AiVideoBgReplaceMode.AI_PROMPT_SCENE -> {
+                            put("prompt", effectivePrompt.ifBlank { "clean modern studio backdrop" })
+                            if (!resolvedRefImageUrl.isNullOrBlank()) {
+                                put("background_image_url", resolvedRefImageUrl)
+                            }
+                        }
+                    }
+                    put("keep_audio", params.keepOriginalAudio)
+                }
+
+                AiVideoEditMode.REFRAME_EXPAND -> {
+                    val ratio = if (params.aspectRatio == "auto") "9:16" else params.aspectRatio
+                    put("aspect_ratio", ratio)
+                    if (effectivePrompt.isNotBlank()) put("prompt", effectivePrompt)
+                    put("resolution", params.resolution)
+                    put("keep_audio", params.keepOriginalAudio)
+                }
+
+                AiVideoEditMode.EXTEND_CLIP -> {
+                    put("prompt", effectivePrompt.ifBlank { "Continue the motion smoothly forward" })
+                    put("duration", "${params.extendSeconds}s")
+                    if (params.aspectRatio != "auto") put("aspect_ratio", params.aspectRatio)
+                    put("resolution", params.resolution)
+                    put("keep_audio", params.keepOriginalAudio)
+                }
+            }
+
+            if (parsedSeed != null) {
+                put("seed", parsedSeed)
+            }
+        }
+
+        val request = Request.Builder()
+            .url(submitUrl)
+            .withProxyAuth("Key", firebaseToken)
+            .header("Content-Type", "application/json")
+            .post(requestJson.toString().toRequestBody("application/json".toMediaTypeOrNull()))
+            .build()
+
+        val responseBody = executeWithExponentialBackoff(request, "Fal Video Editor Submit", onLog)
+        val responseJson = JSONObject(responseBody)
+
+        // Handle synchronous instant-return endpoints gracefully if proxy resolves immediately
+        val immediateUrl = extractVideoUrlFromJson(responseJson)
+        val requestId = responseJson.optString("request_id")
+        if (requestId.isBlank() && !immediateUrl.isNullOrBlank()) {
+            val syntheticId = "sync-${UUID.randomUUID().toString().take(8)}"
+            return VideoEditorQueueSubmitResponse(
+                requestId = syntheticId,
+                statusUrl = "SYNC_DONE:$immediateUrl",
+                responseUrl = "SYNC_DONE:$immediateUrl"
+            )
+        }
+
+        if (requestId.isBlank()) {
+            val safeBody = BackendProxyClient.sanitizeForDisplay(responseBody, proxyBaseUrl)
+            throw IllegalStateException("Video editor queue submission failed (missing request_id): $safeBody")
+        }
+
+        val statusUrl = responseJson.optString("status_url").ifBlank {
+            "https://queue.fal.run/$modelId/requests/$requestId/status"
+        }
+        val responseUrl = responseJson.optString("response_url").ifBlank {
+            "https://queue.fal.run/$modelId/requests/$requestId"
+        }
+
+        onLog("> [Fal Video Queue] Queued! Request ID: $requestId\n")
+        return VideoEditorQueueSubmitResponse(requestId, statusUrl, responseUrl)
+    }
+
+    private suspend fun pollStatus(
+        statusUrl: String,
+        firebaseToken: String?,
+        proxyBaseUrl: String,
+        onLog: (String) -> Unit
+    ) {
+        if (statusUrl.startsWith("SYNC_DONE:")) {
+            onLog("> [Fal Video Queue] Completed synchronously!\n")
+            return
+        }
+
+        onLog("> [Queue Polling] Checking job status every 5s (Max 10m)...\n")
+        val startTime = System.currentTimeMillis()
+        var completed = false
+
+        while (!completed) {
+            coroutineContext.ensureActive()
+            if (System.currentTimeMillis() - startTime > MAX_TIMEOUT_MS) {
+                throw IllegalStateException("AI Video editing timed out after 10 minutes.")
+            }
+
+            delay(POLL_INTERVAL_MS)
+            coroutineContext.ensureActive()
+
+            val resolvedProxy = BackendProxyClient.resolveEndpoint(proxyBaseUrl, "/api/video")
+            val targetStatusUrl = "$resolvedProxy?statusUrl=" + URLEncoder.encode(statusUrl, "UTF-8")
+
+            val statusRequest = Request.Builder()
+                .url(targetStatusUrl)
+                .withProxyAuth("Key", firebaseToken)
+                .get()
+                .build()
+
+            try {
+                val statusBody = executeWithExponentialBackoff(statusRequest, "Status Check", onLog)
+                val statusJson = JSONObject(statusBody)
+                val status = statusJson.optString("status", "").uppercase()
+                val queuePosition = statusJson.optInt("queue_position", -1)
+                val queueDetail = if (queuePosition >= 0) " (Queue Position: $queuePosition)" else ""
+                onLog("> [Status] $status$queueDetail\n")
+
+                when (status) {
+                    "COMPLETED" -> completed = true
+                    "FAILED" -> {
+                        val rawErr = statusJson.optString("error", "Unknown Fal.ai video editing failure.")
+                        val safeErr = BackendProxyClient.sanitizeForDisplay(rawErr, proxyBaseUrl)
+                        throw IllegalStateException("Fal.ai Video Edit Failed: $safeErr")
+                    }
+                    "IN_QUEUE", "IN_PROGRESS" -> {
+                        // Continue polling
+                    }
+                    else -> {
+                        if (extractVideoUrlFromJson(statusJson) != null) {
+                            completed = true
+                        } else {
+                            onLog("> [Status] Waiting on state '$status'...\n")
+                        }
+                    }
+                }
+            } catch (e: IllegalStateException) {
+                if (e.message?.contains("Video Edit Failed", ignoreCase = true) == true) throw e
+                val safeMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), proxyBaseUrl)
+                onLog("> [Polling Warning] $safeMsg. Retrying...\n")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                val safeMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), proxyBaseUrl)
+                onLog("> [Polling Warning] $safeMsg. Retrying...\n")
+            }
+        }
+    }
+
+    private suspend fun retrieveResult(
+        responseUrl: String,
+        firebaseToken: String?,
+        proxyBaseUrl: String,
+        onLog: (String) -> Unit
+    ): String {
+        if (responseUrl.startsWith("SYNC_DONE:")) {
+            return responseUrl.removePrefix("SYNC_DONE:")
+        }
+
+        val resolvedProxy = BackendProxyClient.resolveEndpoint(proxyBaseUrl, "/api/video")
+        val targetResultUrl = "$resolvedProxy?statusUrl=" + URLEncoder.encode(responseUrl, "UTF-8")
+
+        val resultRequest = Request.Builder()
+            .url(targetResultUrl)
+            .withProxyAuth("Key", firebaseToken)
+            .get()
+            .build()
+
+        val resultBody = executeWithExponentialBackoff(resultRequest, "Retrieve Video Result", onLog)
+        val resultJson = JSONObject(resultBody)
+        val extracted = extractVideoUrlFromJson(resultJson)
+            ?: throw IllegalStateException("Completed response missing output video URL.")
+        onLog("> [Complete] Output video ready: $extracted\n")
+        return extracted
+    }
+
+    private fun extractVideoUrlFromJson(json: JSONObject): String? {
+        json.optJSONObject("video")?.optString("url")?.takeIf { it.isNotBlank() }?.let { return it }
+        json.optJSONObject("output")?.optString("url")?.takeIf { it.isNotBlank() }?.let { return it }
+        json.optJSONObject("output")?.optJSONObject("video")?.optString("url")?.takeIf { it.isNotBlank() }?.let { return it }
+        json.optString("video_url").takeIf { it.isNotBlank() }?.let { return it }
+        json.optString("url").takeIf { it.isNotBlank() }?.let { return it }
+        return null
+    }
+
+    private suspend fun executeWithExponentialBackoff(
+        request: Request,
+        actionName: String,
+        onLog: (String) -> Unit,
+        maxRetries: Int = 3
+    ): String = withContext(Dispatchers.IO) {
+        var lastException: Exception? = null
+        var currentDelayMs = 1500L
+
+        for (attempt in 1..maxRetries) {
+            coroutineContext.ensureActive()
+            try {
+                httpClient.newCall(request).execute().use { response ->
+                    val responseBody = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        return@withContext responseBody
+                    }
+                    if (response.code >= 500 && attempt < maxRetries) {
+                        throw IOException("Transient server error (${response.code})")
+                    }
+                    val safeBody = BackendProxyClient.sanitizeForDisplay(responseBody)
+                    throw IllegalStateException("API returned HTTP ${response.code}: $safeBody")
+                }
+            } catch (e: IOException) {
+                lastException = e
+                if (attempt < maxRetries) {
+                    val safeMsg = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty())
+                    onLog("> [Connection Retry] $actionName ($safeMsg). Retrying in ${currentDelayMs / 1000}s...\n")
+                    delay(currentDelayMs)
+                    currentDelayMs *= 2
+                }
+            }
+        }
+        throw lastException ?: IllegalStateException("Failed $actionName after $maxRetries attempts.")
+    }
+
+    private fun resolveVideoToProxyInput(
+        context: Context,
+        videoUrlOrUri: String,
+        onLog: (String) -> Unit
+    ): String {
+        val trimmed = videoUrlOrUri.trim()
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:")) {
+            return trimmed
+        }
+
+        onLog("> [Upload Prep] Encoding local video clip for secure proxy upload...\n")
+        val uri = when {
+            trimmed.startsWith("content://") -> Uri.parse(trimmed)
+            trimmed.startsWith("file://") -> Uri.fromFile(File(trimmed.removePrefix("file://")))
+            else -> Uri.fromFile(File(trimmed))
+        }
+
+        val sizeBytes: Long = runCatching {
+            if (uri.scheme == "content") {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+            } else {
+                File(uri.path.orEmpty()).length()
+            }
+        }.getOrDefault(-1L)
+
+        if (sizeBytes > MAX_VIDEO_UPLOAD_BYTES) {
+            val mb = String.format("%.1f", sizeBytes / (1024.0 * 1024.0))
+            throw IllegalArgumentException(
+                "Selected video ($mb MB) exceeds the 28 MB proxy upload limit. Please trim or pick a shorter clip."
+            )
+        }
+
+        val mimeType = if (uri.scheme == "content") {
+            context.contentResolver.getType(uri) ?: "video/mp4"
+        } else {
+            "video/mp4"
+        }
+
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            var total = 0L
+            while (true) {
+                val read = input.read(buf)
+                if (read <= 0) break
+                total += read
+                if (total > MAX_VIDEO_UPLOAD_BYTES) {
+                    throw IllegalArgumentException("Video stream exceeds the 28 MB proxy upload limit.")
+                }
+                out.write(buf, 0, read)
+            }
+            out.toByteArray()
+        } ?: throw IllegalStateException("Unable to read selected video file.")
+
+        val mbStr = String.format("%.2f", bytes.size / (1024.0 * 1024.0))
+        onLog("> [Upload Prep] Encoded $mbStr MB ($mimeType).\n")
+        val base64Str = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        return "data:$mimeType;base64,$base64Str"
+    }
+
+    private fun resolveImageToDataUrlOrKeep(context: Context, imageUrl: String): String {
+        val trimmed = imageUrl.trim()
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:")) {
+            return trimmed
+        }
+        return try {
+            val uri = when {
+                trimmed.startsWith("content://") -> Uri.parse(trimmed)
+                trimmed.startsWith("file://") -> Uri.fromFile(File(trimmed.removePrefix("file://")))
+                else -> Uri.fromFile(File(trimmed))
+            }
+            val mimeType = if (uri.scheme == "content") {
+                context.contentResolver.getType(uri) ?: "image/jpeg"
+            } else {
+                "image/jpeg"
+            }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val bytes = stream.readBytes()
+                "data:$mimeType;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+            } ?: trimmed
+        } catch (e: Exception) {
+            Log.e(tag, "Failed encoding reference image", e)
+            trimmed
+        }
+    }
+
+    private fun cacheEditedVideoLocally(
+        context: Context,
+        remoteUrl: String,
+        onLog: (String) -> Unit
+    ): String? {
+        if (!remoteUrl.startsWith("http://") && !remoteUrl.startsWith("https://")) {
+            return remoteUrl
+        }
+        return try {
+            onLog("> [Local Cache] Caching edited MP4 for smooth Before/After playback...\n")
+            val dir = File(context.filesDir, "edited_videos").apply { mkdirs() }
+            val outFile = File(dir, "eddie_ai_edit_${System.currentTimeMillis()}.mp4")
+            val req = Request.Builder().url(remoteUrl).get().build()
+            httpClient.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) return null
+                res.body?.byteStream()?.use { input ->
+                    FileOutputStream(outFile).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            }
+            if (outFile.exists() && outFile.length() > 0L) outFile.absolutePath else null
+        } catch (e: Exception) {
+            Log.w(tag, "Video local cache skipped: ${e.message}")
+            null
+        }
+    }
+
+    private fun downloadBytesFromUrl(url: String): ByteArray {
+        val req = Request.Builder().url(url).get().build()
+        httpClient.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) throw IOException("Failed downloading asset (${res.code})")
+            return res.body?.bytes() ?: throw IOException("Empty asset response")
+        }
+    }
+
+    private fun buildEffectivePrompt(params: AiVideoEditorParametersState): String {
+        val raw = params.prompt.trim()
+        return when (params.selectedMode) {
+            AiVideoEditMode.STYLE_TRANSFER -> {
+                if (raw.isBlank()) "Restyle the entire video into ${params.stylePreset} aesthetic while keeping motion consistent"
+                else "$raw, in ${params.stylePreset} style"
+            }
+            AiVideoEditMode.UPSCALE_ENHANCE -> {
+                raw.ifBlank { "High-resolution ${params.upscaleFactor}x video restoration, sharp crisp detail, zero artifacts" }
+            }
+            else -> raw
+        }
+    }
+
+    private fun clampBitmapMaxDim(bmp: Bitmap, maxDim: Int): Bitmap {
+        val w = bmp.width
+        val h = bmp.height
+        val longest = maxOf(w, h)
+        if (longest <= maxDim || longest <= 0) return bmp
+        val ratio = maxDim.toFloat() / longest.toFloat()
+        val nw = (w * ratio).toInt().coerceAtLeast(1)
+        val nh = (h * ratio).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(bmp, nw, nh, true)
+    }
+
+    private fun persistRequestId(requestId: String) {
+        try {
+            val prefs = AppContextProvider.context.getSharedPreferences("FalVideoEditorPrefs", Context.MODE_PRIVATE)
+            prefs.edit().putString("last_edit_request_id", requestId).apply()
+        } catch (e: Exception) {
+            Log.e(tag, "Failed saving requestId", e)
+        }
+    }
+}

@@ -320,4 +320,12 @@ object EnglishAppStrings : AppStrings {
     override val aiGraphicsBrushSize = "Brush Size"
     override val aiGraphicsBrushEraser = "Eraser"
     override val aiGraphicsClearMask = "Clear Mask"
+
+    override val composerWebBtn = "Web"
+    override val composerSpeakBtn = "Speak"
+    override val composerSendBtn = "Send"
+    override val quickActionsChipLabel = "4 Quick Actions"
+
+    override val videoEditorStudio = "AI Video Editor Studio"
+    override val videoEditorStudioSubtitle = "Prompt video edit, restyle, object swap, 2x/4x upscale, background removal, AI reframe & extend powered by Fal.ai + Stability AI."
 }
