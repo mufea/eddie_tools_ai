@@ -103,10 +103,34 @@ object ElevenLabsTtsCatalog {
 
     val models: List<ElevenLabsTtsModelOption> = listOf(
         ElevenLabsTtsModelOption(
+            modelId = "eleven_v4",
+            displayName = "ElevenLabs v4",
+            badge = "FLAGSHIP 90+ LANG",
+            description = "Next-gen studio realism across 90+ languages with inline audio tags",
+            supportsLanguageCode = true,
+            creditMultiplier = 1.2
+        ),
+        ElevenLabsTtsModelOption(
+            modelId = "eleven_v4_turbo",
+            displayName = "ElevenLabs v4 Turbo",
+            badge = "REAL-TIME ~100ms",
+            description = "Ultra-low latency v4 synthesis across 90+ languages with expressive tags",
+            supportsLanguageCode = true,
+            creditMultiplier = 0.9
+        ),
+        ElevenLabsTtsModelOption(
+            modelId = "eleven_v3",
+            displayName = "ElevenLabs v3",
+            badge = "EXPRESSIVE TAGS",
+            description = "Human-like dramatic pacing across 70+ languages with inline emotion tags",
+            supportsLanguageCode = true,
+            creditMultiplier = 1.0
+        ),
+        ElevenLabsTtsModelOption(
             modelId = "eleven_multilingual_v2",
             displayName = "Eleven Multilingual v2",
             badge = "RICH EMOTION",
-            description = "Flagship 29-language studio fidelity with expressive inflection",
+            description = "Classic 29-language studio fidelity with expressive inflection",
             supportsLanguageCode = false,
             creditMultiplier = 1.0
         ),
@@ -1070,12 +1094,29 @@ object ElevenLabsTtsClient {
             )
         }
 
-        fun buildPayload(includeLanguageCode: Boolean, includeSpeed: Boolean, includeProvider: Boolean): JSONObject {
+        fun buildPayload(
+            includeLanguageCode: Boolean,
+            includeSpeed: Boolean,
+            includeProvider: Boolean,
+            minimalSettings: Boolean = false
+        ): JSONObject {
+            val isV3 = modelMeta.modelId.equals("eleven_v3", ignoreCase = true)
+            val effectiveStability = if (isV3) {
+                when {
+                    stability < 0.25f -> 0.0
+                    stability < 0.75f -> 0.5
+                    else -> 1.0
+                }
+            } else {
+                stability.toDouble()
+            }
             val settings = JSONObject().apply {
-                put("stability", stability.toDouble())
+                put("stability", effectiveStability)
                 put("similarity_boost", similarityBoost.toDouble())
-                put("style", styleExaggeration.toDouble())
-                put("use_speaker_boost", useSpeakerBoost)
+                if (!minimalSettings) {
+                    put("style", styleExaggeration.toDouble())
+                    put("use_speaker_boost", useSpeakerBoost)
+                }
                 if (includeSpeed) {
                     put("speed", speed.toDouble())
                 }
@@ -1127,8 +1168,8 @@ object ElevenLabsTtsClient {
 
         for (endpoint in endpoints) {
             val variants = listOf(
-                buildPayload(includeLanguageCode = true, includeSpeed = true, includeProvider = !useDirect),
-                buildPayload(includeLanguageCode = false, includeSpeed = false, includeProvider = !useDirect)
+                buildPayload(includeLanguageCode = true, includeSpeed = true, includeProvider = !useDirect, minimalSettings = false),
+                buildPayload(includeLanguageCode = false, includeSpeed = false, includeProvider = !useDirect, minimalSettings = true)
             )
             for ((variantIndex, payload) in variants.withIndex()) {
                 val requestBody = payload.toString().toRequestBody("application/json".toMediaTypeOrNull())
