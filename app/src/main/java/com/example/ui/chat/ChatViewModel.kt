@@ -701,6 +701,12 @@ class ChatViewModel(
         get() = _uiState.value.currentUserProfile?.email?.ifBlank { authenticatedUid }
             ?: authenticatedUid.ifBlank { null }
 
+    private val tokenPrefsKey: String
+        get() = if (authenticatedUid.isNotBlank()) "user_tokens_$authenticatedUid" else "user_tokens"
+
+    private val welcomePrefsKey: String
+        get() = if (authenticatedUid.isNotBlank()) "welcome_tokens_granted_$authenticatedUid" else "welcome_tokens_granted"
+
     // Expose bookmarked messages reactively scoped to the current user's sessions
     val bookmarkedMessages: StateFlow<List<ChatMessageEntity>> = combine(
         chatDao.getBookmarkedMessages(),
@@ -960,12 +966,26 @@ class ChatViewModel(
         }
         val showTooltip = prefs?.getBoolean("show_agentic_tooltip", false) ?: false
 
+        val lastUid = prefs?.getString("last_authenticated_uid", null)
+        if (prefs != null && authenticatedUid.isNotBlank()) {
+            if (!prefs.contains(tokenPrefsKey) && prefs.contains("user_tokens") && (lastUid == null || lastUid == authenticatedUid)) {
+                val legacyTokens = runCatching { prefs.getFloat("user_tokens", 0f) }
+                    .getOrElse { runCatching { prefs.getInt("user_tokens", 0).toFloat() }.getOrDefault(0f) }
+                val legacyWelcome = prefs.getBoolean("welcome_tokens_granted", false)
+                prefs.edit()
+                    .putFloat(tokenPrefsKey, legacyTokens)
+                    .putBoolean(welcomePrefsKey, legacyWelcome)
+                    .apply()
+            }
+            prefs.edit().putString("last_authenticated_uid", authenticatedUid).apply()
+        }
+
         val rawTokens = if (prefs != null) {
             try {
-                prefs.getFloat("user_tokens", 0f).toDouble()
+                prefs.getFloat(tokenPrefsKey, 0f).toDouble()
             } catch (e: Exception) {
                 try {
-                    prefs.getInt("user_tokens", 0).toDouble()
+                    prefs.getInt(tokenPrefsKey, 0).toDouble()
                 } catch (ex: Exception) {
                     0.0
                 }
@@ -973,16 +993,16 @@ class ChatViewModel(
         } else {
             0.0
         }
-        val welcomeGranted = prefs?.getBoolean("welcome_tokens_granted", false) ?: true
+        val welcomeGranted = prefs?.getBoolean(welcomePrefsKey, false) ?: true
         val tokens = if (prefs != null && !welcomeGranted && rawTokens <= 0.0) {
             prefs.edit()
-                .putBoolean("welcome_tokens_granted", true)
-                .putFloat("user_tokens", 30.0f)
+                .putBoolean(welcomePrefsKey, true)
+                .putFloat(tokenPrefsKey, 30.0f)
                 .apply()
             30.0
         } else {
             if (prefs != null && !welcomeGranted) {
-                prefs.edit().putBoolean("welcome_tokens_granted", true).apply()
+                prefs.edit().putBoolean(welcomePrefsKey, true).apply()
             }
             rawTokens
         }
@@ -1133,8 +1153,8 @@ class ChatViewModel(
             _uiState.map { it.currentUserProfile?.email }
                 .distinctUntilChanged()
                 .collectLatest { email ->
-                    val queryFlow = if (email == null) {
-                        chatDao.getAllSessions()
+                    val queryFlow = if (email.isNullOrBlank()) {
+                        kotlinx.coroutines.flow.emptyFlow()
                     } else {
                         chatDao.getSessionsForUser(email)
                     }
@@ -1227,8 +1247,8 @@ class ChatViewModel(
             _uiState.map { it.currentUserProfile?.email }
                 .distinctUntilChanged()
                 .collectLatest { email ->
-                    val queryFlow = if (email == null) {
-                        chatDao.getAllGeneratedImages()
+                    val queryFlow = if (email.isNullOrBlank()) {
+                        kotlinx.coroutines.flow.emptyFlow()
                     } else {
                         chatDao.getGeneratedImagesForUser(email)
                     }
@@ -1250,8 +1270,8 @@ class ChatViewModel(
             _uiState.map { it.currentUserProfile?.email }
                 .distinctUntilChanged()
                 .collectLatest { email ->
-                    val queryFlow = if (email == null) {
-                        chatDao.getAllGeneratedVideos()
+                    val queryFlow = if (email.isNullOrBlank()) {
+                        kotlinx.coroutines.flow.emptyFlow()
                     } else {
                         chatDao.getGeneratedVideosForUser(email)
                     }
@@ -1273,8 +1293,8 @@ class ChatViewModel(
             _uiState.map { it.currentUserProfile?.email }
                 .distinctUntilChanged()
                 .collectLatest { email ->
-                    val queryFlow = if (email == null) {
-                        chatDao.getAllGeneratedMusic()
+                    val queryFlow = if (email.isNullOrBlank()) {
+                        kotlinx.coroutines.flow.emptyFlow()
                     } else {
                         chatDao.getGeneratedMusicForUser(email)
                     }
@@ -1296,8 +1316,8 @@ class ChatViewModel(
             _uiState.map { it.currentUserProfile?.email }
                 .distinctUntilChanged()
                 .collectLatest { email ->
-                    val queryFlow = if (email == null) {
-                        chatDao.getAllGeneratedVoiceovers()
+                    val queryFlow = if (email.isNullOrBlank()) {
+                        kotlinx.coroutines.flow.emptyFlow()
                     } else {
                         chatDao.getGeneratedVoiceoversForUser(email)
                     }
@@ -1322,8 +1342,8 @@ class ChatViewModel(
             _uiState.map { it.currentUserProfile?.email }
                 .distinctUntilChanged()
                 .collectLatest { email ->
-                    val queryFlow = if (email == null) {
-                        chatDao.getAllMemories()
+                    val queryFlow = if (email.isNullOrBlank()) {
+                        kotlinx.coroutines.flow.emptyFlow()
                     } else {
                         chatDao.getMemoriesForUser(email)
                     }
@@ -1344,8 +1364,8 @@ class ChatViewModel(
             _uiState.map { it.currentUserProfile?.email }
                 .distinctUntilChanged()
                 .collectLatest { email ->
-                    val queryFlow = if (email == null) {
-                        chatDao.getAllTokenUsages()
+                    val queryFlow = if (email.isNullOrBlank()) {
+                        kotlinx.coroutines.flow.emptyFlow()
                     } else {
                         chatDao.getTokenUsagesForUser(email)
                     }
@@ -1433,7 +1453,7 @@ class ChatViewModel(
                                 val prefs = AppContextProvider.context.getSharedPreferences("eddie_prefs", Context.MODE_PRIVATE)
                                 prefs.edit()
                                     .putString("app_skin_theme", profile.appSkinThemeId.ifBlank { _uiState.value.appSkinThemeId })
-                                    .putFloat("user_tokens", resolvedTokens.toFloat())
+                                    .putFloat(tokenPrefsKey, resolvedTokens.toFloat())
                                     .apply()
                             } catch (_: Exception) {}
                         }
@@ -1712,7 +1732,6 @@ class ChatViewModel(
                 userTokens = 0.0
             )
         }
-        saveTokensToPrefs(0.0)
     }
 
     fun activateSubscription(plan: String) {
@@ -3966,7 +3985,7 @@ class ChatViewModel(
             null
         }
         try {
-            prefs?.edit()?.putFloat("user_tokens", tokens.toFloat())?.apply()
+            prefs?.edit()?.putFloat(tokenPrefsKey, tokens.toFloat())?.apply()
         } catch (e: Exception) {
             // Ignore error
         }

@@ -95,13 +95,19 @@ fun ChatGptComposer(
         }
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .imePadding()
-            .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 12.dp)
+            .imePadding(),
+        contentAlignment = Alignment.Center
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 720.dp)
+                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)
+        ) {
         // File attachment read error banner
         AnimatedVisibility(visible = !attachmentError.isNullOrBlank()) {
             Surface(
@@ -559,63 +565,54 @@ fun ChatGptComposer(
             }
         }
 
-        // Main Prof Eddie floating squircle-capsule composer
-        val pillColor = if (isDark) Color(0xFF212121) else MaterialTheme.colorScheme.surfaceVariant
+        // Main Prof Eddie elevated two-tier composer card
+        val cardColor = if (isDark) {
+            Color(0xFF1D1F24)
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
         val profEddieAccent = Color(0xFF0F766E)
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = pillColor,
+            shape = RoundedCornerShape(24.dp),
+            color = cardColor,
+            tonalElevation = if (isDark) 2.dp else 1.dp,
+            shadowElevation = if (isDark) 2.dp else 6.dp,
             border = BorderStroke(
-                width = 0.9.dp,
+                width = 1.dp,
                 color = when {
-                    isWebSearchEnabled -> profEddieAccent.copy(alpha = 0.65f)
-                    isDrawMode -> Color(0xFF4F46E5).copy(alpha = 0.55f)
-                    else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                    isWebSearchEnabled -> profEddieAccent.copy(alpha = 0.7f)
+                    isDrawMode -> Color(0xFF4F46E5).copy(alpha = 0.65f)
+                    else -> MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.52f else 0.58f)
                 }
             )
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // Compact left '+' attachment button (Camera, Gallery, Files)
-                Box(
-                    modifier = Modifier
-                        .width(34.dp)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { showAttachmentSheet = true }
-                        .testTag("composer_plus_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ChatGptPlusIcon(
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        size = 18.dp
-                    )
-                }
-
-                // Expanded center borderless text input without Material TextField horizontal bloat
+                // Top area: spacious borderless multi-line text input
                 BasicTextField(
                     value = inputText,
                     onValueChange = onTextChange,
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 40.dp)
                         .testTag("chat_input_field"),
                     maxLines = 6,
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 13.5.sp,
-                        lineHeight = 19.sp,
+                        fontSize = 14.5.sp,
+                        lineHeight = 20.sp,
                         color = MaterialTheme.colorScheme.onSurface
                     ),
                     decorationBox = { innerTextField ->
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
                             if (inputText.isEmpty()) {
@@ -628,10 +625,10 @@ fun ChatGptComposer(
                                         isWebSearchEnabled -> strings.searchTheWeb
                                         else -> strings.askProfEddie
                                     },
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                                     style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 13.5.sp,
-                                        lineHeight = 19.sp
+                                        fontSize = 14.5.sp,
+                                        lineHeight = 20.sp
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -642,67 +639,139 @@ fun ChatGptComposer(
                     }
                 )
 
-                // Compact microphone dictation button
-                Box(
-                    modifier = Modifier
-                        .width(36.dp)
-                        .height(44.dp)
-                        .clip(CircleShape)
-                        .clickable { onMicClick() }
-                        .testTag("composer_mic_button"),
-                    contentAlignment = Alignment.Center
+                // Bottom action strip: '+' & Web Search on left, Mic & Send/Voice on right
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    ChatGptMicIcon(
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        size = 19.dp
-                    )
-                }
-
-                // Far-right Voice Wave (Deep Teal Squircle) / Send Arrow Squircle
-                val hasTextOrAttachment = inputText.isNotBlank() || effectiveImages.isNotEmpty() || attachedFileName != null
-                val canSend = !isReadingAttachment && hasTextOrAttachment
-                val busyAction = isLoading || isReadingAttachment
-                Box(
-                    modifier = Modifier
-                        .padding(start = 2.dp, end = 2.dp)
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            when {
-                                busyAction -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                                canSend -> MaterialTheme.colorScheme.primary
-                                else -> profEddieAccent
-                            }
-                        )
-                        .clickable(enabled = !busyAction) {
-                            if (canSend) {
-                                onSend()
-                            } else {
-                                onVoiceModeClick()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            onClick = { showAttachmentSheet = true },
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.55f else 0.72f),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("composer_plus_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                ChatGptPlusIcon(
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    size = 17.dp
+                                )
                             }
                         }
-                        .testTag(if (canSend) "send_message_button" else "voice_mode_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (busyAction) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    } else if (canSend) {
-                        ChatGptUpArrowSendIcon(
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            size = 18.dp
-                        )
-                    } else {
-                        ChatGptVoiceWaveIcon(
-                            tint = Color.White,
-                            size = 18.dp
-                        )
+
+                        Surface(
+                            onClick = { onWebSearchToggle(!isWebSearchEnabled) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isWebSearchEnabled) {
+                                profEddieAccent.copy(alpha = if (isDark) 0.28f else 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.45f else 0.58f)
+                            },
+                            border = if (isWebSearchEnabled) {
+                                BorderStroke(0.85.dp, profEddieAccent.copy(alpha = 0.65f))
+                            } else {
+                                null
+                            },
+                            modifier = Modifier
+                                .height(38.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("composer_web_search_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                ChatGptSearchIcon(
+                                    tint = if (isWebSearchEnabled) profEddieAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    size = 15.dp
+                                )
+                                Text(
+                                    text = "Web",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isWebSearchEnabled) FontWeight.SemiBold else FontWeight.Medium,
+                                        fontSize = 12.sp
+                                    ),
+                                    color = if (isWebSearchEnabled) profEddieAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable { onMicClick() }
+                                .testTag("composer_mic_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ChatGptMicIcon(
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                size = 19.dp
+                            )
+                        }
+
+                        val hasTextOrAttachment = inputText.isNotBlank() || effectiveImages.isNotEmpty() || attachedFileName != null
+                        val canSend = !isReadingAttachment && hasTextOrAttachment
+                        val busyAction = isLoading || isReadingAttachment
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(
+                                    when {
+                                        busyAction -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                        canSend -> MaterialTheme.colorScheme.primary
+                                        else -> profEddieAccent
+                                    }
+                                )
+                                .clickable(enabled = !busyAction) {
+                                    if (canSend) {
+                                        onSend()
+                                    } else {
+                                        onVoiceModeClick()
+                                    }
+                                }
+                                .testTag(if (canSend) "send_message_button" else "voice_mode_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (busyAction) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary
+                                )
+                            } else if (canSend) {
+                                ChatGptUpArrowSendIcon(
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    size = 18.dp
+                                )
+                            } else {
+                                ChatGptVoiceWaveIcon(
+                                    tint = Color.White,
+                                    size = 18.dp
+                                )
+                            }
+                        }
                     }
                 }
             }
+        }
         }
     }
 

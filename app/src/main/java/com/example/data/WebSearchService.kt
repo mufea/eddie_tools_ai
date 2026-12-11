@@ -42,6 +42,7 @@ object WebSearchService {
         .build()
 
     private val proxySearchClient: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(BackendProxyClient.proxyAuthInterceptor())
         .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(6, TimeUnit.SECONDS)
         .writeTimeout(4, TimeUnit.SECONDS)

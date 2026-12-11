@@ -1,9 +1,13 @@
 package com.example.data
 
 import android.net.Uri
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.tasks.await
+import okhttp3.HttpUrl
+import okhttp3.Interceptor
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 object BackendProxyClient {
     const val DEFAULT_PROXY_ROOT = "https://geminiaitools.com"
@@ -109,10 +113,50 @@ object BackendProxyClient {
         return result
     }
 
+    fun isTrustedProxyRequest(url: HttpUrl): Boolean {
+        if (!url.scheme.equals("https", ignoreCase = true)) return false
+        val requestHost = url.host.lowercase()
+        if (requestHost.isBlank()) return false
+
+        val trustedHosts = buildSet {
+            runCatching { Uri.parse(DEFAULT_PROXY_ROOT).host?.lowercase() }.getOrNull()
+                ?.takeIf { it.isNotBlank() }?.let { add(it) }
+            runCatching { Uri.parse(lastKnownProxyRoot).host?.lowercase() }.getOrNull()
+                ?.takeIf { it.isNotBlank() }?.let { add(it) }
+        }
+        return requestHost in trustedHosts
+    }
+
     suspend fun getFirebaseIdToken(): String? {
         return runCatching {
             FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
         }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    fun getFirebaseIdTokenBlocking(): String? {
+        return runCatching {
+            val user = FirebaseAuth.getInstance().currentUser ?: return null
+            Tasks.await(user.getIdToken(false), 10, TimeUnit.SECONDS)?.token
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    fun proxyAuthInterceptor(): Interceptor = Interceptor { chain ->
+        val original = chain.request()
+        if (!isTrustedProxyRequest(original.url)) {
+            return@Interceptor chain.proceed(original)
+        }
+
+        val builder = original.newBuilder()
+        if (original.header("Authorization").isNullOrBlank()) {
+            builder.header("Authorization", "Bearer proxy_active")
+        }
+        if (original.header("X-Firebase-Auth").isNullOrBlank()) {
+            val token = getFirebaseIdTokenBlocking()
+            if (!token.isNullOrBlank()) {
+                builder.header("X-Firebase-Auth", token)
+            }
+        }
+        chain.proceed(builder.build())
     }
 
     fun Request.Builder.withProxyAuth(

@@ -112,6 +112,7 @@ class FalKlingQueueClient {
     
     // Resilient OkHttpClient instance configured for enterprise video pipelines
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(BackendProxyClient.proxyAuthInterceptor())
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

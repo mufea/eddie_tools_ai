@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,6 +26,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.ChatRepository
 import com.example.data.firebase.FirestoreSyncRepository
+import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.attemptAutoSignIn
 import com.example.ui.auth.signOutFromFirebase
 import com.example.ui.chat.ChatScreen
@@ -71,13 +73,18 @@ fun AppContent() {
   }
 
   var currentUser by remember { mutableStateOf<FirebaseUser?>(firebaseAuth?.currentUser) }
+  var authSessionNonce by remember { mutableIntStateOf(0) }
 
   DisposableEffect(firebaseAuth) {
     if (firebaseAuth == null) {
       onDispose {}
     } else {
       val listener = FirebaseAuth.AuthStateListener { auth ->
-        currentUser = auth.currentUser
+        val nextUser = auth.currentUser
+        if (nextUser == null && currentUser != null) {
+          authSessionNonce++
+        }
+        currentUser = nextUser
       }
       firebaseAuth.addAuthStateListener(listener)
       onDispose {
@@ -99,76 +106,113 @@ fun AppContent() {
   }
 
   val signedInUser = currentUser
-  val uid = signedInUser?.uid ?: ""
-  val sessionKey = uid.ifBlank { "guest" }
+  val uid = signedInUser?.uid?.trim().orEmpty()
 
-  key(sessionKey) {
-    val viewModel: ChatViewModel = viewModel(
-      key = sessionKey,
-      factory = viewModelFactory {
-        initializer {
-          val app = checkNotNull(this[APPLICATION_KEY]) {
-            "APPLICATION_KEY missing from CreationExtras"
-          }
-          val syncRepo = if (signedInUser != null) {
-            val databaseId = app.getString(R.string.firestore_database_id)
-            val db = FirebaseFirestore.getInstance(databaseId)
-            FirestoreSyncRepository(db)
-          } else {
-            null
-          }
-          val email = signedInUser?.email ?: ""
-          val displayName = if (signedInUser != null) {
-            signedInUser.displayName ?: email.substringBefore("@").ifBlank { "User" }
-          } else {
-            ""
-          }
-          ChatViewModel(
-            repository = ChatRepository(),
-            firestoreSync = syncRepo,
-            authenticatedUid = uid,
-            authenticatedEmail = email,
-            authenticatedDisplayName = displayName,
-            authenticatedPhotoUrl = signedInUser?.photoUrl?.toString()
-          )
-        }
-      }
-    )
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val currentSkin = AppSkinTheme.fromId(uiState.appSkinThemeId)
-    val currentLanguage = remember(uiState.appLanguageCode) {
-      AppLanguage.fromCode(uiState.appLanguageCode)
+  if (signedInUser == null || uid.isBlank()) {
+    val prefs = remember(context) {
+      runCatching { context.getSharedPreferences("eddie_prefs", Context.MODE_PRIVATE) }.getOrNull()
     }
-    val currentStrings = remember(currentLanguage) {
-      stringsForLanguage(currentLanguage)
+    val guestSkin = remember(prefs) {
+      AppSkinTheme.fromId(prefs?.getString("app_skin_theme", "slate") ?: "slate")
     }
-    val layoutDirection = if (currentLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val guestLanguage = remember(prefs) {
+      AppLanguage.fromCode(
+        prefs?.getString("app_language", null) ?: AppLanguage.defaultFromDevice().code
+      )
+    }
+    val guestStrings = remember(guestLanguage) {
+      stringsForLanguage(guestLanguage)
+    }
+    val layoutDirection = if (guestLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
 
-    LaunchedEffect(currentLanguage) {
-      applyAndroidLocale(context, currentLanguage)
+    LaunchedEffect(guestLanguage) {
+      applyAndroidLocale(context, guestLanguage)
     }
 
     CompositionLocalProvider(
-      LocalAppLanguage provides currentLanguage,
-      LocalAppStrings provides currentStrings,
+      LocalAppLanguage provides guestLanguage,
+      LocalAppStrings provides guestStrings,
       LocalLayoutDirection provides layoutDirection
     ) {
-      MyApplicationTheme(skinTheme = currentSkin) {
+      MyApplicationTheme(skinTheme = guestSkin) {
         Surface(
           modifier = Modifier.fillMaxSize(),
           color = MaterialTheme.colorScheme.background
         ) {
-          ChatScreen(
-            viewModel = viewModel,
-            onSignOut = {
-              signOutFromFirebase(
-                credentialManager = credentialManager,
-                scope = scope,
-                onBeforeSignOut = { viewModel.prepareSignOut() },
-                onSignOutComplete = { currentUser = null }
-              )
+          AuthScreen(
+            onAuthSuccess = {
+              currentUser = firebaseAuth?.currentUser
             }
           )
+        }
+      }
+    }
+  } else {
+    val sessionKey = "${uid}_$authSessionNonce"
+    key(sessionKey) {
+      val viewModel: ChatViewModel = viewModel(
+        key = sessionKey,
+        factory = viewModelFactory {
+          initializer {
+            val app = checkNotNull(this[APPLICATION_KEY]) {
+              "APPLICATION_KEY missing from CreationExtras"
+            }
+            val databaseId = app.getString(R.string.firestore_database_id)
+            val db = FirebaseFirestore.getInstance(databaseId)
+            val syncRepo = FirestoreSyncRepository(db)
+            val email = signedInUser.email.orEmpty()
+            val displayName = signedInUser.displayName
+              ?: email.substringBefore("@").ifBlank { "User" }
+            ChatViewModel(
+              repository = ChatRepository(),
+              firestoreSync = syncRepo,
+              authenticatedUid = uid,
+              authenticatedEmail = email,
+              authenticatedDisplayName = displayName,
+              authenticatedPhotoUrl = signedInUser.photoUrl?.toString()
+            )
+          }
+        }
+      )
+      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+      val currentSkin = AppSkinTheme.fromId(uiState.appSkinThemeId)
+      val currentLanguage = remember(uiState.appLanguageCode) {
+        AppLanguage.fromCode(uiState.appLanguageCode)
+      }
+      val currentStrings = remember(currentLanguage) {
+        stringsForLanguage(currentLanguage)
+      }
+      val layoutDirection = if (currentLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+      LaunchedEffect(currentLanguage) {
+        applyAndroidLocale(context, currentLanguage)
+      }
+
+      CompositionLocalProvider(
+        LocalAppLanguage provides currentLanguage,
+        LocalAppStrings provides currentStrings,
+        LocalLayoutDirection provides layoutDirection
+      ) {
+        MyApplicationTheme(skinTheme = currentSkin) {
+          Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+          ) {
+            ChatScreen(
+              viewModel = viewModel,
+              onSignOut = {
+                signOutFromFirebase(
+                  credentialManager = credentialManager,
+                  scope = scope,
+                  onBeforeSignOut = { viewModel.prepareSignOut() },
+                  onSignOutComplete = {
+                    authSessionNonce++
+                    currentUser = null
+                  }
+                )
+              }
+            )
+          }
         }
       }
     }

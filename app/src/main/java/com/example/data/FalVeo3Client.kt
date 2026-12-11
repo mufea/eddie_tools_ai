@@ -59,6 +59,7 @@ class FalVeo3Client {
 
     // High performance shared HTTP client configured for resilience
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .addInterceptor(BackendProxyClient.proxyAuthInterceptor())
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)

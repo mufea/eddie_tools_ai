@@ -148,6 +148,7 @@ class ChatRepository {
     // Lazy HTTP client to preserve resources
     private val client by lazy {
         OkHttpClient.Builder()
+            .addInterceptor(BackendProxyClient.proxyAuthInterceptor())
             .connectTimeout(60, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
