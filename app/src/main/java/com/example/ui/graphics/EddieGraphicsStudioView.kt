@@ -257,6 +257,65 @@ fun EddieGraphicsStudioView(
         }
     }
 
+    fun downloadEditedToGallery() {
+        scope.launch {
+            isExporting = true
+            val result = renderFullExportBytes()
+            if (result != null) {
+                val (bmp, bytes, _) = result
+                val savedPath = GraphicsBitmapProcessor.saveExportToGallery(
+                    context = context,
+                    bytes = bytes,
+                    format = editState.exportFormat
+                )
+                if (bmp !== sourceFullBitmap) bmp.recycle()
+                isExporting = false
+                Toast.makeText(
+                    context,
+                    if (savedPath != null) "Downloaded to $savedPath" else "Failed to download image",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                isExporting = false
+            }
+        }
+    }
+
+    fun saveEditedToImageStudio() {
+        scope.launch {
+            isExporting = true
+            val result = renderFullExportBytes()
+            if (result != null) {
+                val (bmp, bytes, dims) = result
+                val permanentDir = File(context.filesDir, "generated_images").apply { mkdirs() }
+                val outFile = File(permanentDir, "graphics_edit_${System.currentTimeMillis()}.${editState.exportFormat.extension}")
+                withContext(Dispatchers.IO) { outFile.writeBytes(bytes) }
+                if (bmp !== sourceFullBitmap) bmp.recycle()
+                onSaveToImageStudio(
+                    "Edited in Graphics Studio ($sourceLabel)",
+                    "${dims.first}:${dims.second}",
+                    outFile.absolutePath
+                )
+                isExporting = false
+                Toast.makeText(context, "Saved to AI Image Studio collection!", Toast.LENGTH_SHORT).show()
+            } else {
+                isExporting = false
+            }
+        }
+    }
+
+    fun cancelEditingSession() {
+        sourceFullBitmap = null
+        sourcePreviewBitmap = null
+        previewOutputBitmap = null
+        sourceLabel = "Local Graphic"
+        undoStack.clear()
+        redoStack.clear()
+        editState = GraphicsEditState()
+        estimatedExportBytes = 0
+        Toast.makeText(context, "Editing cancelled.", Toast.LENGTH_SHORT).show()
+    }
+
     val scrollState = rememberScrollState()
     val fullW = sourceFullBitmap?.width ?: 0
     val fullH = sourceFullBitmap?.height ?: 0
@@ -515,8 +574,82 @@ fun EddieGraphicsStudioView(
             }
         }
 
-        // --- 3. Tool Category Strip + Active Tool Panel ---
+        // --- 3. Quick Save, Cancel & Download Bar + Tool Category Strip ---
         if (sourceFullBitmap != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 820.dp)
+                    .align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = { cancelEditingSession() },
+                    enabled = !isExporting,
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("graphics_edit_cancel_button")
+                ) {
+                    Text(
+                        text = strings.cancel,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = { downloadEditedToGallery() },
+                    enabled = !isExporting,
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("graphics_edit_download_button")
+                ) {
+                    Text(
+                        text = strings.download,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Button(
+                    onClick = { saveEditedToImageStudio() },
+                    enabled = !isExporting,
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("graphics_edit_save_button")
+                ) {
+                    if (isExporting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text(
+                            text = strings.save,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+
             val toolTabs = listOf(
                 GraphicsToolCategory.CROP to strings.graphicsToolCrop,
                 GraphicsToolCategory.TRANSFORM to strings.graphicsToolTransform,
@@ -572,29 +705,7 @@ fun EddieGraphicsStudioView(
                     strings = strings,
                     onPreviewStateChange = { editState = it },
                     onCommitStateChange = { pushUndoAndSet(it) },
-                    onSaveToGallery = {
-                        scope.launch {
-                            isExporting = true
-                            val result = renderFullExportBytes()
-                            if (result != null) {
-                                val (bmp, bytes, _) = result
-                                val savedPath = GraphicsBitmapProcessor.saveExportToGallery(
-                                    context = context,
-                                    bytes = bytes,
-                                    format = editState.exportFormat
-                                )
-                                if (bmp !== sourceFullBitmap) bmp.recycle()
-                                isExporting = false
-                                Toast.makeText(
-                                    context,
-                                    if (savedPath != null) "Saved to $savedPath" else "Failed to save image",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            } else {
-                                isExporting = false
-                            }
-                        }
-                    },
+                    onSaveToGallery = { downloadEditedToGallery() },
                     onShareImage = {
                         scope.launch {
                             isExporting = true
@@ -625,28 +736,7 @@ fun EddieGraphicsStudioView(
                             }
                         }
                     },
-                    onSendToImageStudio = {
-                        scope.launch {
-                            isExporting = true
-                            val result = renderFullExportBytes()
-                            if (result != null) {
-                                val (bmp, bytes, dims) = result
-                                val permanentDir = File(context.filesDir, "generated_images").apply { mkdirs() }
-                                val outFile = File(permanentDir, "graphics_edit_${System.currentTimeMillis()}.${editState.exportFormat.extension}")
-                                withContext(Dispatchers.IO) { outFile.writeBytes(bytes) }
-                                if (bmp !== sourceFullBitmap) bmp.recycle()
-                                onSaveToImageStudio(
-                                    "Edited in Graphics Studio ($sourceLabel)",
-                                    "${dims.first}:${dims.second}",
-                                    outFile.absolutePath
-                                )
-                                isExporting = false
-                                Toast.makeText(context, "Saved to AI Image Studio collection!", Toast.LENGTH_SHORT).show()
-                            } else {
-                                isExporting = false
-                            }
-                        }
-                    },
+                    onSendToImageStudio = { saveEditedToImageStudio() },
                     onSendToVision = {
                         scope.launch {
                             isExporting = true

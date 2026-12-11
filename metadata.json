@@ -1,6 +1,6 @@
 {
   "name": "Prof Eddie",
-  "description": "Prof Eddie Personal Assistant featuring Socratic Tutor, real-time Voice Language Partner, magical Kid's AI Storyteller, hands-free Smart Fridge, and experimental AI Meme Lab with instant Magic Caption.",
+  "description": "Prof Eddie AI productivity and creative suite featuring multi-model Text & Code Studios, AI Image, Video, Music, and ElevenLabs Voiceover Studios, on-device Graphics Editor, AI Graphics Pro Studio (background removal, upscaling, inpainting, restoration, and privacy blur), real-time Voice Language Partner, Vision Analyzer, Document & PDF Summary, Socratic Math & Science Solver, Deep Web Researcher, AI Copywriter, and Social Media Studio.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
