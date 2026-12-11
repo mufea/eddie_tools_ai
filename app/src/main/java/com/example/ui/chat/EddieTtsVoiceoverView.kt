@@ -399,78 +399,75 @@ fun EddieTtsVoiceoverView(
                 .fillMaxWidth()
                 .widthInMax(820.dp)
         ) {
+            Text(
+                text = strings.ttsStudio,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp
+                ),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = strings.ttsStudio,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.4).sp
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val hasDirectKey = uiState.elevenLabsApiKey.isNotBlank() && uiState.elevenLabsApiKey != "proxy_active"
-                    Surface(
-                        onClick = { showApiKeyDialog = true },
-                        color = if (hasDirectKey) {
-                            Color(0xFF1B8A4B).copy(alpha = 0.16f)
+                val hasDirectKey = uiState.elevenLabsApiKey.isNotBlank() && uiState.elevenLabsApiKey != "proxy_active"
+                Surface(
+                    onClick = { showApiKeyDialog = true },
+                    color = if (hasDirectKey) {
+                        Color(0xFF1B8A4B).copy(alpha = 0.16f)
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
+                    },
+                    shape = RoundedCornerShape(99.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (hasDirectKey) {
+                            Color(0xFF1B8A4B).copy(alpha = 0.45f)
                         } else {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)
-                        },
-                        shape = RoundedCornerShape(99.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (hasDirectKey) {
-                                Color(0xFF1B8A4B).copy(alpha = 0.45f)
-                            } else {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                            }
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        }
+                    ),
+                    modifier = Modifier.testTag("tts_elevenlabs_key_chip")
+                ) {
+                    Text(
+                        text = if (hasDirectKey) "ElevenLabs • Direct" else "ElevenLabs • Key",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
                         ),
-                        modifier = Modifier.testTag("tts_elevenlabs_key_chip")
-                    ) {
-                        Text(
-                            text = if (hasDirectKey) "ElevenLabs • Direct" else "ElevenLabs • Key",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
-                            ),
-                            color = if (hasDirectKey) {
-                                if (isDark) Color(0xFF8CF0A4) else Color(0xFF146C38)
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            },
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
+                        color = if (hasDirectKey) {
+                            if (isDark) Color(0xFF8CF0A4) else Color(0xFF146C38)
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
 
-                    Surface(
-                        onClick = onOpenTopUp,
-                        color = Color(0xFFFFB100).copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, Color(0xFFFFB100).copy(alpha = 0.65f)),
-                        shape = RoundedCornerShape(99.dp)
-                    ) {
-                        Text(
-                            text = "${uiState.getFormattedTokens()} Cr",
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp
-                            ),
-                            color = if (isDark) Color(0xFFFFCA45) else Color(0xFFB56E00)
-                        )
-                    }
+                Surface(
+                    onClick = onOpenTopUp,
+                    color = Color(0xFFFFB100).copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Color(0xFFFFB100).copy(alpha = 0.65f)),
+                    shape = RoundedCornerShape(99.dp),
+                    modifier = Modifier.testTag("tts_credits_chip")
+                ) {
+                    Text(
+                        text = "${uiState.getFormattedTokens()} Cr",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        ),
+                        color = if (isDark) Color(0xFFFFCA45) else Color(0xFFB56E00)
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = strings.ttsSubtitle,

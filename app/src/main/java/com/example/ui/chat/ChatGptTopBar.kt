@@ -83,6 +83,8 @@ fun ChatGptTopBar(
 
         val tabTitle = when (activeTab) {
             "image_gen" -> strings.imageStudio
+            "graphics_studio" -> strings.graphicsStudio
+            "ai_graphics" -> strings.aiGraphicsStudio
             "video_gen" -> strings.videoStudio
             "ai_code" -> strings.codeStudio
             "music_gen" -> strings.musicStudio
@@ -98,7 +100,7 @@ fun ChatGptTopBar(
             else -> strings.profEddie
         }
 
-        val usesTopBarModelSelector = activeTab !in setOf("image_gen", "video_gen", "music_gen", "tts_studio", "token_history")
+        val usesTopBarModelSelector = activeTab !in setOf("image_gen", "graphics_studio", "ai_graphics", "video_gen", "music_gen", "tts_studio", "token_history")
 
         // Center subtle model / active mode pill
         if (usesTopBarModelSelector) {

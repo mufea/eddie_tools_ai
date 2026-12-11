@@ -423,6 +423,39 @@ interface AppStrings {
     val ttsGeneratingLabel: String
     val ttsGeneratedCollectionTitle: String
     val ttsAdvancedControls: String
+
+    // Graphics Studio (Local Image Processing)
+    val graphicsStudio: String
+    val graphicsStudioSubtitle: String
+    val graphicsPickGallery: String
+    val graphicsTakePhoto: String
+    val graphicsFromAiStudio: String
+    val graphicsUndo: String
+    val graphicsRedo: String
+    val graphicsReset: String
+    val graphicsToolCrop: String
+    val graphicsToolTransform: String
+    val graphicsToolResize: String
+    val graphicsToolAdjust: String
+    val graphicsToolFilter: String
+    val graphicsToolWatermark: String
+    val graphicsToolFrame: String
+    val graphicsToolExport: String
+    val graphicsSaveGallery: String
+    val graphicsShareImage: String
+    val graphicsSendToImageStudio: String
+    val graphicsSendToVision: String
+    val graphicsEmptyTitle: String
+    val graphicsEmptySubtitle: String
+
+    // AI Graphics Studio Advance
+    val aiGraphicsStudio: String
+    val aiGraphicsStudioSubtitle: String
+    val aiGraphicsRunBtn: String
+    val aiGraphicsCompareLabel: String
+    val aiGraphicsBrushSize: String
+    val aiGraphicsBrushEraser: String
+    val aiGraphicsClearMask: String
 }
 
 fun formatTextWithProfEddieBranding(rawText: String, brandingFooter: String): String {

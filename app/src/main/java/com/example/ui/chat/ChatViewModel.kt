@@ -494,7 +494,17 @@ data class ChatUiState(
 
     // Nano Banana Pro Multi-Turn Native History & Description
     val nanoBananaProHistoryJson: String = "",
-    val nanoBananaProLastDescription: String = ""
+    val nanoBananaProLastDescription: String = "",
+
+    // Local Graphics Studio handoff state
+    val graphicsPendingSourceUrl: String? = null,
+    val graphicsPendingSourceLabel: String? = null,
+
+    // AI Graphics Studio Advance state
+    val aiGraphicsIsLoading: Boolean = false,
+    val aiGraphicsLog: String = "",
+    val aiGraphicsPendingSourceUrl: String? = null,
+    val aiGraphicsPendingSourceLabel: String? = null
 ) {
     val currentSession: ChatSession
         get() = sessions.find { it.id == currentSessionId } ?: sessions.firstOrNull() ?: ChatSession()
@@ -6726,6 +6736,206 @@ class ChatViewModel(
                 model = editedEntity.model,
                 clientTimestamp = editedEntity.timestamp
             )
+        }
+    }
+
+    fun openGraphicsStudioWithImage(sourceUrl: String, label: String = "AI Artwork") {
+        _uiState.update {
+            it.copy(
+                graphicsPendingSourceUrl = sourceUrl,
+                graphicsPendingSourceLabel = label
+            )
+        }
+    }
+
+    fun clearGraphicsPendingSource() {
+        _uiState.update {
+            it.copy(
+                graphicsPendingSourceUrl = null,
+                graphicsPendingSourceLabel = null
+            )
+        }
+    }
+
+    fun saveGraphicsStudioImage(
+        prompt: String,
+        aspectRatio: String,
+        savedFilePath: String
+    ) {
+        viewModelScope.launch {
+            val editedEntity = com.example.data.db.GeneratedImageEntity(
+                id = java.util.UUID.randomUUID().toString(),
+                prompt = prompt,
+                imageUrl = savedFilePath,
+                style = "Graphics Studio",
+                aspectRatio = aspectRatio,
+                timestamp = System.currentTimeMillis(),
+                userEmail = activeUserScopeKey,
+                model = "local-graphics-editor"
+            )
+            chatDao.insertGeneratedImage(editedEntity)
+            firestoreSync?.saveGeneratedImage(
+                id = editedEntity.id,
+                prompt = editedEntity.prompt,
+                imageUrl = editedEntity.imageUrl,
+                style = editedEntity.style,
+                aspectRatio = editedEntity.aspectRatio,
+                model = editedEntity.model,
+                clientTimestamp = editedEntity.timestamp
+            )
+        }
+    }
+
+    fun openAiGraphicsWithImage(sourceUrl: String, label: String = "AI Artwork") {
+        _uiState.update {
+            it.copy(
+                aiGraphicsPendingSourceUrl = sourceUrl,
+                aiGraphicsPendingSourceLabel = label
+            )
+        }
+    }
+
+    fun clearAiGraphicsPendingSource() {
+        _uiState.update {
+            it.copy(
+                aiGraphicsPendingSourceUrl = null,
+                aiGraphicsPendingSourceLabel = null
+            )
+        }
+    }
+
+    fun clearAiGraphicsLog() {
+        _uiState.update { it.copy(aiGraphicsLog = "") }
+    }
+
+    fun executeAiGraphicsTool(
+        tool: com.example.ui.graphics.AiGraphicsTool,
+        sourceBitmap: android.graphics.Bitmap,
+        params: com.example.ui.graphics.AiGraphicsParametersState,
+        brushStrokes: List<com.example.ui.graphics.AiBrushStroke>,
+        cachedSubjectCutout: android.graphics.Bitmap?,
+        onSubscriptionRequired: () -> Unit,
+        onTopUpRequired: () -> Unit,
+        onError: (String) -> Unit,
+        onSuccess: (com.example.data.AiGraphicsExecutionResult) -> Unit
+    ) {
+        if (tool.isProFeature && !_uiState.value.isSubscribed) {
+            _uiState.update {
+                it.copy(aiGraphicsLog = "${it.aiGraphicsLog}> [PRO Required] ${tool.title} requires an active Pro subscription.\n")
+            }
+            onSubscriptionRequired()
+            return
+        }
+
+        val tokenCost = com.example.ui.graphics.AiGraphicsTokenPricing.estimateCost(tool, params)
+        if (tokenCost > 0.0 && _uiState.value.userTokens < tokenCost) {
+            _uiState.update {
+                it.copy(
+                    aiGraphicsLog = "${it.aiGraphicsLog}> Insufficient Credits (${tokenCost.formatTokens()} Cr required). 0 Credits deducted.\n"
+                )
+            }
+            onTopUpRequired()
+            return
+        }
+
+        if (_uiState.value.aiGraphicsIsLoading) return
+
+        val proxyRoot = _uiState.value.proxyBaseUrl
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    aiGraphicsIsLoading = true,
+                    aiGraphicsLog = "${it.aiGraphicsLog}\n=== ${tool.title} ===\n> Estimated cost: ${if (tokenCost <= 0.0) "Free" else "${tokenCost.formatTokens()} Cr"}\n"
+                )
+            }
+            try {
+                val result = repository.executeAiGraphicsTool(
+                    proxyBaseUrl = proxyRoot,
+                    tool = tool,
+                    sourceBitmap = sourceBitmap,
+                    params = params,
+                    brushStrokes = brushStrokes,
+                    cachedSubjectCutout = cachedSubjectCutout,
+                    onProgressLog = { msg ->
+                        _uiState.update { state ->
+                            state.copy(aiGraphicsLog = state.aiGraphicsLog + msg)
+                        }
+                    }
+                )
+
+                var deducted = 0.0
+                if (tokenCost > 0.0) {
+                    val nextTokens = (_uiState.value.userTokens - tokenCost).coerceAtLeast(0.0)
+                    deducted = tokenCost
+                    _uiState.update { it.copy(userTokens = nextTokens) }
+                    saveTokensToPrefs(nextTokens)
+                    logTokenUsage(
+                        featureType = "AI Graphics Studio",
+                        detail = "${tool.title} | ${result.summaryNote}",
+                        tokenCost = deducted
+                    )
+                }
+
+                // Auto-persist edited AI artwork to permanent files + Room + Firestore
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val ctx = AppContextProvider.context
+                        val dir = java.io.File(ctx.filesDir, "generated_images").apply { mkdirs() }
+                        val usePng = tool == com.example.ui.graphics.AiGraphicsTool.BG_REMOVE || result.resultBitmap.hasAlpha()
+                        val ext = if (usePng) "png" else "jpg"
+                        val outFile = java.io.File(dir, "ai_gfx_${tool.id}_${System.currentTimeMillis()}.$ext")
+                        java.io.FileOutputStream(outFile).use { fos ->
+                            if (usePng) {
+                                result.resultBitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fos)
+                            } else {
+                                result.resultBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 94, fos)
+                            }
+                        }
+                        val entity = com.example.data.db.GeneratedImageEntity(
+                            id = UUID.randomUUID().toString(),
+                            prompt = "${tool.title}: ${result.summaryNote}",
+                            imageUrl = outFile.absolutePath,
+                            style = "AI Graphics Advance",
+                            aspectRatio = "${result.resultBitmap.width}:${result.resultBitmap.height}",
+                            timestamp = System.currentTimeMillis(),
+                            userEmail = activeUserScopeKey,
+                            model = "ai-graphics-${tool.id}"
+                        )
+                        chatDao.insertGeneratedImage(entity)
+                        firestoreSync?.saveGeneratedImage(
+                            id = entity.id,
+                            prompt = entity.prompt,
+                            imageUrl = entity.imageUrl,
+                            style = entity.style,
+                            aspectRatio = entity.aspectRatio,
+                            model = entity.model,
+                            clientTimestamp = entity.timestamp
+                        )
+                    }
+                }
+
+                _uiState.update {
+                    val creditMsg = if (deducted > 0.0) "> Deducted ${deducted.formatTokens()} Cr.\n" else "> Free operation (0 Cr).\n"
+                    it.copy(
+                        aiGraphicsIsLoading = false,
+                        aiGraphicsLog = it.aiGraphicsLog + "> ${result.summaryNote}\n$creditMsg"
+                    )
+                }
+                onSuccess(result)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val safeMsg = BackendProxyClient.sanitizeForDisplay(
+                    e.localizedMessage ?: "AI Graphics processing error.",
+                    proxyRoot
+                )
+                _uiState.update {
+                    it.copy(
+                        aiGraphicsIsLoading = false,
+                        aiGraphicsLog = "${it.aiGraphicsLog}> Error: $safeMsg\n> 0 Credits deducted.\n"
+                    )
+                }
+                onError(safeMsg)
+            }
         }
     }
 

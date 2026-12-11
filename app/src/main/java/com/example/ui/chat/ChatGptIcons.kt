@@ -567,3 +567,38 @@ fun ChatGptFileIcon(
         )
     }
 }
+
+@Composable
+fun GraphicsEditorCropSlidersIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 20.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val stroke = this.size.minDimension * 0.095f
+
+        // Crop frame L-brackets + inner sparkle/grid
+        val topLeft = Path().apply {
+            moveTo(w * 0.14f, h * 0.28f)
+            lineTo(w * 0.72f, h * 0.28f)
+            lineTo(w * 0.72f, h * 0.86f)
+        }
+        drawPath(
+            path = topLeft,
+            color = tint,
+            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        val bottomRight = Path().apply {
+            moveTo(w * 0.28f, h * 0.14f)
+            lineTo(w * 0.28f, h * 0.72f)
+            lineTo(w * 0.86f, h * 0.72f)
+        }
+        drawPath(
+            path = bottomRight,
+            color = tint,
+            style = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}

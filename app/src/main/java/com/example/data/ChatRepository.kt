@@ -3554,4 +3554,25 @@ class ChatRepository {
             onLogMessage = onLogMessage
         )
     }
+
+    suspend fun executeAiGraphicsTool(
+        proxyBaseUrl: String,
+        tool: com.example.ui.graphics.AiGraphicsTool,
+        sourceBitmap: android.graphics.Bitmap,
+        params: com.example.ui.graphics.AiGraphicsParametersState,
+        brushStrokes: List<com.example.ui.graphics.AiBrushStroke>,
+        cachedSubjectCutout: android.graphics.Bitmap?,
+        onProgressLog: (String) -> Unit
+    ): AiGraphicsExecutionResult {
+        return AiGraphicsClient.executeTool(
+            client = client,
+            proxyBaseUrl = proxyBaseUrl,
+            tool = tool,
+            sourceBitmap = sourceBitmap,
+            params = params,
+            brushStrokes = brushStrokes,
+            cachedSubjectCutout = cachedSubjectCutout,
+            onProgressLog = onProgressLog
+        )
+    }
 }

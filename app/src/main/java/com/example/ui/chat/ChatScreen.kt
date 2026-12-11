@@ -7,6 +7,7 @@ import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import android.net.Uri
 import android.graphics.BitmapFactory
+import com.example.ui.graphics.EddieGraphicsStudioView
 import java.util.UUID
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1004,6 +1005,85 @@ fun ChatScreen(
                     onOpenSubscription = {
                         showSubscriptionDialog = true
                     },
+                    onOpenTopUp = {
+                        viewModel.fetchTopUpPackagesFromProxy()
+                        showTopUpDialog = true
+                    },
+                    onEditInGraphicsStudio = { imageUrl, promptLabel ->
+                        viewModel.openGraphicsStudioWithImage(
+                            sourceUrl = imageUrl,
+                            label = promptLabel.take(28).ifBlank { "AI Artwork" }
+                        )
+                        activeTab = "graphics_studio"
+                    },
+                    onOpenInAiGraphicsStudio = { imageUrl, promptLabel ->
+                        viewModel.openAiGraphicsWithImage(
+                            sourceUrl = imageUrl,
+                            label = promptLabel.take(28).ifBlank { "AI Artwork" }
+                        )
+                        activeTab = "ai_graphics"
+                    }
+                )
+            } else if (activeTab == "graphics_studio") {
+                EddieGraphicsStudioView(
+                    uiState = uiState,
+                    paddingValues = paddingValues,
+                    pendingSourceUrl = uiState.graphicsPendingSourceUrl,
+                    pendingSourceLabel = uiState.graphicsPendingSourceLabel,
+                    onClearPendingSource = { viewModel.clearGraphicsPendingSource() },
+                    onSaveToImageStudio = { prompt, aspectRatio, savedPath ->
+                        viewModel.saveGraphicsStudioImage(
+                            prompt = prompt,
+                            aspectRatio = aspectRatio,
+                            savedFilePath = savedPath
+                        )
+                    },
+                    onSendToVisionAnalyzer = { uri, bitmap ->
+                        viewModel.selectVisionImage(uri, bitmap)
+                        activeTab = "ai_vision"
+                    }
+                )
+            } else if (activeTab == "ai_graphics") {
+                com.example.ui.graphics.EddieAiGraphicsStudioView(
+                    uiState = uiState,
+                    paddingValues = paddingValues,
+                    pendingSourceUrl = uiState.aiGraphicsPendingSourceUrl,
+                    pendingSourceLabel = uiState.aiGraphicsPendingSourceLabel,
+                    onClearPendingSource = { viewModel.clearAiGraphicsPendingSource() },
+                    onRunAiTool = { tool, srcBmp, params, strokes, cachedCutout, onSuccess ->
+                        viewModel.executeAiGraphicsTool(
+                            tool = tool,
+                            sourceBitmap = srcBmp,
+                            params = params,
+                            brushStrokes = strokes,
+                            cachedSubjectCutout = cachedCutout,
+                            onSubscriptionRequired = { showSubscriptionDialog = true },
+                            onTopUpRequired = {
+                                viewModel.fetchTopUpPackagesFromProxy()
+                                showTopUpDialog = true
+                            },
+                            onError = { errMsg ->
+                                Toast.makeText(context, errMsg, Toast.LENGTH_LONG).show()
+                            },
+                            onSuccess = onSuccess
+                        )
+                    },
+                    onSaveToImageStudio = { prompt, aspectRatio, savedPath ->
+                        viewModel.saveGraphicsStudioImage(
+                            prompt = prompt,
+                            aspectRatio = aspectRatio,
+                            savedFilePath = savedPath
+                        )
+                    },
+                    onOpenInLocalGraphicsEditor = { path, label ->
+                        viewModel.openGraphicsStudioWithImage(path, label)
+                        activeTab = "graphics_studio"
+                    },
+                    onSendToVisionAnalyzer = { uri, bitmap ->
+                        viewModel.selectVisionImage(uri, bitmap)
+                        activeTab = "ai_vision"
+                    },
+                    onClearAiLog = { viewModel.clearAiGraphicsLog() },
                     onOpenTopUp = {
                         viewModel.fetchTopUpPackagesFromProxy()
                         showTopUpDialog = true
@@ -2059,7 +2139,7 @@ fun ChatScreen(
                 Button(
                     onClick = {
                         if (inputApiValue.isNotBlank()) {
-                            val targetFeatureTab = if (activeTab !in setOf("image_gen", "video_gen", "music_gen", "tts_studio", "token_history")) activeTab else "chat"
+                            val targetFeatureTab = if (activeTab !in setOf("image_gen", "graphics_studio", "ai_graphics", "video_gen", "music_gen", "tts_studio", "token_history")) activeTab else "chat"
                             viewModel.addCustomModel(
                                 displayName = inputModelName.ifBlank { inputApiValue },
                                 apiValue = inputApiValue.trim(),
@@ -3621,7 +3701,9 @@ fun EddieImageGeneratorView(
     onClearNanoBananaHistory: () -> Unit = {},
     onUpdateNanoBananaHistoryJson: (String) -> Unit = {},
     onOpenSubscription: () -> Unit = {},
-    onOpenTopUp: () -> Unit = onOpenSubscription
+    onOpenTopUp: () -> Unit = onOpenSubscription,
+    onEditInGraphicsStudio: (String, String) -> Unit = { _, _ -> },
+    onOpenInAiGraphicsStudio: (String, String) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val menuScope = rememberCoroutineScope()
@@ -5633,6 +5715,44 @@ fun EddieImageGeneratorView(
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                    OutlinedButton(
+                        onClick = {
+                            val targetUrl = imageItem.imageUrl
+                            val targetPrompt = imageItem.prompt
+                            selectedImageForZoom = null
+                            onEditInGraphicsStudio(targetUrl, targetPrompt)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("artwork_detail_graphics_studio_button")
+                    ) {
+                        Text(
+                            text = LocalAppStrings.current.graphicsStudio,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val targetUrl = imageItem.imageUrl
+                            val targetPrompt = imageItem.prompt
+                            selectedImageForZoom = null
+                            onOpenInAiGraphicsStudio(targetUrl, targetPrompt)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("artwork_detail_ai_graphics_studio_button")
+                    ) {
+                        Text(
+                            text = LocalAppStrings.current.aiGraphicsStudio,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     TextButton(
                         onClick = {
                             onDeleteImage(imageItem.id)

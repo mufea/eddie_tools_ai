@@ -335,6 +335,28 @@ fun ChatGptSidebar(
                 )
 
                 SidebarNavRow(
+                    icon = { tint -> GraphicsEditorCropSlidersIcon(tint = tint, size = 17.dp) },
+                    title = strings.graphicsStudio,
+                    selected = activeTab == "graphics_studio",
+                    modifier = Modifier.testTag("sidebar_nav_graphics_studio"),
+                    onClick = {
+                        onSelectTab("graphics_studio")
+                        onCloseDrawer()
+                    }
+                )
+
+                SidebarNavRow(
+                    icon = { tint -> Icon(Icons.Default.Star, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
+                    title = strings.aiGraphicsStudio,
+                    selected = activeTab == "ai_graphics",
+                    modifier = Modifier.testTag("sidebar_nav_ai_graphics_studio"),
+                    onClick = {
+                        onSelectTab("ai_graphics")
+                        onCloseDrawer()
+                    }
+                )
+
+                SidebarNavRow(
                     icon = { tint -> Icon(Icons.Default.PlayArrow, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) },
                     title = strings.sidebarVideoGenStudio,
                     selected = activeTab == "video_gen",
