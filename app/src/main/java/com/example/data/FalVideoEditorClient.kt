@@ -366,36 +366,166 @@ class FalVideoEditorClient {
         onLog: (String) -> Unit
     ): VideoEditorQueueSubmitResponse {
         val submitUrl = BackendProxyClient.resolveEndpoint(proxyBaseUrl, "/api/video")
-        onLog("> [Fal Video Queue] Submitting job to $modelId via secure proxy...\n")
 
+        // Bria/BiRefNet only remove backgrounds; if user picked AI Scene Prompt Swap, route to FLUX.3 Edit Video
+        val initialModelId = if (
+            params.selectedMode == AiVideoEditMode.BG_REMOVE_REPLACE &&
+            params.bgReplaceMode == AiVideoBgReplaceMode.AI_PROMPT_SCENE &&
+            (modelId.contains("bria/") || modelId.contains("birefnet"))
+        ) {
+            onLog("> [Fal Routing] Routing AI scene backdrop prompt swap to blackforestlabs/flux-3/edit-video...\n")
+            "blackforestlabs/flux-3/edit-video"
+        } else {
+            modelId
+        }
+
+        val candidates = buildList {
+            add(initialModelId)
+            val alt = if (initialModelId.startsWith("fal-ai/")) {
+                initialModelId.removePrefix("fal-ai/")
+            } else {
+                "fal-ai/$initialModelId"
+            }
+            if (alt.isNotBlank() && alt != initialModelId) {
+                add(alt)
+            }
+        }
+
+        var lastError: Exception? = null
+        for ((idx, candidateModel) in candidates.withIndex()) {
+            onLog("> [Fal Video Queue] Submitting job to $candidateModel via secure proxy...\n")
+
+            val requestJson = buildQueueRequestJson(
+                targetModelId = candidateModel,
+                preparedVideoUrl = preparedVideoUrl,
+                resolvedRefImageUrl = resolvedRefImageUrl,
+                stabilityGuideUrl = stabilityGuideUrl,
+                params = params
+            )
+
+            val request = Request.Builder()
+                .url(submitUrl)
+                .withProxyAuth("Key", firebaseToken)
+                .header("Content-Type", "application/json")
+                .post(requestJson.toString().toRequestBody("application/json".toMediaTypeOrNull()))
+                .build()
+
+            try {
+                val responseBody = executeWithExponentialBackoff(request, "Fal Video Editor Submit", onLog)
+                val responseJson = JSONObject(responseBody)
+
+                // Handle synchronous instant-return endpoints gracefully if proxy resolves immediately
+                val immediateUrl = extractVideoUrlFromJson(responseJson)
+                val requestId = responseJson.optString("request_id")
+                if (requestId.isBlank() && !immediateUrl.isNullOrBlank()) {
+                    val syntheticId = "sync-${UUID.randomUUID().toString().take(8)}"
+                    return VideoEditorQueueSubmitResponse(
+                        requestId = syntheticId,
+                        statusUrl = "SYNC_DONE:$immediateUrl",
+                        responseUrl = "SYNC_DONE:$immediateUrl"
+                    )
+                }
+
+                if (requestId.isBlank()) {
+                    val safeBody = BackendProxyClient.sanitizeForDisplay(responseBody, proxyBaseUrl)
+                    throw IllegalStateException("Video editor queue submission failed (missing request_id): $safeBody")
+                }
+
+                val statusUrl = responseJson.optString("status_url").ifBlank {
+                    "https://queue.fal.run/$candidateModel/requests/$requestId/status"
+                }
+                val responseUrl = responseJson.optString("response_url").ifBlank {
+                    "https://queue.fal.run/$candidateModel/requests/$requestId"
+                }
+
+                onLog("> [Fal Video Queue] Queued! Request ID: $requestId\n")
+                return VideoEditorQueueSubmitResponse(requestId, statusUrl, responseUrl)
+            } catch (e: IllegalStateException) {
+                lastError = e
+                val msg = e.message.orEmpty()
+                val is404 = msg.contains("HTTP 404", ignoreCase = true) || msg.contains("not found", ignoreCase = true)
+                if (is404 && idx < candidates.lastIndex) {
+                    val nextModel = candidates[idx + 1]
+                    onLog("> [Endpoint Fallback] $candidateModel returned 404; trying alternate route $nextModel...\n")
+                    continue
+                }
+                throw e
+            }
+        }
+        throw lastError ?: IllegalStateException("Video editor queue submission failed.")
+    }
+
+    private fun buildQueueRequestJson(
+        targetModelId: String,
+        preparedVideoUrl: String,
+        resolvedRefImageUrl: String?,
+        stabilityGuideUrl: String?,
+        params: AiVideoEditorParametersState
+    ): JSONObject {
         val effectivePrompt = buildEffectivePrompt(params)
         val parsedSeed = params.seed.trim().toIntOrNull()
-        val mLower = modelId.lowercase()
+        val mLower = targetModelId.lowercase()
+        val isWanRef = mLower.contains("wan/") && mLower.contains("reference-to-video")
+        val isSeedanceRef = mLower.contains("seedance") && mLower.contains("reference-to-video")
+        val isLumaRay = mLower.contains("luma/")
 
-        val requestJson = JSONObject().apply {
+        val normalizedResolution = when {
+            isLumaRay && params.resolution.equals("480p", ignoreCase = true) -> "540p"
+            isLumaRay && params.resolution.equals("4K", ignoreCase = true) -> "1080p"
+            else -> params.resolution
+        }
+
+        return JSONObject().apply {
             put("provider", "fal")
-            put("model", modelId)
-            put("video_url", preparedVideoUrl)
+            put("model", targetModelId)
+
+            if (isWanRef || isSeedanceRef) {
+                put("video_urls", JSONArray().apply { put(preparedVideoUrl) })
+            } else {
+                put("video_url", preparedVideoUrl)
+            }
 
             when (params.selectedMode) {
                 AiVideoEditMode.PROMPT_EDIT -> {
-                    put("prompt", effectivePrompt)
-                    if (params.negativePrompt.isNotBlank()) put("negative_prompt", params.negativePrompt.trim())
-                    put("strength", params.strength.coerceIn(0.15f, 0.95f).toDouble())
-                    put("keep_audio", params.keepOriginalAudio)
-                    if (params.resolution != "auto") put("resolution", params.resolution)
+                    val finalPrompt = when {
+                        (isWanRef || isSeedanceRef) && !effectivePrompt.contains("@Video1", ignoreCase = true) ->
+                            "Using @Video1, $effectivePrompt"
+                        else -> effectivePrompt
+                    }
+                    put("prompt", finalPrompt)
+                    if (params.negativePrompt.isNotBlank() && !isLumaRay) {
+                        put("negative_prompt", params.negativePrompt.trim())
+                    }
+                    if (!isLumaRay && !isWanRef && !isSeedanceRef) {
+                        put("strength", params.strength.coerceIn(0.15f, 0.95f).toDouble())
+                    }
+                    if (!isWanRef) {
+                        put("keep_audio", params.keepOriginalAudio)
+                    }
+                    if (normalizedResolution != "auto") put("resolution", normalizedResolution)
                     if (!resolvedRefImageUrl.isNullOrBlank()) {
-                        put("image_url", resolvedRefImageUrl)
-                        put("reference_image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                        if (isSeedanceRef) {
+                            put("image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                        } else {
+                            put("image_url", resolvedRefImageUrl)
+                            put("reference_image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                        }
                     }
                 }
 
                 AiVideoEditMode.STYLE_TRANSFER -> {
-                    put("prompt", effectivePrompt)
+                    val finalPrompt = when {
+                        isWanRef && !effectivePrompt.contains("@Video1", ignoreCase = true) ->
+                            "Restyle @Video1: $effectivePrompt"
+                        else -> effectivePrompt
+                    }
+                    put("prompt", finalPrompt)
                     if (params.negativePrompt.isNotBlank()) put("negative_prompt", params.negativePrompt.trim())
-                    put("strength", params.strength.coerceIn(0.20f, 0.95f).toDouble())
-                    put("keep_audio", params.keepOriginalAudio)
-                    if (params.resolution != "auto") put("resolution", params.resolution)
+                    if (!isWanRef) {
+                        put("strength", params.strength.coerceIn(0.20f, 0.95f).toDouble())
+                        put("keep_audio", params.keepOriginalAudio)
+                    }
+                    if (normalizedResolution != "auto") put("resolution", normalizedResolution)
                     val styleRef = resolvedRefImageUrl ?: stabilityGuideUrl
                     if (!styleRef.isNullOrBlank()) {
                         put("image_url", styleRef)
@@ -406,11 +536,15 @@ class FalVideoEditorClient {
                 AiVideoEditMode.OBJECT_SWAP -> {
                     put("prompt", effectivePrompt)
                     if (params.negativePrompt.isNotBlank()) put("negative_prompt", params.negativePrompt.trim())
-                    put("strength", params.strength.coerceIn(0.20f, 0.95f).toDouble())
+                    if (!mLower.contains("recast")) {
+                        put("strength", params.strength.coerceIn(0.20f, 0.95f).toDouble())
+                    }
                     put("keep_audio", params.keepOriginalAudio)
                     if (!resolvedRefImageUrl.isNullOrBlank()) {
-                        put("image_url", resolvedRefImageUrl)
                         put("reference_image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                        if (!mLower.contains("recast")) {
+                            put("image_url", resolvedRefImageUrl)
+                        }
                         if (mLower.contains("kling-video/o3") || mLower.contains("kling-video/o1")) {
                             put("elements", JSONArray().apply {
                                 put(JSONObject().apply {
@@ -434,37 +568,47 @@ class FalVideoEditorClient {
                 }
 
                 AiVideoEditMode.BG_REMOVE_REPLACE -> {
-                    when (params.bgReplaceMode) {
-                        AiVideoBgReplaceMode.TRANSPARENT_CLEAN -> {
-                            put("background_color", "transparent")
-                            put("output_format", "mp4")
+                    if (mLower.contains("flux-3/edit-video")) {
+                        val bgPrompt = effectivePrompt.ifBlank { "clean modern studio backdrop" }
+                        put("prompt", "Replace the background behind the main subject with: $bgPrompt")
+                        put("keep_audio", params.keepOriginalAudio)
+                        if (!resolvedRefImageUrl.isNullOrBlank()) {
+                            put("image_url", resolvedRefImageUrl)
                         }
-                        AiVideoBgReplaceMode.SOLID_COLOR -> {
-                            put("background_color", params.bgColorHex)
-                        }
-                        AiVideoBgReplaceMode.AI_PROMPT_SCENE -> {
-                            put("prompt", effectivePrompt.ifBlank { "clean modern studio backdrop" })
-                            if (!resolvedRefImageUrl.isNullOrBlank()) {
-                                put("background_image_url", resolvedRefImageUrl)
+                    } else {
+                        when (params.bgReplaceMode) {
+                            AiVideoBgReplaceMode.TRANSPARENT_CLEAN -> {
+                                put("background_color", "transparent")
+                            }
+                            AiVideoBgReplaceMode.SOLID_COLOR -> {
+                                put("background_color", params.bgColorHex)
+                            }
+                            AiVideoBgReplaceMode.AI_PROMPT_SCENE -> {
+                                put("prompt", effectivePrompt.ifBlank { "clean modern studio backdrop" })
                             }
                         }
                     }
-                    put("keep_audio", params.keepOriginalAudio)
                 }
 
                 AiVideoEditMode.REFRAME_EXPAND -> {
                     val ratio = if (params.aspectRatio == "auto") "9:16" else params.aspectRatio
                     put("aspect_ratio", ratio)
                     if (effectivePrompt.isNotBlank()) put("prompt", effectivePrompt)
-                    put("resolution", params.resolution)
-                    put("keep_audio", params.keepOriginalAudio)
+                    put("resolution", normalizedResolution)
+                    if (!isLumaRay) {
+                        put("keep_audio", params.keepOriginalAudio)
+                    }
                 }
 
                 AiVideoEditMode.EXTEND_CLIP -> {
                     put("prompt", effectivePrompt.ifBlank { "Continue the motion smoothly forward" })
-                    put("duration", "${params.extendSeconds}s")
+                    if (mLower.contains("minimax/h3")) {
+                        put("duration", params.extendSeconds.coerceIn(1, 15))
+                    } else {
+                        put("duration", "${params.extendSeconds}s")
+                    }
                     if (params.aspectRatio != "auto") put("aspect_ratio", params.aspectRatio)
-                    put("resolution", params.resolution)
+                    put("resolution", normalizedResolution)
                     put("keep_audio", params.keepOriginalAudio)
                 }
             }
@@ -473,43 +617,6 @@ class FalVideoEditorClient {
                 put("seed", parsedSeed)
             }
         }
-
-        val request = Request.Builder()
-            .url(submitUrl)
-            .withProxyAuth("Key", firebaseToken)
-            .header("Content-Type", "application/json")
-            .post(requestJson.toString().toRequestBody("application/json".toMediaTypeOrNull()))
-            .build()
-
-        val responseBody = executeWithExponentialBackoff(request, "Fal Video Editor Submit", onLog)
-        val responseJson = JSONObject(responseBody)
-
-        // Handle synchronous instant-return endpoints gracefully if proxy resolves immediately
-        val immediateUrl = extractVideoUrlFromJson(responseJson)
-        val requestId = responseJson.optString("request_id")
-        if (requestId.isBlank() && !immediateUrl.isNullOrBlank()) {
-            val syntheticId = "sync-${UUID.randomUUID().toString().take(8)}"
-            return VideoEditorQueueSubmitResponse(
-                requestId = syntheticId,
-                statusUrl = "SYNC_DONE:$immediateUrl",
-                responseUrl = "SYNC_DONE:$immediateUrl"
-            )
-        }
-
-        if (requestId.isBlank()) {
-            val safeBody = BackendProxyClient.sanitizeForDisplay(responseBody, proxyBaseUrl)
-            throw IllegalStateException("Video editor queue submission failed (missing request_id): $safeBody")
-        }
-
-        val statusUrl = responseJson.optString("status_url").ifBlank {
-            "https://queue.fal.run/$modelId/requests/$requestId/status"
-        }
-        val responseUrl = responseJson.optString("response_url").ifBlank {
-            "https://queue.fal.run/$modelId/requests/$requestId"
-        }
-
-        onLog("> [Fal Video Queue] Queued! Request ID: $requestId\n")
-        return VideoEditorQueueSubmitResponse(requestId, statusUrl, responseUrl)
     }
 
     private suspend fun pollStatus(

@@ -198,19 +198,29 @@ object AiVideoEditorCatalog {
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
-            id = "fal-ai/flux-3.1/edit-video",
-            displayName = "FLUX 3.1 Edit Video",
-            providerLabel = "Fal · FLUX",
+            id = "blackforestlabs/flux-3/edit-video",
+            displayName = "FLUX.3 Edit Video",
+            providerLabel = "Fal · FLUX.3",
             mode = AiVideoEditMode.PROMPT_EDIT,
-            description = "Sharp structural video editing powered by FLUX 3.1 temporal attention.",
+            description = "Targeted natural-language video editing by Black Forest Labs preserving motion & timing.",
             supportsStrength = true,
             supportsResolution = true,
             supportsAudioToggle = true,
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
-            id = "fal-ai/wan-2.6/video-to-video",
-            displayName = "Wan 2.6 Video-to-Video",
+            id = "luma/agent/ray/v3.2/video-to-video",
+            displayName = "Luma Ray 3.2 Modify Video",
+            providerLabel = "Fal · Luma",
+            mode = AiVideoEditMode.PROMPT_EDIT,
+            description = "Cinematic Luma Ray 3.2 video-to-video transformation preserving camera & subject motion.",
+            supportsStrength = true,
+            supportsResolution = true,
+            supportsAudioToggle = true
+        ),
+        FalVideoEditModelSpec(
+            id = "wan/v2.6/reference-to-video",
+            displayName = "Wan 2.6 Reference-to-Video",
             providerLabel = "Fal · Alibaba Wan",
             mode = AiVideoEditMode.PROMPT_EDIT,
             description = "Expressive scene & atmosphere transformations with multi-shot motion smoothness.",
@@ -219,54 +229,45 @@ object AiVideoEditorCatalog {
             supportsAudioToggle = false
         ),
         FalVideoEditModelSpec(
-            id = "fal-ai/bytedance/seedance/v1/pro/video-to-video",
-            displayName = "Seedance Pro V2V",
+            id = "bytedance/seedance-2.5/reference-to-video",
+            displayName = "Seedance 2.5 Reference V2V",
             providerLabel = "Fal · ByteDance",
             mode = AiVideoEditMode.PROMPT_EDIT,
-            description = "Cinematic camera-aware video editing with smooth temporal coherence.",
+            description = "Cinematic camera-aware multi-reference video editing with native audio sync.",
             isPro = true,
             extraCredits = 4.0,
             supportsStrength = true,
             supportsResolution = true,
-            supportsAudioToggle = true
-        ),
-        FalVideoEditModelSpec(
-            id = "fal-ai/minimax/h3/video-to-video",
-            displayName = "MiniMax H3 Video Edit",
-            providerLabel = "Fal · MiniMax",
-            mode = AiVideoEditMode.PROMPT_EDIT,
-            description = "Dynamic physics-consistent edits and atmospheric transformations.",
-            supportsStrength = true,
-            supportsResolution = true,
-            supportsAudioToggle = true
+            supportsAudioToggle = true,
+            supportsReferenceImage = true
         ),
 
         // STYLE TRANSFER
         FalVideoEditModelSpec(
-            id = "fal-ai/decart/lucy-restyle",
+            id = "decart/lucy-restyle",
             displayName = "Lucy Restyle (Decart)",
             providerLabel = "Fal · Decart",
             mode = AiVideoEditMode.STYLE_TRANSFER,
-            description = "Ultra-coherent real-time motion-preserving artistic video restyling.",
+            description = "Ultra-coherent motion-preserving artistic video restyling.",
             supportsStrength = true,
             supportsResolution = true,
             supportsAudioToggle = true,
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
-            id = "fal-ai/ltx-2/video-to-video",
-            displayName = "LTX-2 VFX & Restyle",
+            id = "fal-ai/ltx-2.3-quality/reference-video-to-video",
+            displayName = "LTX-2.3 Quality Restyle",
             providerLabel = "Fal · Lightricks",
             mode = AiVideoEditMode.STYLE_TRANSFER,
-            description = "Fast stylized VFX and cinematic restyling with crisp edge lock.",
+            description = "High-detail stylized VFX and cinematic restyling with synchronized audio.",
             supportsStrength = true,
             supportsResolution = true,
             supportsAudioToggle = true,
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
-            id = "fal-ai/wan-2.6/video-to-video",
-            displayName = "Wan 2.6 Style V2V",
+            id = "wan/v2.6/reference-to-video",
+            displayName = "Wan 2.6 Style R2V",
             providerLabel = "Fal · Alibaba Wan",
             mode = AiVideoEditMode.STYLE_TRANSFER,
             description = "Painterly, anime, and stylized restyle transformations across full clips.",
@@ -299,11 +300,22 @@ object AiVideoEditorCatalog {
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
-            id = "fal-ai/flux-3.1/edit-video",
-            displayName = "FLUX 3.1 Subject Swap",
-            providerLabel = "Fal · FLUX",
+            id = "minimax/h3-max/recast",
+            displayName = "MiniMax H3 Max Recast",
+            providerLabel = "Fal · MiniMax",
             mode = AiVideoEditMode.OBJECT_SWAP,
-            description = "Reference-conditioned subject replacement powered by FLUX 3.1.",
+            description = "Recast people in your video using reference portraits while preserving camera & audio.",
+            supportsStrength = false,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true
+        ),
+        FalVideoEditModelSpec(
+            id = "blackforestlabs/flux-3/edit-video",
+            displayName = "FLUX.3 Subject Swap",
+            providerLabel = "Fal · FLUX.3",
+            mode = AiVideoEditMode.OBJECT_SWAP,
+            description = "Reference-conditioned subject replacement powered by FLUX.3.",
             supportsStrength = true,
             supportsResolution = true,
             supportsAudioToggle = true,
@@ -334,34 +346,45 @@ object AiVideoEditorCatalog {
 
         // BACKGROUND REMOVAL / REPLACE
         FalVideoEditModelSpec(
-            id = "fal-ai/bria/video/background-removal",
-            displayName = "Bria Video BG Studio",
+            id = "bria/video/background-removal",
+            displayName = "Bria Video BG Removal",
             providerLabel = "Fal · Bria",
             mode = AiVideoEditMode.BG_REMOVE_REPLACE,
-            description = "Clean foreground matting with green screen, solid backdrop, or AI scene swap.",
+            description = "Clean foreground matting for alpha / green screen or studio solid backdrop.",
             supportsStrength = false,
             supportsResolution = true,
             supportsAudioToggle = true,
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
-            id = "fal-ai/birefnet/video",
-            displayName = "BiRefNet Video Matting",
+            id = "fal-ai/birefnet/v2/video",
+            displayName = "BiRefNet v2 Video Matting",
             providerLabel = "Fal · BiRefNet",
             mode = AiVideoEditMode.BG_REMOVE_REPLACE,
-            description = "Crisp hair/edge video segmentation for clean background replacement.",
+            description = "Crisp hair/edge video segmentation for clean background removal.",
             supportsStrength = false,
             supportsResolution = true,
             supportsAudioToggle = true
         ),
+        FalVideoEditModelSpec(
+            id = "blackforestlabs/flux-3/edit-video",
+            displayName = "FLUX.3 AI Scene Backdrop",
+            providerLabel = "Fal · FLUX.3",
+            mode = AiVideoEditMode.BG_REMOVE_REPLACE,
+            description = "Replace background with an AI-generated scene from your prompt.",
+            supportsStrength = true,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true
+        ),
 
         // REFRAME / OUTPAINT
         FalVideoEditModelSpec(
-            id = "fal-ai/luma-dream-machine/ray-2/reframe",
-            displayName = "Luma Ray 2 Reframe",
+            id = "luma/agent/ray/v3.2/reframe",
+            displayName = "Luma Ray 3.2 Reframe",
             providerLabel = "Fal · Luma",
             mode = AiVideoEditMode.REFRAME_EXPAND,
-            description = "Seamlessly extend canvas edges to 9:16, 16:9, 1:1, or 21:9.",
+            description = "Seamlessly outpaint canvas edges to 9:16, 16:9, 1:1, or 21:9.",
             supportsStrength = false,
             supportsAspectRatio = true,
             supportsResolution = true,
@@ -381,25 +404,39 @@ object AiVideoEditorCatalog {
 
         // EXTEND CLIP
         FalVideoEditModelSpec(
-            id = "fal-ai/luma-dream-machine/ray-2/extend",
-            displayName = "Luma Ray 2 Extend",
-            providerLabel = "Fal · Luma",
+            id = "fal-ai/ltx-2.3/extend-video",
+            displayName = "LTX-2.3 Extend Video",
+            providerLabel = "Fal · Lightricks",
             mode = AiVideoEditMode.EXTEND_CLIP,
-            description = "Extend your clip smoothly forward by 5s with cinematic continuity.",
+            description = "Continue your clip forward seamlessly with consistent motion & native audio.",
             supportsStrength = false,
             supportsAspectRatio = true,
             supportsResolution = true,
             supportsAudioToggle = true
         ),
         FalVideoEditModelSpec(
-            id = "fal-ai/kling-video/v2.1/master/extend",
-            displayName = "Kling v2.1 Master Extend",
-            providerLabel = "Fal · Kling",
+            id = "blackforestlabs/flux-3/extend-video",
+            displayName = "FLUX.3 Extend Video",
+            providerLabel = "Fal · FLUX.3",
             mode = AiVideoEditMode.EXTEND_CLIP,
-            description = "Continue character action and camera path forward seamlessly.",
+            description = "High-coherence continuation from the final frame with native audio.",
+            isPro = true,
+            extraCredits = 4.0,
+            supportsStrength = false,
+            supportsAspectRatio = true,
+            supportsResolution = true,
+            supportsAudioToggle = true
+        ),
+        FalVideoEditModelSpec(
+            id = "minimax/h3-max/extend-video",
+            displayName = "MiniMax H3 Max Extend",
+            providerLabel = "Fal · MiniMax",
+            mode = AiVideoEditMode.EXTEND_CLIP,
+            description = "Text-guided continuation with configurable duration up to 1080p.",
             isPro = true,
             extraCredits = 5.0,
             supportsStrength = false,
+            supportsAspectRatio = true,
             supportsResolution = true,
             supportsAudioToggle = true
         )
