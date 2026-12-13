@@ -557,12 +557,11 @@ class FalVideoEditorClient {
 
                 AiVideoEditMode.UPSCALE_ENHANCE -> {
                     put("upscale_factor", params.upscaleFactor.coerceIn(2, 4))
-                    if (effectivePrompt.isNotBlank()) put("prompt", effectivePrompt)
                     if (mLower.contains("seedvr")) {
+                        put("upscale_mode", "factor")
                         put("noise_scale", (1f - params.strength).coerceIn(0.05f, 0.6f).toDouble())
                     }
-                    put("keep_audio", params.keepOriginalAudio)
-                    if (!stabilityGuideUrl.isNullOrBlank()) {
+                    if (!stabilityGuideUrl.isNullOrBlank() && !mLower.contains("topaz") && !mLower.contains("seedvr")) {
                         put("reference_image_url", stabilityGuideUrl)
                     }
                 }
@@ -575,19 +574,24 @@ class FalVideoEditorClient {
                         if (!resolvedRefImageUrl.isNullOrBlank()) {
                             put("image_url", resolvedRefImageUrl)
                         }
-                    } else {
+                    } else if (mLower.contains("bria/")) {
+                        // Bria expects capitalized named color enums and webm_vp9 when Transparent
                         when (params.bgReplaceMode) {
                             AiVideoBgReplaceMode.TRANSPARENT_CLEAN -> {
-                                put("background_color", "transparent")
+                                put("background_color", "Transparent")
+                                put("output_container_and_codec", "webm_vp9")
                             }
                             AiVideoBgReplaceMode.SOLID_COLOR -> {
-                                put("background_color", params.bgColorHex)
+                                put("background_color", mapHexToBriaColorEnum(params.bgColorHex))
+                                put("output_container_and_codec", "mp4_h264")
                             }
                             AiVideoBgReplaceMode.AI_PROMPT_SCENE -> {
-                                put("prompt", effectivePrompt.ifBlank { "clean modern studio backdrop" })
+                                put("background_color", "Green")
+                                put("output_container_and_codec", "mp4_h264")
                             }
                         }
                     }
+                    // Note: fal-ai/birefnet/v2/video only requires video_url (no background_color field)
                 }
 
                 AiVideoEditMode.REFRAME_EXPAND -> {
@@ -896,6 +900,15 @@ class FalVideoEditorClient {
             }
             else -> raw
         }
+    }
+
+    private fun mapHexToBriaColorEnum(hex: String): String = when (hex.trim().uppercase()) {
+        "#00FF00" -> "Green"
+        "#0B0D12", "#000000" -> "Black"
+        "#FFFFFF" -> "White"
+        "#1565C0", "#0000FF" -> "Blue"
+        "#FF6D00" -> "Orange"
+        else -> "Green"
     }
 
     private fun clampBitmapMaxDim(bmp: Bitmap, maxDim: Int): Bitmap {

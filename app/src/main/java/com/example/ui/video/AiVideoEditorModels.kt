@@ -174,6 +174,19 @@ object AiVideoEditorCatalog {
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
+            id = "kling/v4/video-to-video/edit",
+            displayName = "Kling 4.0 Video Edit",
+            providerLabel = "Fal · Kling 4.0",
+            mode = AiVideoEditMode.PROMPT_EDIT,
+            description = "Latest Kling 4.0 natural-language editing with 10-bit motion & stereo audio preservation.",
+            isPro = true,
+            extraCredits = 5.0,
+            supportsStrength = true,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true
+        ),
+        FalVideoEditModelSpec(
             id = "fal-ai/kling-video/o3/pro/video-to-video/edit",
             displayName = "Kling O3 Pro Edit",
             providerLabel = "Fal · Kling PRO",
@@ -283,6 +296,32 @@ object AiVideoEditorCatalog {
             providerLabel = "Fal · Kling",
             mode = AiVideoEditMode.OBJECT_SWAP,
             description = "Swap characters, outfits, or props cleanly using a reference photo.",
+            supportsStrength = true,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true
+        ),
+        FalVideoEditModelSpec(
+            id = "kling/v4/reference-to-video",
+            displayName = "Kling 4.0 Omni Reference",
+            providerLabel = "Fal · Kling 4.0",
+            mode = AiVideoEditMode.OBJECT_SWAP,
+            description = "Omni Reference character & object swap with identity lock up to 4K.",
+            isPro = true,
+            extraCredits = 5.0,
+            supportsStrength = true,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true
+        ),
+        FalVideoEditModelSpec(
+            id = "fal-ai/kling-video/o3/pro/video-to-video/reference",
+            displayName = "Kling O3 Pro Reference",
+            providerLabel = "Fal · Kling PRO",
+            mode = AiVideoEditMode.OBJECT_SWAP,
+            description = "Pro-tier reference-guided video subject & style consistency.",
+            isPro = true,
+            extraCredits = 6.0,
             supportsStrength = true,
             supportsResolution = true,
             supportsAudioToggle = true,
