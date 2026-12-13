@@ -1,6 +1,7 @@
 package com.example.ui.chat
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -9,18 +10,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,22 +30,33 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun ChatGptEmptyState(
     showAgenticTooltip: Boolean,
     onDismissTooltip: () -> Unit,
     isQuickCardsExpanded: Boolean,
-    onExpandQuickCards: () -> Unit,
+    onToggleQuickCards: () -> Unit,
     onCollapseQuickCards: () -> Unit,
     onCreateImageClick: () -> Unit,
     onWriteOrEditClick: () -> Unit,
@@ -158,29 +168,14 @@ fun ChatGptEmptyState(
                 }
             }
 
-            // Collapsed single stacked pill when user hasn't entered the main chat box yet
-            AnimatedVisibility(
-                visible = !isQuickCardsExpanded,
-                enter = fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
-                        expandVertically(expandFrom = Alignment.Bottom),
-                exit = fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
-                        shrinkVertically(shrinkTowards = Alignment.Bottom)
-            ) {
-                CollapsedQuickCardsStackPill(
-                    label = strings.quickActionsChipLabel,
-                    onClick = onExpandQuickCards,
-                    modifier = Modifier.testTag("quick_actions_collapsed_pill")
-                )
-            }
-
-            // Expanded 4 quick action capsule pills stacked vertically above top-left of main chat box
+            // Expanded 4 quick action capsule pills stacked vertically above the Gear anchor button
             AnimatedVisibility(
                 visible = isQuickCardsExpanded,
                 enter = fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
                         expandVertically(
                             expandFrom = Alignment.Bottom,
                             animationSpec = spring(
-                                dampingRatio = 0.85f,
+                                dampingRatio = 0.82f,
                                 stiffness = Spring.StiffnessMediumLow
                             )
                         ),
@@ -191,50 +186,24 @@ fun ChatGptEmptyState(
                         )
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
                     horizontalAlignment = Alignment.Start,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        StackedQuickPill(
-                            label = strings.createImage,
-                            highlighted = true,
-                            onClick = onCreateImageClick,
-                            modifier = Modifier.testTag("quick_action_create_image"),
-                            icon = { tint ->
-                                ChatGptImageGalleryIcon(
-                                    tint = tint,
-                                    size = 18.dp
-                                )
-                            }
-                        )
-
-                        Surface(
-                            onClick = onCollapseQuickCards,
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                            border = BorderStroke(
-                                0.75.dp,
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.24f)
-                            ),
-                            modifier = Modifier
-                                .size(36.dp)
-                                .minimumInteractiveComponentSize()
-                                .testTag("quick_actions_collapse_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = strings.close,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                    StackedQuickPill(
+                        label = strings.createImage,
+                        highlighted = true,
+                        onClick = onCreateImageClick,
+                        modifier = Modifier.testTag("quick_action_create_image"),
+                        icon = { tint ->
+                            ChatGptImageGalleryIcon(
+                                tint = tint,
+                                size = 18.dp
+                            )
                         }
-                    }
+                    )
 
                     StackedQuickPill(
                         label = strings.writeOrEdit,
@@ -285,96 +254,218 @@ fun ChatGptEmptyState(
                     )
                 }
             }
+
+            // Unique interactive Gear button placed at the exact top-left quick cards anchor above the main chat box
+            UniqueQuickGearButton(
+                isExpanded = isQuickCardsExpanded,
+                contentDesc = strings.quickActionsChipLabel,
+                onClick = onToggleQuickCards,
+                modifier = Modifier.testTag("quick_actions_gear_button")
+            )
         }
     }
 }
 
 @Composable
-private fun CollapsedQuickCardsStackPill(
-    label: String,
+private fun UniqueQuickGearButton(
+    isExpanded: Boolean,
+    contentDesc: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.90f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
-        label = "collapsed_stack_press_scale"
+        label = "quick_gear_press_scale"
     )
+    val gearRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 90f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.65f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "quick_gear_rotation"
+    )
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            isExpanded -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.24f else 0.15f)
+            isDark -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
+            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+        },
+        label = "quick_gear_container_color"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isExpanded -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.72f else 0.52f)
+            else -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.34f else 0.22f)
+        },
+        label = "quick_gear_border_color"
+    )
+    val gearColor by animateColorAsState(
+        targetValue = if (isExpanded) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
+        },
+        label = "quick_gear_tint"
+    )
+    val sparkColor = MaterialTheme.colorScheme.primary
 
     Box(
-        modifier = Modifier
-            .padding(top = 6.dp)
+        modifier = modifier
+            .minimumInteractiveComponentSize()
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .semantics {
+                contentDescription = contentDesc
             },
-        contentAlignment = Alignment.BottomStart
+        contentAlignment = Alignment.CenterStart
     ) {
-        // Subtle peeking back card layer to convey collapsed stack
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.42f else 0.52f),
-            border = BorderStroke(
-                0.75.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.24f else 0.16f)
-            ),
-            modifier = Modifier
-                .offset(x = 8.dp, y = (-5).dp)
-                .widthIn(min = 126.dp)
-                .height(38.dp)
-        ) {}
-
         Surface(
             onClick = onClick,
             interactionSource = interactionSource,
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.20f else 0.12f),
+            shape = RoundedCornerShape(16.dp),
+            color = containerColor,
+            tonalElevation = if (isExpanded) 4.dp else 1.dp,
+            shadowElevation = if (isExpanded) 6.dp else 2.dp,
             border = BorderStroke(
-                0.75.dp,
-                MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.36f else 0.24f)
+                width = if (isExpanded) 1.15.dp else 0.85.dp,
+                color = borderColor
             ),
-            modifier = modifier
-                .wrapContentWidth()
-                .defaultMinSize(minHeight = 42.dp)
-                .minimumInteractiveComponentSize()
+            modifier = Modifier.size(46.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    sparkColor.copy(alpha = if (isExpanded) 0.28f else 0.10f),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = size.minDimension * 0.65f
+                            ),
+                            radius = size.minDimension * 0.65f,
+                            center = center
+                        )
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "✦",
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp
-                    ),
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowUp,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
+                UniqueQuickGearIcon(
+                    gearColor = gearColor,
+                    coreSparkColor = sparkColor,
+                    rotationDegrees = gearRotation,
+                    isExpanded = isExpanded,
+                    size = 24.dp
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun UniqueQuickGearIcon(
+    gearColor: Color,
+    coreSparkColor: Color,
+    rotationDegrees: Float,
+    isExpanded: Boolean,
+    size: Dp = 24.dp
+) {
+    Canvas(modifier = Modifier.size(size)) {
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f
+        val rOuter = this.size.minDimension * 0.44f
+        val rRoot = this.size.minDimension * 0.33f
+        val strokeW = this.size.minDimension * 0.085f
+
+        rotate(degrees = rotationDegrees, pivot = Offset(cx, cy)) {
+            // 8 sculpted gear teeth perimeter path
+            val toothCount = 8
+            val path = Path()
+            val step = (2.0 * PI) / toothCount
+            for (i in 0 until toothCount) {
+                val baseAngle = i * step
+                val a0 = baseAngle - step * 0.26
+                val a1 = baseAngle - step * 0.15
+                val a2 = baseAngle + step * 0.15
+                val a3 = baseAngle + step * 0.26
+
+                val p0x = cx + (rRoot * cos(a0)).toFloat()
+                val p0y = cy + (rRoot * sin(a0)).toFloat()
+                val p1x = cx + (rOuter * cos(a1)).toFloat()
+                val p1y = cy + (rOuter * sin(a1)).toFloat()
+                val p2x = cx + (rOuter * cos(a2)).toFloat()
+                val p2y = cy + (rOuter * sin(a2)).toFloat()
+                val p3x = cx + (rRoot * cos(a3)).toFloat()
+                val p3y = cy + (rRoot * sin(a3)).toFloat()
+
+                if (i == 0) path.moveTo(p0x, p0y) else path.lineTo(p0x, p0y)
+                path.lineTo(p1x, p1y)
+                path.lineTo(p2x, p2y)
+                path.lineTo(p3x, p3y)
+            }
+            path.close()
+
+            drawPath(
+                path = path,
+                color = gearColor,
+                style = Stroke(
+                    width = strokeW,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+
+            // Asymmetric technical split orbital arcs inside the gear
+            val arcRadius = this.size.minDimension * 0.22f
+            val arcTopLeft = Offset(cx - arcRadius, cy - arcRadius)
+            val arcSize = androidx.compose.ui.geometry.Size(arcRadius * 2f, arcRadius * 2f)
+            drawArc(
+                color = if (isExpanded) coreSparkColor else gearColor.copy(alpha = 0.65f),
+                startAngle = -35f,
+                sweepAngle = 125f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = strokeW * 0.78f, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = if (isExpanded) coreSparkColor else gearColor.copy(alpha = 0.65f),
+                startAngle = 145f,
+                sweepAngle = 125f,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = strokeW * 0.78f, cap = StrokeCap.Round)
+            )
+        }
+
+        // Crisp 4-point AI spark core inside the gear hub
+        val sparkR = this.size.minDimension * 0.135f
+        val sparkInner = sparkR * 0.34f
+        val sparkPath = Path().apply {
+            moveTo(cx, cy - sparkR)
+            lineTo(cx + sparkInner, cy - sparkInner)
+            lineTo(cx + sparkR, cy)
+            lineTo(cx + sparkInner, cy + sparkInner)
+            lineTo(cx, cy + sparkR)
+            lineTo(cx - sparkInner, cy + sparkInner)
+            lineTo(cx - sparkR, cy)
+            lineTo(cx - sparkInner, cy - sparkInner)
+            close()
+        }
+        drawPath(path = sparkPath, color = coreSparkColor)
     }
 }
 

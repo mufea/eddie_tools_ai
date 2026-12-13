@@ -577,9 +577,8 @@ fun ChatScreen(
                             showAgenticTooltip = uiState.showAgenticTooltip && inputText.isEmpty() && !isKeyboardVisible,
                             onDismissTooltip = { viewModel.dismissAgenticTooltip() },
                             isQuickCardsExpanded = isQuickCardsExpanded,
-                            onExpandQuickCards = { isQuickCardsExpanded = true },
+                            onToggleQuickCards = { isQuickCardsExpanded = !isQuickCardsExpanded },
                             onCollapseQuickCards = {
-                                focusManager.clearFocus()
                                 isQuickCardsExpanded = false
                             },
                             onCreateImageClick = {
@@ -973,7 +972,6 @@ fun ChatScreen(
                         },
                         onInputFocusChanged = { focused ->
                             isComposerFocused = focused
-                            isQuickCardsExpanded = focused
                         }
                     )
                 }
