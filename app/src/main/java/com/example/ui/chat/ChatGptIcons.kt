@@ -400,6 +400,42 @@ fun ChatGptVoiceWaveIcon(
 }
 
 /**
+ * Geometric 4-point AI sparkle + orbital node icon for the Agentic button in the main composer.
+ */
+@Composable
+fun ChatGptAgenticIcon(
+    tint: Color = Color.White,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val cx = w * 0.45f
+        val cy = h * 0.54f
+        val r = this.size.minDimension * 0.35f
+        val inner = r * 0.24f
+
+        val starPath = Path().apply {
+            moveTo(cx, cy - r)
+            quadraticTo(cx + inner, cy - inner, cx + r, cy)
+            quadraticTo(cx + inner, cy + inner, cx, cy + r)
+            quadraticTo(cx - inner, cy + inner, cx - r, cy)
+            quadraticTo(cx - inner, cy - inner, cx, cy - r)
+            close()
+        }
+        drawPath(path = starPath, color = tint)
+
+        // Small orbital accent spark at top-right
+        drawCircle(
+            color = tint,
+            radius = this.size.minDimension * 0.085f,
+            center = Offset(w * 0.80f, h * 0.22f)
+        )
+    }
+}
+
+/**
  * Upward arrow icon for sending text messages.
  */
 @Composable

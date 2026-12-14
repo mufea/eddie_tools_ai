@@ -43,7 +43,7 @@ fun ChatGptComposer(
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
     onMicClick: () -> Unit,
-    onVoiceModeClick: () -> Unit,
+    onAgenticClick: () -> Unit,
     isLoading: Boolean,
     isWebSearchEnabled: Boolean,
     onWebSearchToggle: (Boolean) -> Unit,
@@ -644,7 +644,7 @@ fun ChatGptComposer(
                     }
                 )
 
-                // Bottom action strip: circular '+' & Web capsule on left, circular Mic & Speak/Send capsule on right
+                // Bottom action strip: circular '+' & Web capsule on left, circular Mic & Agentic/Send capsule on right
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -754,7 +754,7 @@ fun ChatGptComposer(
                                 if (canSend) {
                                     onSend()
                                 } else {
-                                    onVoiceModeClick()
+                                    onAgenticClick()
                                 }
                             },
                             enabled = !busyAction,
@@ -763,7 +763,7 @@ fun ChatGptComposer(
                             modifier = Modifier
                                 .height(40.dp)
                                 .minimumInteractiveComponentSize()
-                                .testTag(if (canSend) "send_message_button" else "voice_mode_button")
+                                .testTag(if (canSend) "send_message_button" else "agentic_mode_button")
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 15.dp),
@@ -791,12 +791,12 @@ fun ChatGptComposer(
                                         maxLines = 1
                                     )
                                 } else {
-                                    ChatGptVoiceWaveIcon(
+                                    ChatGptAgenticIcon(
                                         tint = ctaFg,
                                         size = 16.dp
                                     )
                                     Text(
-                                        text = strings.composerSpeakBtn,
+                                        text = strings.composerAgenticBtn,
                                         style = MaterialTheme.typography.labelLarge.copy(
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.5.sp

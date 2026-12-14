@@ -1,10 +1,14 @@
 package com.example.ui.chat
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import android.net.Uri
 import android.graphics.BitmapFactory
 import com.example.ui.graphics.EddieGraphicsStudioView
@@ -311,7 +315,9 @@ fun ChatScreen(
         context.startActivity(shareIntent)
     }
 
-    // Speech-to-Text (STT) Launcher
+    var showVoiceDictationSheet by remember { mutableStateOf(false) }
+
+    // Legacy system Speech-to-Text fallback launcher (only if device lacks RecognitionService)
     val speechRecognizerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -327,7 +333,7 @@ fun ChatScreen(
         }
     }
 
-    val startSpeechToText = {
+    val launchLegacySystemStt = {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentLanguage.speechTag)
@@ -337,6 +343,37 @@ fun ChatScreen(
             speechRecognizerLauncher.launch(intent)
         } catch (e: Exception) {
             Toast.makeText(context, strings.sttNotSupportedToast, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            showVoiceDictationSheet = true
+        } else {
+            Toast.makeText(
+                context,
+                "Microphone permission denied. Falling back to system voice prompt.",
+                Toast.LENGTH_SHORT
+            ).show()
+            launchLegacySystemStt()
+        }
+    }
+
+    val startSpeechToText = {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) {
+            val hasAudioPerm = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasAudioPerm) {
+                showVoiceDictationSheet = true
+            } else {
+                recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        } else {
+            launchLegacySystemStt()
         }
     }
 
@@ -906,7 +943,7 @@ fun ChatScreen(
                             isQuickCardsExpanded = false
                         },
                         onMicClick = startSpeechToText,
-                        onVoiceModeClick = { activeTab = "voice_ai" },
+                        onAgenticClick = { showAgenticGuideDialog = true },
                         isLoading = uiState.isLoading,
                         isWebSearchEnabled = uiState.isWebSearchEnabled,
                         onWebSearchToggle = { viewModel.setWebSearchEnabled(it) },
@@ -1927,6 +1964,33 @@ fun ChatScreen(
                 inputText = sample
             },
             onDismiss = { showAgenticGuideDialog = false }
+        )
+    }
+
+    if (showVoiceDictationSheet) {
+        VoiceDictationSheet(
+            initialLanguage = currentLanguage,
+            isVoiceAiTab = activeTab == "voice_ai",
+            onInsertText = { spokenText ->
+                inputText = if (inputText.isBlank()) spokenText else "${inputText.trimEnd()} $spokenText"
+                showVoiceDictationSheet = false
+            },
+            onSendText = { spokenText ->
+                showVoiceDictationSheet = false
+                if (activeTab == "voice_ai") {
+                    viewModel.processVoiceInput(spokenText, ttsUser)
+                } else {
+                    viewModel.sendMessage(spokenText)
+                    inputText = ""
+                    focusManager.clearFocus()
+                    isQuickCardsExpanded = false
+                }
+            },
+            onFallbackToSystemStt = {
+                showVoiceDictationSheet = false
+                launchLegacySystemStt()
+            },
+            onDismiss = { showVoiceDictationSheet = false }
         )
     }
 

@@ -220,8 +220,33 @@ fun EddieAiVideoEditorStudioView(
     val selectedModelSpec = remember(params.selectedMode, params.selectedModelId) {
         AiVideoEditorCatalog.findModel(params.selectedMode, params.selectedModelId)
     }
+
+    val multiRefPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 70)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            val maxExtra = (selectedModelSpec.maxReferenceImages - 1).coerceAtLeast(0)
+            val newStrings = uris.map { it.toString() }
+            if (referenceImageUrl == null) {
+                referenceImageUrl = newStrings.first()
+                val rest = newStrings.drop(1)
+                if (rest.isNotEmpty() && maxExtra > 0) {
+                    val combined = (params.additionalReferenceImageUrls + rest).distinct().take(maxExtra)
+                    params = params.copy(additionalReferenceImageUrls = combined)
+                }
+            } else if (maxExtra > 0) {
+                val combined = (params.additionalReferenceImageUrls + newStrings)
+                    .filter { it != referenceImageUrl }
+                    .distinct()
+                    .take(maxExtra)
+                params = params.copy(additionalReferenceImageUrls = combined)
+            }
+        }
+    }
     val estimatedCredits = remember(params) { AiVideoEditorPricing.estimateCredits(params) }
-    val showRefImageCard = params.selectedMode.supportsReferenceImage || selectedModelSpec.supportsReferenceImage
+    val showRefImageCard = (params.selectedMode.supportsReferenceImage || selectedModelSpec.supportsReferenceImage) &&
+        selectedModelSpec.id != "lightricks/ltx-2.5/alpha-gen" &&
+        selectedModelSpec.id != "fal-ai/birefnet/v2/video"
     val quickPrompts = remember(params.selectedMode) { AiVideoEditorCatalog.quickPromptsForMode(params.selectedMode) }
 
     Box(
@@ -590,10 +615,36 @@ fun EddieAiVideoEditorStudioView(
                             selected = selected,
                             onClick = {
                                 if (!uiState.aiVideoEditorIsLoading) {
-                                    val defaultModel = AiVideoEditorCatalog.defaultModelForMode(mode).id
+                                    val defaultSpec = AiVideoEditorCatalog.defaultModelForMode(mode)
+                                    val overrideRes = defaultSpec.supportedResolutionsOverride
+                                    val clampedRes = if (!overrideRes.isNullOrEmpty()) {
+                                        overrideRes.firstOrNull { it.equals(params.resolution, ignoreCase = true) } ?: overrideRes.first()
+                                    } else {
+                                        when (defaultSpec.maxResolutionCap) {
+                                            "720p" -> if (params.resolution.equals("1080p", true) || params.resolution.equals("4K", true) || params.resolution.equals("8K", true) || params.resolution.equals("2k", true) || params.resolution.equals("768p", true) || params.resolution.equals("540p", true)) "720p" else params.resolution
+                                            "1080p" -> if (params.resolution.equals("4K", true) || params.resolution.equals("8K", true) || params.resolution.equals("2k", true) || params.resolution.equals("768p", true) || params.resolution.equals("540p", true)) "1080p" else params.resolution
+                                            else -> if (params.resolution.equals("8K", true) || params.resolution.equals("2k", true) || params.resolution.equals("768p", true) || params.resolution.equals("540p", true)) "1080p" else params.resolution
+                                        }
+                                    }
+                                    val overrideRatios = defaultSpec.supportedAspectRatiosOverride
+                                    val clampedRatio = if (!overrideRatios.isNullOrEmpty()) {
+                                        overrideRatios.firstOrNull { it.equals(params.aspectRatio, ignoreCase = true) } ?: overrideRatios.first()
+                                    } else if (AiVideoEditorCatalog.aspectRatios.any { it.equals(params.aspectRatio, ignoreCase = true) }) {
+                                        params.aspectRatio
+                                    } else {
+                                        "auto"
+                                    }
                                     params = params.copy(
                                         selectedMode = mode,
-                                        selectedModelId = defaultModel
+                                        selectedModelId = defaultSpec.id,
+                                        extendSeconds = params.extendSeconds.coerceAtMost(defaultSpec.maxExtendSeconds),
+                                        resolution = clampedRes,
+                                        aspectRatio = clampedRatio,
+                                        additionalReferenceImageUrls = if (defaultSpec.supportsMultiReferenceImages) {
+                                            params.additionalReferenceImageUrls
+                                        } else {
+                                            emptyList()
+                                        }
                                     )
                                 }
                             },
@@ -625,7 +676,16 @@ fun EddieAiVideoEditorStudioView(
                                 AiVideoEditMode.PROMPT_EDIT -> "Describe your video edit..."
                                 AiVideoEditMode.STYLE_TRANSFER -> "Style / aesthetic direction (optional)"
                                 AiVideoEditMode.OBJECT_SWAP -> "Describe what to swap with reference image..."
-                                AiVideoEditMode.BG_REMOVE_REPLACE -> "Background prompt (for AI Scene mode)"
+                                AiVideoEditMode.BG_REMOVE_REPLACE -> if (selectedModelSpec.id == "lightricks/ltx-2.5/alpha-gen") {
+                                    "Prompt not needed (automatic Alpha Gen matting)"
+                                } else {
+                                    "Background prompt (for AI Scene mode)"
+                                }
+                                AiVideoEditMode.REFRAME_EXPAND -> if (selectedModelSpec.id == "lightricks/ltx-2.5/reframe") {
+                                    "Prompt not needed (automatic LTX canvas reframe)"
+                                } else {
+                                    "Outpaint border guidance prompt (optional)"
+                                }
                                 AiVideoEditMode.EXTEND_CLIP -> "How should the clip continue?"
                                 else -> "Guidance prompt (optional)"
                             }
@@ -689,19 +749,25 @@ fun EddieAiVideoEditorStudioView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (params.selectedMode.requiresReferenceImage) {
-                                    "Reference Image (Required for Swap)"
-                                } else {
-                                    "Reference Image (Optional Style / Subject)"
+                                text = when {
+                                    params.selectedMode.requiresReferenceImage -> "Reference Image (Required for Swap)"
+                                    selectedModelSpec.supportsMultiReferenceImages -> {
+                                        val totalRefs = (if (referenceImageUrl != null) 1 else 0) + params.additionalReferenceImageUrls.size
+                                        "Multi-Reference Images ($totalRefs/${selectedModelSpec.maxReferenceImages})"
+                                    }
+                                    else -> "Reference Image (Optional Style / Subject)"
                                 },
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                             )
-                            if (referenceImageUrl != null) {
+                            if (referenceImageUrl != null || params.additionalReferenceImageUrls.isNotEmpty()) {
                                 IconButton(
-                                    onClick = { referenceImageUrl = null },
+                                    onClick = {
+                                        referenceImageUrl = null
+                                        params = params.copy(additionalReferenceImageUrls = emptyList())
+                                    },
                                     modifier = Modifier.size(32.dp)
                                 ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Remove Reference Image")
+                                    Icon(Icons.Default.Close, contentDescription = "Remove Reference Images")
                                 }
                             }
                         }
@@ -718,12 +784,60 @@ fun EddieAiVideoEditorStudioView(
                             )
                         }
 
+                        if (selectedModelSpec.supportsMultiReferenceImages && params.additionalReferenceImageUrls.isNotEmpty()) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(params.additionalReferenceImageUrls, key = { it }) { extraUrl ->
+                                    Box(modifier = Modifier.size(64.dp)) {
+                                        AsyncImage(
+                                            model = extraUrl,
+                                            contentDescription = "Extra reference image",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(8.dp))
+                                        )
+                                        Surface(
+                                            onClick = {
+                                                params = params.copy(
+                                                    additionalReferenceImageUrls = params.additionalReferenceImageUrls.filterNot { it == extraUrl }
+                                                )
+                                            },
+                                            shape = CircleShape,
+                                            color = Color.Black.copy(alpha = 0.65f),
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(2.dp)
+                                                .size(18.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Close,
+                                                    contentDescription = "Remove",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = {
-                                    refImagePickerLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                    )
+                                    if (selectedModelSpec.supportsMultiReferenceImages) {
+                                        multiRefPickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    } else {
+                                        refImagePickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    }
                                 },
                                 enabled = !uiState.aiVideoEditorIsLoading,
                                 modifier = Modifier
@@ -732,7 +846,14 @@ fun EddieAiVideoEditorStudioView(
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Pick Image", maxLines = 1)
+                                Text(
+                                    if (selectedModelSpec.supportsMultiReferenceImages) {
+                                        "Pick Refs (1–${selectedModelSpec.maxReferenceImages})"
+                                    } else {
+                                        "Pick Image"
+                                    },
+                                    maxLines = 1
+                                )
                             }
                             OutlinedButton(
                                 onClick = { showImageHistorySheet = true },
@@ -766,8 +887,10 @@ fun EddieAiVideoEditorStudioView(
             )
 
             // 8. Run / Cancel Action Row
+            val isPromptOptionalForModel = params.selectedMode == AiVideoEditMode.STYLE_TRANSFER ||
+                selectedModelSpec.id == "fal-ai/recast-pro"
             val canSubmit = !sourceVideoUrl.isNullOrBlank() &&
-                (!params.selectedMode.requiresPrompt || params.prompt.isNotBlank() || params.selectedMode == AiVideoEditMode.STYLE_TRANSFER) &&
+                (!params.selectedMode.requiresPrompt || params.prompt.isNotBlank() || isPromptOptionalForModel) &&
                 (!params.selectedMode.requiresReferenceImage || !referenceImageUrl.isNullOrBlank())
 
             if (uiState.aiVideoEditorIsLoading) {
@@ -896,6 +1019,83 @@ fun EddieAiVideoEditorStudioView(
                                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Share")
+                            }
+                        }
+
+                        val secondaryProResUrl = uiState.aiVideoEditorSecondaryResultUrl
+                        if (!secondaryProResUrl.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.28f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = uiState.aiVideoEditorSecondaryResultLabel ?: "ProRes 4444 Cutout (.mov)",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Text(
+                                        text = "Straight-alpha ProRes 4444 QuickTime file ready for desktop NLE compositing.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                try {
+                                                    val filename = "EddieAlphaCutout_${System.currentTimeMillis()}.mov"
+                                                    val dm = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+                                                    val req = android.app.DownloadManager.Request(Uri.parse(secondaryProResUrl)).apply {
+                                                        setTitle("Eddie ProRes 4444 Alpha Cutout")
+                                                        setDescription("Downloading $filename")
+                                                        setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                                        setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, filename)
+                                                        setMimeType("video/quicktime")
+                                                        setAllowedOverMetered(true)
+                                                        setAllowedOverRoaming(true)
+                                                    }
+                                                    dm.enqueue(req)
+                                                    Toast.makeText(context, "Downloading ProRes 4444 (.mov) to Downloads...", Toast.LENGTH_LONG).show()
+                                                } catch (e: Exception) {
+                                                    Toast.makeText(context, "Unable to enqueue .mov download.", Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 44.dp)
+                                                .testTag("ai_video_editor_download_prores_btn")
+                                        ) {
+                                            Text("Download .mov", maxLines = 1)
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                try {
+                                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                        type = "text/plain"
+                                                        putExtra(Intent.EXTRA_TEXT, secondaryProResUrl)
+                                                    }
+                                                    context.startActivity(Intent.createChooser(shareIntent, "Share ProRes 4444 Cutout Link"))
+                                                } catch (e: Exception) {
+                                                    Toast.makeText(context, "Unable to share ProRes link.", Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 44.dp)
+                                                .testTag("ai_video_editor_share_prores_btn")
+                                        ) {
+                                            Text("Share .mov Link", maxLines = 1)
+                                        }
+                                    }
+                                }
                             }
                         }
 

@@ -43,10 +43,18 @@ data class VideoMetadataSnapshot(
 data class AiVideoEditExecutionResult(
     val outputVideoUrl: String,
     val localCachedFilePath: String? = null,
+    val secondaryOutputUrl: String? = null,
+    val secondaryOutputLabel: String? = null,
     val requestId: String,
     val modelUsed: String,
     val stabilityReferenceFramePath: String? = null,
     val summaryNote: String
+)
+
+private data class RetrievedVideoOutputs(
+    val primaryUrl: String,
+    val secondaryUrl: String? = null,
+    val secondaryLabel: String? = null
 )
 
 data class VideoEditorQueueSubmitResponse(
@@ -204,10 +212,22 @@ class FalVideoEditorClient {
 
         // Step 2: Prepare video URL / upload data URI cleanly
         val preparedVideoUrl = resolveVideoToProxyInput(context, sourceVideoUrl, onLog)
-        val resolvedRefImg = when {
+        val resolvedPrimaryRef = when {
             !referenceImageUrl.isNullOrBlank() -> resolveImageToDataUrlOrKeep(context, referenceImageUrl)
             !stabilityFrameDataUrl.isNullOrBlank() -> stabilityFrameDataUrl
             else -> null
+        }
+        val resolvedAllRefImages = buildList {
+            if (!resolvedPrimaryRef.isNullOrBlank()) add(resolvedPrimaryRef)
+            params.additionalReferenceImageUrls
+                .take((modelSpec.maxReferenceImages - 1).coerceAtLeast(0))
+                .forEach { extra ->
+                    val encoded = resolveImageToDataUrlOrKeep(context, extra)
+                    if (encoded.isNotBlank() && !contains(encoded)) add(encoded)
+                }
+        }
+        if (resolvedAllRefImages.size > 1) {
+            onLog("> [Multi-Reference] Attached ${resolvedAllRefImages.size} reference images for ${modelSpec.displayName}.\n")
         }
 
         coroutineContext.ensureActive()
@@ -216,7 +236,8 @@ class FalVideoEditorClient {
         val submitRes = submitToQueue(
             modelId = modelSpec.id,
             preparedVideoUrl = preparedVideoUrl,
-            resolvedRefImageUrl = resolvedRefImg,
+            resolvedRefImageUrl = resolvedPrimaryRef,
+            resolvedAllRefImages = resolvedAllRefImages,
             stabilityGuideUrl = stabilityFrameDataUrl,
             params = params,
             firebaseToken = firebaseToken,
@@ -237,8 +258,8 @@ class FalVideoEditorClient {
 
         coroutineContext.ensureActive()
 
-        // Step 5: Retrieve final edited video URL
-        val finalVideoUrl = retrieveResult(
+        // Step 5: Retrieve final edited video URL(s)
+        val retrieved = retrieveResult(
             responseUrl = submitRes.responseUrl,
             firebaseToken = firebaseToken,
             proxyBaseUrl = proxyBaseUrl,
@@ -246,11 +267,13 @@ class FalVideoEditorClient {
         )
 
         // Step 6: Cache a local copy if accessible so Before/After playback & offline export work smoothly
-        val cachedLocalPath = cacheEditedVideoLocally(context, finalVideoUrl, onLog)
+        val cachedLocalPath = cacheEditedVideoLocally(context, retrieved.primaryUrl, onLog)
 
         AiVideoEditExecutionResult(
-            outputVideoUrl = cachedLocalPath ?: finalVideoUrl,
+            outputVideoUrl = cachedLocalPath ?: retrieved.primaryUrl,
             localCachedFilePath = cachedLocalPath,
+            secondaryOutputUrl = retrieved.secondaryUrl,
+            secondaryOutputLabel = retrieved.secondaryLabel,
             requestId = submitRes.requestId,
             modelUsed = modelSpec.id,
             stabilityReferenceFramePath = stabilityFramePath,
@@ -359,6 +382,7 @@ class FalVideoEditorClient {
         modelId: String,
         preparedVideoUrl: String,
         resolvedRefImageUrl: String?,
+        resolvedAllRefImages: List<String>,
         stabilityGuideUrl: String?,
         params: AiVideoEditorParametersState,
         firebaseToken: String?,
@@ -389,6 +413,14 @@ class FalVideoEditorClient {
             if (alt.isNotBlank() && alt != initialModelId) {
                 add(alt)
             }
+            // If decart/lucy-2-5/realtime is rejected on queue endpoint, cleanly fall back to async decart/lucy-restyle
+            if (initialModelId.equals("decart/lucy-2-5/realtime", ignoreCase = true)) {
+                add("decart/lucy-restyle")
+            }
+            // If legacy luma-dream-machine namespace returns 404 on Fal, seamlessly fall back to luma/agent/ray/v3.2/reframe
+            if (initialModelId.contains("luma-dream-machine", ignoreCase = true) && initialModelId.contains("reframe", ignoreCase = true)) {
+                add("luma/agent/ray/v3.2/reframe")
+            }
         }
 
         var lastError: Exception? = null
@@ -399,6 +431,7 @@ class FalVideoEditorClient {
                 targetModelId = candidateModel,
                 preparedVideoUrl = preparedVideoUrl,
                 resolvedRefImageUrl = resolvedRefImageUrl,
+                resolvedAllRefImages = resolvedAllRefImages,
                 stabilityGuideUrl = stabilityGuideUrl,
                 params = params
             )
@@ -443,10 +476,13 @@ class FalVideoEditorClient {
             } catch (e: IllegalStateException) {
                 lastError = e
                 val msg = e.message.orEmpty()
-                val is404 = msg.contains("HTTP 404", ignoreCase = true) || msg.contains("not found", ignoreCase = true)
-                if (is404 && idx < candidates.lastIndex) {
+                val isRouteFallbackable = msg.contains("HTTP 404", ignoreCase = true) ||
+                    msg.contains("HTTP 405", ignoreCase = true) ||
+                    msg.contains("not found", ignoreCase = true) ||
+                    msg.contains("realtime", ignoreCase = true)
+                if (isRouteFallbackable && idx < candidates.lastIndex) {
                     val nextModel = candidates[idx + 1]
-                    onLog("> [Endpoint Fallback] $candidateModel returned 404; trying alternate route $nextModel...\n")
+                    onLog("> [Endpoint Fallback] $candidateModel unavailable on queue; trying $nextModel...\n")
                     continue
                 }
                 throw e
@@ -459,6 +495,7 @@ class FalVideoEditorClient {
         targetModelId: String,
         preparedVideoUrl: String,
         resolvedRefImageUrl: String?,
+        resolvedAllRefImages: List<String>,
         stabilityGuideUrl: String?,
         params: AiVideoEditorParametersState
     ): JSONObject {
@@ -466,12 +503,23 @@ class FalVideoEditorClient {
         val parsedSeed = params.seed.trim().toIntOrNull()
         val mLower = targetModelId.lowercase()
         val isWanRef = mLower.contains("wan/") && mLower.contains("reference-to-video")
+        val isHappyWan = mLower.contains("happy-wan")
+        val isRecastPro = mLower.contains("recast-pro")
+        val isKlingO3_4k = mLower.contains("kling-video/o3/4k")
+        val isGrokImagine = mLower.contains("xai/grok-imagine-video")
+        val isLucy25 = mLower.contains("decart/lucy-2-5")
         val isSeedanceRef = mLower.contains("seedance") && mLower.contains("reference-to-video")
-        val isLumaRay = mLower.contains("luma/")
+        val isLumaRay = mLower.contains("luma/") || mLower.contains("luma-dream-machine")
+        val isLtxAlphaGen = mLower.contains("ltx-2.5/alpha-gen")
+        val isLtxReframe = mLower.contains("ltx-2.5/reframe")
+        val isLumaFlashReframe = mLower.contains("ray-2-flash/reframe")
+        val isMiniMaxReframe = mLower.contains("minimax/h3-max/reframe-video")
 
         val normalizedResolution = when {
             isLumaRay && params.resolution.equals("480p", ignoreCase = true) -> "540p"
             isLumaRay && params.resolution.equals("4K", ignoreCase = true) -> "1080p"
+            (isHappyWan || isRecastPro) && params.resolution.equals("4K", ignoreCase = true) -> "1080p"
+            (isGrokImagine || isLucy25) && (params.resolution.equals("1080p", ignoreCase = true) || params.resolution.equals("4K", ignoreCase = true)) -> "720p"
             else -> params.resolution
         }
 
@@ -487,28 +535,87 @@ class FalVideoEditorClient {
 
             when (params.selectedMode) {
                 AiVideoEditMode.PROMPT_EDIT -> {
-                    val finalPrompt = when {
-                        (isWanRef || isSeedanceRef) && !effectivePrompt.contains("@Video1", ignoreCase = true) ->
-                            "Using @Video1, $effectivePrompt"
-                        else -> effectivePrompt
-                    }
-                    put("prompt", finalPrompt)
-                    if (params.negativePrompt.isNotBlank() && !isLumaRay) {
-                        put("negative_prompt", params.negativePrompt.trim())
-                    }
-                    if (!isLumaRay && !isWanRef && !isSeedanceRef) {
-                        put("strength", params.strength.coerceIn(0.15f, 0.95f).toDouble())
-                    }
-                    if (!isWanRef) {
-                        put("keep_audio", params.keepOriginalAudio)
-                    }
-                    if (normalizedResolution != "auto") put("resolution", normalizedResolution)
-                    if (!resolvedRefImageUrl.isNullOrBlank()) {
-                        if (isSeedanceRef) {
-                            put("image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
-                        } else {
-                            put("image_url", resolvedRefImageUrl)
-                            put("reference_image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                    when {
+                        isHappyWan -> {
+                            put("prompt", effectivePrompt)
+                            if (normalizedResolution != "auto") put("resolution", normalizedResolution)
+                            put("audio", params.keepOriginalAudio)
+                            put("enable_safety_checker", true)
+                            if (resolvedAllRefImages.isNotEmpty()) {
+                                val refsArr = JSONArray().apply { resolvedAllRefImages.forEach { put(it) } }
+                                put("reference_image_urls", refsArr)
+                                put("image_urls", refsArr)
+                                if (resolvedAllRefImages.size == 1) {
+                                    put("image_url", resolvedAllRefImages.first())
+                                }
+                            }
+                        }
+                        isGrokImagine -> {
+                            put("prompt", effectivePrompt)
+                            if (normalizedResolution != "auto") put("resolution", normalizedResolution)
+                            put("enable_safety_checker", true)
+                        }
+                        isLucy25 -> {
+                            put("prompt", effectivePrompt)
+                            put("enhance_prompt", true)
+                            if (normalizedResolution != "auto") put("resolution", normalizedResolution)
+                            if (resolvedAllRefImages.isNotEmpty()) {
+                                put("image_url", resolvedAllRefImages.first())
+                            }
+                        }
+                        isKlingO3_4k -> {
+                            val basePrompt = effectivePrompt.ifBlank { "Apply seamless 4K video edit preserving motion and identity" }
+                            val finalPrompt = if (resolvedAllRefImages.isNotEmpty() &&
+                                !basePrompt.contains("@Element", ignoreCase = true) &&
+                                !basePrompt.contains("@Image", ignoreCase = true)
+                            ) {
+                                "Using @Element1, $basePrompt"
+                            } else {
+                                basePrompt
+                            }
+                            put("prompt", finalPrompt)
+                            put("keep_audio", params.keepOriginalAudio)
+                            if (resolvedAllRefImages.isNotEmpty()) {
+                                put("elements", JSONArray().apply {
+                                    put(JSONObject().apply {
+                                        put("frontal_image_url", resolvedAllRefImages.first())
+                                        if (resolvedAllRefImages.size > 1) {
+                                            put("reference_image_urls", JSONArray().apply {
+                                                resolvedAllRefImages.drop(1).forEach { put(it) }
+                                            })
+                                        }
+                                    })
+                                })
+                                put("image_urls", JSONArray().apply {
+                                    resolvedAllRefImages.forEach { put(it) }
+                                })
+                            }
+                        }
+                        else -> {
+                            val finalPrompt = when {
+                                (isWanRef || isSeedanceRef) && !effectivePrompt.contains("@Video1", ignoreCase = true) ->
+                                    "Using @Video1, $effectivePrompt"
+                                else -> effectivePrompt
+                            }
+                            put("prompt", finalPrompt)
+                            if (params.negativePrompt.isNotBlank() && !isLumaRay) {
+                                put("negative_prompt", params.negativePrompt.trim())
+                            }
+                            if (!isLumaRay && !isWanRef && !isSeedanceRef) {
+                                put("strength", params.strength.coerceIn(0.15f, 0.95f).toDouble())
+                            }
+                            if (!isWanRef) {
+                                put("keep_audio", params.keepOriginalAudio)
+                            }
+                            if (normalizedResolution != "auto") put("resolution", normalizedResolution)
+                            if (!resolvedRefImageUrl.isNullOrBlank()) {
+                                if (isSeedanceRef) {
+                                    put("image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                                } else {
+                                    put("image_url", resolvedRefImageUrl)
+                                    put("reference_image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                                }
+                            }
                         }
                     }
                 }
@@ -534,40 +641,115 @@ class FalVideoEditorClient {
                 }
 
                 AiVideoEditMode.OBJECT_SWAP -> {
-                    put("prompt", effectivePrompt)
-                    if (params.negativePrompt.isNotBlank()) put("negative_prompt", params.negativePrompt.trim())
-                    if (!mLower.contains("recast")) {
-                        put("strength", params.strength.coerceIn(0.20f, 0.95f).toDouble())
-                    }
-                    put("keep_audio", params.keepOriginalAudio)
-                    if (!resolvedRefImageUrl.isNullOrBlank()) {
-                        put("reference_image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
-                        if (!mLower.contains("recast")) {
-                            put("image_url", resolvedRefImageUrl)
-                        }
-                        if (mLower.contains("kling-video/o3") || mLower.contains("kling-video/o1")) {
-                            put("elements", JSONArray().apply {
-                                put(JSONObject().apply {
-                                    put("frontal_image_url", resolvedRefImageUrl)
+                    when {
+                        isRecastPro -> {
+                            // fal-ai/recast-pro requires video_url + reference_image_urls (1..10 photos)
+                            if (resolvedAllRefImages.isNotEmpty()) {
+                                put("reference_image_urls", JSONArray().apply {
+                                    resolvedAllRefImages.take(10).forEach { put(it) }
                                 })
-                            })
+                            }
+                        }
+                        isKlingO3_4k -> {
+                            val basePrompt = effectivePrompt.ifBlank { "Replace the target subject with @Element1 cleanly preserving motion and lighting" }
+                            val finalPrompt = if (resolvedAllRefImages.isNotEmpty() &&
+                                !basePrompt.contains("@Element", ignoreCase = true) &&
+                                !basePrompt.contains("@Image", ignoreCase = true)
+                            ) {
+                                "Replace target subject with @Element1: $basePrompt"
+                            } else {
+                                basePrompt
+                            }
+                            put("prompt", finalPrompt)
+                            put("keep_audio", params.keepOriginalAudio)
+                            if (resolvedAllRefImages.isNotEmpty()) {
+                                put("elements", JSONArray().apply {
+                                    put(JSONObject().apply {
+                                        put("frontal_image_url", resolvedAllRefImages.first())
+                                        if (resolvedAllRefImages.size > 1) {
+                                            put("reference_image_urls", JSONArray().apply {
+                                                resolvedAllRefImages.drop(1).forEach { put(it) }
+                                            })
+                                        }
+                                    })
+                                })
+                                put("image_urls", JSONArray().apply {
+                                    resolvedAllRefImages.forEach { put(it) }
+                                })
+                            }
+                        }
+                        else -> {
+                            put("prompt", effectivePrompt)
+                            if (params.negativePrompt.isNotBlank()) put("negative_prompt", params.negativePrompt.trim())
+                            if (!mLower.contains("recast")) {
+                                put("strength", params.strength.coerceIn(0.20f, 0.95f).toDouble())
+                            }
+                            put("keep_audio", params.keepOriginalAudio)
+                            if (!resolvedRefImageUrl.isNullOrBlank()) {
+                                put("reference_image_urls", JSONArray().apply { put(resolvedRefImageUrl) })
+                                if (!mLower.contains("recast")) {
+                                    put("image_url", resolvedRefImageUrl)
+                                }
+                                if (mLower.contains("kling-video/o3") || mLower.contains("kling-video/o1")) {
+                                    put("elements", JSONArray().apply {
+                                        put(JSONObject().apply {
+                                            put("frontal_image_url", resolvedRefImageUrl)
+                                        })
+                                    })
+                                }
+                            }
                         }
                     }
                 }
 
                 AiVideoEditMode.UPSCALE_ENHANCE -> {
-                    put("upscale_factor", params.upscaleFactor.coerceIn(2, 4))
-                    if (mLower.contains("seedvr")) {
-                        put("upscale_mode", "factor")
-                        put("noise_scale", (1f - params.strength).coerceIn(0.05f, 0.6f).toDouble())
-                    }
-                    if (!stabilityGuideUrl.isNullOrBlank() && !mLower.contains("topaz") && !mLower.contains("seedvr")) {
-                        put("reference_image_url", stabilityGuideUrl)
+                    when {
+                        mLower.contains("bytedance-upscaler") -> {
+                            val bdRes = when (params.resolution.lowercase()) {
+                                "4k", "8k" -> "4k"
+                                "2k" -> "2k"
+                                else -> "1080p"
+                            }
+                            put("target_resolution", bdRes)
+                            put("enhancement_preset", params.byteDancePreset)
+                            put("enhancement_tier", params.byteDanceTier)
+                        }
+                        mLower.contains("topaz/upscale/video/generative") -> {
+                            put("model", params.topazGenerativeModel)
+                            put("upscale_factor", params.upscaleFactor.coerceIn(2, 4).toDouble())
+                            put("H264_output", true)
+                            put("enable_safety_checker", true)
+                        }
+                        mLower.contains("kandinsky/video-sr") -> {
+                            // Kandinsky Video SR 2.0 requires string enum: "2", "2.25", or "4"
+                            val kFactor = if (params.upscaleFactor >= 4) "4" else "2"
+                            put("upscale_factor", kFactor)
+                        }
+                        mLower.contains("ltx-2.5/upscale") -> {
+                            val ltxRes = when (params.resolution.uppercase()) {
+                                "8K" -> "8K"
+                                "4K" -> "4K"
+                                else -> "1080p"
+                            }
+                            put("resolution", ltxRes)
+                        }
+                        else -> {
+                            put("upscale_factor", params.upscaleFactor.coerceIn(2, 4))
+                            if (mLower.contains("seedvr")) {
+                                put("upscale_mode", "factor")
+                                put("noise_scale", (1f - params.strength).coerceIn(0.05f, 0.6f).toDouble())
+                            }
+                            if (!stabilityGuideUrl.isNullOrBlank() && !mLower.contains("topaz") && !mLower.contains("seedvr")) {
+                                put("reference_image_url", stabilityGuideUrl)
+                            }
+                        }
                     }
                 }
 
                 AiVideoEditMode.BG_REMOVE_REPLACE -> {
-                    if (mLower.contains("flux-3/edit-video")) {
+                    if (isLtxAlphaGen) {
+                        // lightricks/ltx-2.5/alpha-gen requires only video_url and returns matte_video + cutout_video
+                    } else if (mLower.contains("flux-3/edit-video")) {
                         val bgPrompt = effectivePrompt.ifBlank { "clean modern studio backdrop" }
                         put("prompt", "Replace the background behind the main subject with: $bgPrompt")
                         put("keep_audio", params.keepOriginalAudio)
@@ -591,33 +773,121 @@ class FalVideoEditorClient {
                             }
                         }
                     }
-                    // Note: fal-ai/birefnet/v2/video only requires video_url (no background_color field)
+                    // Note: fal-ai/birefnet/v2/video and lightricks/ltx-2.5/alpha-gen require only video_url
                 }
 
                 AiVideoEditMode.REFRAME_EXPAND -> {
                     val ratio = if (params.aspectRatio == "auto") "9:16" else params.aspectRatio
-                    put("aspect_ratio", ratio)
-                    if (effectivePrompt.isNotBlank()) put("prompt", effectivePrompt)
-                    put("resolution", normalizedResolution)
-                    if (!isLumaRay) {
-                        put("keep_audio", params.keepOriginalAudio)
+                    when {
+                        isMiniMaxReframe -> {
+                            val mmRatio = if (ratio in setOf("16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "9:21")) ratio else "9:16"
+                            val mmRes = when (params.resolution.lowercase()) {
+                                "480p" -> "480p"
+                                "1080p", "4k", "8k", "2k" -> "1080p"
+                                else -> "768p"
+                            }
+                            put("aspect_ratio", mmRatio)
+                            put("resolution", mmRes)
+                            if (effectivePrompt.isNotBlank()) put("prompt", effectivePrompt)
+                            put("enable_safety_checker", true)
+                        }
+                        isLtxReframe -> {
+                            val ltxRatio = if (ratio in setOf("1:1", "4:5", "5:4", "9:16", "16:9")) ratio else "9:16"
+                            val ltxRes = if (params.resolution.equals("720p", true) || params.resolution.equals("480p", true)) "720p" else "1080p"
+                            put("aspect_ratio", ltxRatio)
+                            put("resolution", ltxRes)
+                            put("enable_safety_checker", true)
+                        }
+                        isLumaFlashReframe -> {
+                            val lumaRatio = if (ratio in setOf("16:9", "9:16", "1:1", "4:3", "3:4", "21:9", "9:21")) ratio else "9:16"
+                            put("aspect_ratio", lumaRatio)
+                            if (effectivePrompt.isNotBlank()) put("prompt", effectivePrompt)
+                        }
+                        else -> {
+                            put("aspect_ratio", ratio)
+                            if (effectivePrompt.isNotBlank()) put("prompt", effectivePrompt)
+                            put("resolution", normalizedResolution)
+                            if (!isLumaRay) {
+                                put("keep_audio", params.keepOriginalAudio)
+                            }
+                        }
                     }
                 }
 
                 AiVideoEditMode.EXTEND_CLIP -> {
-                    put("prompt", effectivePrompt.ifBlank { "Continue the motion smoothly forward" })
-                    if (mLower.contains("minimax/h3")) {
-                        put("duration", params.extendSeconds.coerceIn(1, 15))
-                    } else {
-                        put("duration", "${params.extendSeconds}s")
+                    val basePrompt = effectivePrompt.ifBlank { "Continue the motion smoothly forward" }
+                    when {
+                        isHappyWan -> {
+                            val happyPrompt = if (basePrompt.contains("Video 1", ignoreCase = true)) {
+                                basePrompt
+                            } else {
+                                "Extend Video 1: $basePrompt"
+                            }
+                            val happyRes = when (params.resolution.lowercase()) {
+                                "480p" -> "480p"
+                                "720p", "768p" -> "720p"
+                                else -> "1080p"
+                            }
+                            put("prompt", happyPrompt)
+                            put("duration", params.extendSeconds.coerceIn(2, 45))
+                            put("resolution", happyRes)
+                            put("audio", params.keepOriginalAudio)
+                            put("enable_safety_checker", true)
+                            if (resolvedAllRefImages.isNotEmpty()) {
+                                val refsArr = JSONArray().apply { resolvedAllRefImages.forEach { put(it) } }
+                                put("reference_image_urls", refsArr)
+                                put("image_urls", refsArr)
+                            }
+                        }
+                        mLower.contains("ltx-2.3") -> {
+                            val ltxRes = when (params.resolution.lowercase()) {
+                                "1080p", "4k", "8k", "2k" -> "1080p"
+                                "720p", "480p" -> "720p"
+                                else -> "Auto"
+                            }
+                            val frameCount = (params.extendSeconds.coerceIn(2, 10) * 24) + 1
+                            put("prompt", basePrompt)
+                            put("extend_direction", "forward")
+                            put("number_of_frames", frameCount)
+                            put("resolution", ltxRes)
+                            put("match_input_fps", true)
+                            put("generate_audio", params.keepOriginalAudio)
+                        }
+                        mLower.contains("flux-3/extend-video") -> {
+                            val fluxRes = if (params.resolution.equals("1080p", ignoreCase = true)) "1080p" else "720p"
+                            val maxFluxSecs = if (mLower.contains("draft")) 15 else 20
+                            put("prompt", basePrompt)
+                            put("duration", params.extendSeconds.coerceIn(5, maxFluxSecs))
+                            put("resolution", fluxRes)
+                            if (params.aspectRatio != "auto") put("aspect_ratio", params.aspectRatio)
+                            put("generate_audio", params.keepOriginalAudio)
+                            put("safety_tolerance", 2)
+                        }
+                        mLower.contains("minimax/h3-max/extend-video") -> {
+                            val mmRes = when (params.resolution.uppercase()) {
+                                "480P" -> "480P"
+                                "1080P" -> "1080P"
+                                "2K", "4K", "8K" -> "2K"
+                                else -> "768P"
+                            }
+                            put("prompt", basePrompt)
+                            put("duration", params.extendSeconds.coerceIn(1, 15))
+                            put("resolution", mmRes)
+                            put("prompt_optimizer", true)
+                            put("return_full_video", params.miniMaxExtendReturnFull)
+                        }
+                        else -> {
+                            put("prompt", basePrompt)
+                            put("duration", "${params.extendSeconds}s")
+                            if (params.aspectRatio != "auto") put("aspect_ratio", params.aspectRatio)
+                            put("resolution", normalizedResolution)
+                            put("keep_audio", params.keepOriginalAudio)
+                        }
                     }
-                    if (params.aspectRatio != "auto") put("aspect_ratio", params.aspectRatio)
-                    put("resolution", normalizedResolution)
-                    put("keep_audio", params.keepOriginalAudio)
                 }
             }
 
-            if (parsedSeed != null) {
+            if (parsedSeed != null && !isGrokImagine && !isHappyWan && !isLtxAlphaGen && !isLtxReframe && !isLumaFlashReframe) {
                 put("seed", parsedSeed)
             }
         }
@@ -699,9 +969,9 @@ class FalVideoEditorClient {
         firebaseToken: String?,
         proxyBaseUrl: String,
         onLog: (String) -> Unit
-    ): String {
+    ): RetrievedVideoOutputs {
         if (responseUrl.startsWith("SYNC_DONE:")) {
-            return responseUrl.removePrefix("SYNC_DONE:")
+            return RetrievedVideoOutputs(primaryUrl = responseUrl.removePrefix("SYNC_DONE:"))
         }
 
         val resolvedProxy = BackendProxyClient.resolveEndpoint(proxyBaseUrl, "/api/video")
@@ -715,14 +985,30 @@ class FalVideoEditorClient {
 
         val resultBody = executeWithExponentialBackoff(resultRequest, "Retrieve Video Result", onLog)
         val resultJson = JSONObject(resultBody)
+
+        val matteUrl = resultJson.optJSONObject("matte_video")?.optString("url")?.takeIf { it.isNotBlank() }
+        val cutoutUrl = resultJson.optJSONObject("cutout_video")?.optString("url")?.takeIf { it.isNotBlank() }
+
+        if (matteUrl != null && cutoutUrl != null) {
+            onLog("> [Alpha Matte MP4] $matteUrl\n")
+            onLog("> [ProRes 4444 + Alpha MOV] $cutoutUrl\n")
+            return RetrievedVideoOutputs(
+                primaryUrl = matteUrl,
+                secondaryUrl = cutoutUrl,
+                secondaryLabel = "ProRes 4444 Cutout (.mov)"
+            )
+        }
+
         val extracted = extractVideoUrlFromJson(resultJson)
             ?: throw IllegalStateException("Completed response missing output video URL.")
         onLog("> [Complete] Output video ready: $extracted\n")
-        return extracted
+        return RetrievedVideoOutputs(primaryUrl = extracted)
     }
 
     private fun extractVideoUrlFromJson(json: JSONObject): String? {
         json.optJSONObject("video")?.optString("url")?.takeIf { it.isNotBlank() }?.let { return it }
+        json.optJSONObject("matte_video")?.optString("url")?.takeIf { it.isNotBlank() }?.let { return it }
+        json.optJSONObject("cutout_video")?.optString("url")?.takeIf { it.isNotBlank() }?.let { return it }
         json.optJSONObject("output")?.optString("url")?.takeIf { it.isNotBlank() }?.let { return it }
         json.optJSONObject("output")?.optJSONObject("video")?.optString("url")?.takeIf { it.isNotBlank() }?.let { return it }
         json.optString("video_url").takeIf { it.isNotBlank() }?.let { return it }

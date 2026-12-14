@@ -323,6 +323,7 @@ object IndonesianAppStrings : AppStrings {
 
     override val composerWebBtn = "Web"
     override val composerSpeakBtn = "Bicara"
+    override val composerAgenticBtn = "Agentic"
     override val composerSendBtn = "Kirim"
     override val quickActionsChipLabel = "4 Aksi Cepat"
 

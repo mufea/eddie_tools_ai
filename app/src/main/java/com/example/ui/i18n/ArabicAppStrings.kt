@@ -323,6 +323,7 @@ object ArabicAppStrings : AppStrings {
 
     override val composerWebBtn = "ويب"
     override val composerSpeakBtn = "تحدث"
+    override val composerAgenticBtn = "Agentic"
     override val composerSendBtn = "إرسال"
     override val quickActionsChipLabel = "4 إجراءات سريعة"
 

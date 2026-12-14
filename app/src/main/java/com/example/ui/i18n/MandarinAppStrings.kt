@@ -323,6 +323,7 @@ object MandarinAppStrings : AppStrings {
 
     override val composerWebBtn = "联网"
     override val composerSpeakBtn = "语音"
+    override val composerAgenticBtn = "Agentic"
     override val composerSendBtn = "发送"
     override val quickActionsChipLabel = "4 项快捷操作"
 

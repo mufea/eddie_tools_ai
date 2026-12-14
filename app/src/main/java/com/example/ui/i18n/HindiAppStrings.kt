@@ -323,6 +323,7 @@ object HindiAppStrings : AppStrings {
 
     override val composerWebBtn = "वेब"
     override val composerSpeakBtn = "बोलें"
+    override val composerAgenticBtn = "Agentic"
     override val composerSendBtn = "भेजें"
     override val quickActionsChipLabel = "4 त्वरित क्रियाएं"
 

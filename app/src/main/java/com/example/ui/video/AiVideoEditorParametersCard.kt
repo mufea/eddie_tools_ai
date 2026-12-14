@@ -141,6 +141,23 @@ fun AiVideoEditorParametersCard(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    if (!selectedModelSpec.badgeLabel.isNullOrBlank()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                                            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f))
+                                        ) {
+                                            Text(
+                                                text = selectedModelSpec.badgeLabel,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            )
+                                        }
+                                    }
                                     if (selectedModelSpec.isPro) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
@@ -194,6 +211,14 @@ fun AiVideoEditorParametersCard(
                                                 text = spec.displayName,
                                                 fontWeight = if (spec.id == selectedModelSpec.id) FontWeight.Bold else FontWeight.Medium
                                             )
+                                            if (!spec.badgeLabel.isNullOrBlank()) {
+                                                Text(
+                                                    text = spec.badgeLabel,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
                                             if (spec.isPro && !isSubscribed) {
                                                 Text(
                                                     text = "PRO",
@@ -214,7 +239,22 @@ fun AiVideoEditorParametersCard(
                                 },
                                 onClick = {
                                     modelMenuExpanded = false
-                                    onParamsChange(params.copy(selectedModelId = spec.id))
+                                    val clampedExtend = params.extendSeconds.coerceAtMost(spec.maxExtendSeconds)
+                                    val clampedRes = clampResolutionForSpec(params.resolution, spec)
+                                    val clampedAspect = clampAspectRatioForSpec(params.aspectRatio, spec)
+                                    onParamsChange(
+                                        params.copy(
+                                            selectedModelId = spec.id,
+                                            extendSeconds = clampedExtend,
+                                            resolution = clampedRes,
+                                            aspectRatio = clampedAspect,
+                                            additionalReferenceImageUrls = if (spec.supportsMultiReferenceImages) {
+                                                params.additionalReferenceImageUrls
+                                            } else {
+                                                emptyList()
+                                            }
+                                        )
+                                    )
                                 }
                             )
                         }
@@ -294,49 +334,139 @@ fun AiVideoEditorParametersCard(
                 }
             }
 
-            // 4. Upscale Factor Toggle (Upscale & Enhance)
+            // 4. Upscale & Enhance Controls
             if (params.selectedMode == AiVideoEditMode.UPSCALE_ENHANCE) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Upscale Multiplier",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(2, 4).forEach { factor ->
-                            val selected = params.upscaleFactor == factor
-                            Surface(
-                                onClick = {
-                                    if (!isLoading) {
-                                        onParamsChange(
-                                            params.copy(
-                                                upscaleFactor = factor,
-                                                resolution = if (factor == 4) "4K" else "1080p"
+                if (selectedModelSpec.supportedResolutionsOverride == null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Upscale Multiplier",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(2, 4).forEach { factor ->
+                                val selected = params.upscaleFactor == factor
+                                Surface(
+                                    onClick = {
+                                        if (!isLoading) {
+                                            onParamsChange(
+                                                params.copy(
+                                                    upscaleFactor = factor,
+                                                    resolution = if (factor == 4) "4K" else "1080p"
+                                                )
                                             )
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("ai_video_upscale_${factor}x")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(10.dp)) {
+                                        Text(
+                                            text = if (factor == 4) "4x Super-Res (+4 Cr)" else "2x HD Detail",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                                         )
                                     }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("ai_video_upscale_${factor}x")
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(10.dp)) {
-                                    Text(
-                                        text = if (factor == 4) "4x Super-Res (+4 Cr)" else "2x HD Detail",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                    )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                if (selectedModelSpec.id == "topaz/upscale/video/generative") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Starlight Diffusion Model",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AiVideoEditorCatalog.topazGenerativeVariants.forEach { variant ->
+                                FilterChip(
+                                    selected = params.topazGenerativeModel == variant,
+                                    onClick = {
+                                        if (!isLoading) onParamsChange(params.copy(topazGenerativeModel = variant))
+                                    },
+                                    label = { Text(variant, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (selectedModelSpec.id == "fal-ai/bytedance-upscaler/upscale/video") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "ByteDance Enhancement Preset",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AiVideoEditorCatalog.byteDanceUpscalePresets.forEach { preset ->
+                                val label = when (preset) {
+                                    "aigc" -> "AI Video (AIGC)"
+                                    "old_film" -> "Archive / Old Film"
+                                    "ugc" -> "UGC Clip"
+                                    "short_series" -> "Drama / Series"
+                                    else -> "General"
+                                }
+                                FilterChip(
+                                    selected = params.byteDancePreset == preset,
+                                    onClick = {
+                                        if (!isLoading) onParamsChange(params.copy(byteDancePreset = preset))
+                                    },
+                                    label = { Text(label, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Enhancement Quality Tier",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AiVideoEditorCatalog.byteDanceUpscaleTiers.forEach { tier ->
+                                val selected = params.byteDanceTier == tier
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        if (!isLoading) onParamsChange(params.copy(byteDanceTier = tier))
+                                    },
+                                    label = {
+                                        Text(
+                                            text = when (tier) {
+                                                "fast" -> "Fast"
+                                                "pro" -> "Pro (+3 Cr)"
+                                                else -> "Standard"
+                                            },
+                                            fontSize = 12.sp
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
@@ -345,60 +475,85 @@ fun AiVideoEditorParametersCard(
 
             // 5. Background Removal / Replacement Options
             if (params.selectedMode == AiVideoEditMode.BG_REMOVE_REPLACE) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Background Output Mode",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                if (selectedModelSpec.id == "lightricks/ltx-2.5/alpha-gen") {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        AiVideoBgReplaceMode.entries.forEach { bgMode ->
-                            FilterChip(
-                                selected = params.bgReplaceMode == bgMode,
-                                onClick = {
-                                    if (!isLoading) onParamsChange(params.copy(bgReplaceMode = bgMode))
-                                },
-                                label = { Text(bgMode.label, fontSize = 12.sp) }
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "ProRes 4444 + Alpha Matte Output",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "Prompt-free production matting preserving soft edges & hair. Generates a playable grayscale Alpha Matte (.mp4) plus a ProRes 4444 straight-alpha Cutout (.mov) ready for Premiere, DaVinci, or After Effects.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-
-                    if (params.bgReplaceMode == AiVideoBgReplaceMode.SOLID_COLOR) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Background Output Mode",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            AiVideoEditorCatalog.bgColorPresets.forEach { (name, hex) ->
-                                val selected = params.bgColorHex.equals(hex, ignoreCase = true)
-                                val parsedColor = runCatching { Color(android.graphics.Color.parseColor(hex)) }
-                                    .getOrDefault(Color.Green)
-                                Surface(
-                                    onClick = { if (!isLoading) onParamsChange(params.copy(bgColorHex = hex)) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(
-                                        if (selected) 1.5.dp else 1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(16.dp)
-                                                .clip(CircleShape)
-                                                .background(parsedColor)
+                            AiVideoBgReplaceMode.entries.forEach { bgMode ->
+                                FilterChip(
+                                    selected = params.bgReplaceMode == bgMode,
+                                    onClick = {
+                                        if (!isLoading) onParamsChange(params.copy(bgReplaceMode = bgMode))
+                                    },
+                                    label = { Text(bgMode.label, fontSize = 12.sp) }
+                                )
+                            }
+                        }
+
+                        if (params.bgReplaceMode == AiVideoBgReplaceMode.SOLID_COLOR) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AiVideoEditorCatalog.bgColorPresets.forEach { (name, hex) ->
+                                    val selected = params.bgColorHex.equals(hex, ignoreCase = true)
+                                    val parsedColor = runCatching { Color(android.graphics.Color.parseColor(hex)) }
+                                        .getOrDefault(Color.Green)
+                                    Surface(
+                                        onClick = { if (!isLoading) onParamsChange(params.copy(bgColorHex = hex)) },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                        border = BorderStroke(
+                                            if (selected) 1.5.dp else 1.dp,
+                                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
                                         )
-                                        Text(name, style = MaterialTheme.typography.labelSmall)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(16.dp)
+                                                    .clip(CircleShape)
+                                                    .background(parsedColor)
+                                            )
+                                            Text(name, style = MaterialTheme.typography.labelSmall)
+                                        }
                                     }
                                 }
                             }
@@ -408,7 +563,10 @@ fun AiVideoEditorParametersCard(
             }
 
             // 6. Aspect Ratio & Output Resolution
-            if (selectedModelSpec.supportsAspectRatio || params.selectedMode == AiVideoEditMode.REFRAME_EXPAND || params.selectedMode == AiVideoEditMode.EXTEND_CLIP) {
+            if (selectedModelSpec.supportsAspectRatio || params.selectedMode == AiVideoEditMode.REFRAME_EXPAND) {
+                val allowedRatios = remember(selectedModelSpec.supportedAspectRatiosOverride) {
+                    selectedModelSpec.supportedAspectRatiosOverride ?: AiVideoEditorCatalog.aspectRatios
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = if (params.selectedMode == AiVideoEditMode.REFRAME_EXPAND) "Target Reframe Aspect Ratio" else "Aspect Ratio",
@@ -421,7 +579,7 @@ fun AiVideoEditorParametersCard(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AiVideoEditorCatalog.aspectRatios.forEach { ratio ->
+                        allowedRatios.forEach { ratio ->
                             FilterChip(
                                 selected = params.aspectRatio == ratio,
                                 onClick = { if (!isLoading) onParamsChange(params.copy(aspectRatio = ratio)) },
@@ -433,17 +591,37 @@ fun AiVideoEditorParametersCard(
             }
 
             if (selectedModelSpec.supportsResolution) {
+                val allowedResolutions = remember(selectedModelSpec.supportedResolutionsOverride, selectedModelSpec.maxResolutionCap) {
+                    selectedModelSpec.supportedResolutionsOverride ?: when (selectedModelSpec.maxResolutionCap) {
+                        "720p" -> listOf("480p", "720p")
+                        "1080p" -> listOf("480p", "720p", "1080p")
+                        else -> AiVideoEditorCatalog.resolutions
+                    }
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Output Resolution",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Output Resolution",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (selectedModelSpec.maxResolutionCap != null) {
+                            Text(
+                                text = "Max ${selectedModelSpec.maxResolutionCap}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AiVideoEditorCatalog.resolutions.forEach { res ->
+                        allowedResolutions.forEach { res ->
                             val selected = params.resolution.equals(res, ignoreCase = true)
                             Surface(
                                 onClick = { if (!isLoading) onParamsChange(params.copy(resolution = res)) },
@@ -472,23 +650,83 @@ fun AiVideoEditorParametersCard(
 
             // 7. Extend Duration (Extend Clip mode)
             if (params.selectedMode == AiVideoEditMode.EXTEND_CLIP) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Extend Clip Duration",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                val durationChoices = remember(selectedModelSpec.maxExtendSeconds) {
+                    when {
+                        selectedModelSpec.maxExtendSeconds >= 45 -> listOf(5, 10, 15, 30, 45)
+                        selectedModelSpec.maxExtendSeconds >= 20 -> listOf(5, 10, 15, 20)
+                        selectedModelSpec.maxExtendSeconds >= 15 -> listOf(5, 10, 15)
+                        else -> listOf(5, 10)
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf(5, 10).forEach { secs ->
+                        Text(
+                            text = "Extend Clip Duration",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = when {
+                                selectedModelSpec.maxExtendSeconds >= 45 -> "HappyWan Long Clip (up to 45s)"
+                                selectedModelSpec.maxExtendSeconds >= 20 -> "Up to 20s"
+                                selectedModelSpec.maxExtendSeconds >= 15 -> "Up to 15s"
+                                else -> "Up to 10s"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        durationChoices.forEach { secs ->
                             val selected = params.extendSeconds == secs
+                            val extraTag = when {
+                                secs >= 45 -> " (+22 Cr)"
+                                secs >= 30 -> " (+15 Cr)"
+                                secs >= 20 -> " (+11 Cr)"
+                                secs >= 15 -> " (+8 Cr)"
+                                secs >= 10 -> " (+5 Cr)"
+                                else -> ""
+                            }
                             FilterChip(
                                 selected = selected,
                                 onClick = { if (!isLoading) onParamsChange(params.copy(extendSeconds = secs)) },
-                                label = { Text("+${secs}s${if (secs >= 10) " (+5 Cr)" else ""}") },
-                                modifier = Modifier.weight(1f)
+                                label = { Text("+${secs}s$extraTag", fontSize = 12.sp) }
+                            )
+                        }
+                    }
+
+                    if (selectedModelSpec.id == "minimax/h3-max/extend-video") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Return Full Merged Clip",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "On: source + extension merged · Off: continuation only",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = params.miniMaxExtendReturnFull,
+                                onCheckedChange = {
+                                    if (!isLoading) onParamsChange(params.copy(miniMaxExtendReturnFull = it))
+                                },
+                                modifier = Modifier.testTag("ai_video_minimax_return_full_switch")
                             )
                         }
                     }
@@ -684,5 +922,31 @@ fun AiVideoEditorParametersCard(
                 }
             }
         }
+    }
+}
+
+private fun clampResolutionForSpec(current: String, spec: FalVideoEditModelSpec): String {
+    val overrideList = spec.supportedResolutionsOverride
+    if (!overrideList.isNullOrEmpty()) {
+        val exact = overrideList.firstOrNull { it.equals(current, ignoreCase = true) }
+        if (exact != null) return exact
+        return overrideList.first()
+    }
+    return when (spec.maxResolutionCap) {
+        "720p" -> if (current.equals("1080p", true) || current.equals("4K", true) || current.equals("8K", true) || current.equals("2k", true) || current.equals("768p", true) || current.equals("540p", true)) "720p" else current
+        "1080p" -> if (current.equals("4K", true) || current.equals("8K", true) || current.equals("2k", true) || current.equals("768p", true) || current.equals("540p", true)) "1080p" else current
+        else -> if (current.equals("8K", true) || current.equals("2k", true) || current.equals("768p", true) || current.equals("540p", true)) "1080p" else current
+    }
+}
+
+private fun clampAspectRatioForSpec(current: String, spec: FalVideoEditModelSpec): String {
+    val overrideRatios = spec.supportedAspectRatiosOverride
+    if (!overrideRatios.isNullOrEmpty()) {
+        return overrideRatios.firstOrNull { it.equals(current, ignoreCase = true) } ?: overrideRatios.first()
+    }
+    return if (AiVideoEditorCatalog.aspectRatios.any { it.equals(current, ignoreCase = true) }) {
+        current
+    } else {
+        "auto"
     }
 }

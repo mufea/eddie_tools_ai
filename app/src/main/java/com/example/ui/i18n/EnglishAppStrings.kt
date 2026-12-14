@@ -323,6 +323,7 @@ object EnglishAppStrings : AppStrings {
 
     override val composerWebBtn = "Web"
     override val composerSpeakBtn = "Speak"
+    override val composerAgenticBtn = "Agentic"
     override val composerSendBtn = "Send"
     override val quickActionsChipLabel = "4 Quick Actions"
 

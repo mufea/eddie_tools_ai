@@ -460,6 +460,7 @@ interface AppStrings {
     // Redesigned Chat Composer Pills
     val composerWebBtn: String
     val composerSpeakBtn: String
+    val composerAgenticBtn: String
     val composerSendBtn: String
     val quickActionsChipLabel: String
 

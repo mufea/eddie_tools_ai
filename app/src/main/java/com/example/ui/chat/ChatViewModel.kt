@@ -511,6 +511,8 @@ data class ChatUiState(
     val aiVideoEditorIsLoading: Boolean = false,
     val aiVideoEditorLog: String = "",
     val aiVideoEditorResultUrl: String? = null,
+    val aiVideoEditorSecondaryResultUrl: String? = null,
+    val aiVideoEditorSecondaryResultLabel: String? = null,
     val aiVideoEditorStabilityFramePath: String? = null,
     val aiVideoEditorPendingSourceUrl: String? = null,
     val aiVideoEditorPendingSourceLabel: String? = null
@@ -7131,6 +7133,8 @@ class ChatViewModel(
             _uiState.update {
                 it.copy(
                     aiVideoEditorIsLoading = true,
+                    aiVideoEditorSecondaryResultUrl = null,
+                    aiVideoEditorSecondaryResultLabel = null,
                     aiVideoEditorLog = "${it.aiVideoEditorLog}\n=== AI Video Editor: ${params.selectedMode.title} ===\n> Estimated Cost: ${tokenCost.formatTokens()} Cr\n"
                 )
             }
@@ -7184,6 +7188,8 @@ class ChatViewModel(
                         userTokens = nextTokens,
                         aiVideoEditorIsLoading = false,
                         aiVideoEditorResultUrl = result.outputVideoUrl,
+                        aiVideoEditorSecondaryResultUrl = result.secondaryOutputUrl,
+                        aiVideoEditorSecondaryResultLabel = result.secondaryOutputLabel,
                         aiVideoEditorStabilityFramePath = result.stabilityReferenceFramePath ?: it.aiVideoEditorStabilityFramePath,
                         aiVideoEditorLog = "${it.aiVideoEditorLog}> ${result.summaryNote}\n> Auto-saved to Video Collection. Deducted ${tokenCost.formatTokens()} Cr.\n"
                     )

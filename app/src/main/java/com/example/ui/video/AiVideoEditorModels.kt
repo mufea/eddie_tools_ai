@@ -128,10 +128,39 @@ data class FalVideoEditModelSpec(
     val supportsAspectRatio: Boolean = false,
     val supportsResolution: Boolean = true,
     val supportsAudioToggle: Boolean = true,
-    val supportsReferenceImage: Boolean = false
+    val supportsReferenceImage: Boolean = false,
+    val supportsMultiReferenceImages: Boolean = false,
+    val maxReferenceImages: Int = 1,
+    val maxExtendSeconds: Int = 10,
+    val maxResolutionCap: String? = null,
+    val supportedResolutionsOverride: List<String>? = null,
+    val supportedAspectRatiosOverride: List<String>? = null,
+    val badgeLabel: String? = null
 )
 
 object AiVideoEditorCatalog {
+
+    val topazGenerativeVariants: List<String> = listOf(
+        "Starlight Precise 2.6",
+        "Starlight Mini",
+        "Starlight HQ",
+        "Starlight Sharp",
+        "Starlight Fast 2"
+    )
+
+    val byteDanceUpscalePresets: List<String> = listOf(
+        "general",
+        "aigc",
+        "old_film",
+        "ugc",
+        "short_series"
+    )
+
+    val byteDanceUpscaleTiers: List<String> = listOf(
+        "fast",
+        "standard",
+        "pro"
+    )
 
     val stylePresets: List<String> = listOf(
         "Cinematic Kodak 35mm",
@@ -174,6 +203,47 @@ object AiVideoEditorCatalog {
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
+            id = "alibaba/happy-wan/edit-video",
+            displayName = "HappyWan Video Edit",
+            providerLabel = "Fal · Alibaba HappyWan",
+            mode = AiVideoEditMode.PROMPT_EDIT,
+            description = "Alibaba's Wan successor supporting up to 70 multi-references, long clips (~45s), and synchronized native audio.",
+            supportsStrength = false,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true,
+            supportsMultiReferenceImages = true,
+            maxReferenceImages = 70,
+            maxResolutionCap = "1080p",
+            badgeLabel = "MULTI-REF · 45s"
+        ),
+        FalVideoEditModelSpec(
+            id = "xai/grok-imagine-video/edit-video",
+            displayName = "Grok Imagine Video Edit",
+            providerLabel = "Fal · xAI Grok",
+            mode = AiVideoEditMode.PROMPT_EDIT,
+            description = "Smart natural-language video editing by xAI for intelligent scene edits, color grading, and object tweaks.",
+            supportsStrength = false,
+            supportsResolution = true,
+            supportsAudioToggle = false,
+            supportsReferenceImage = false,
+            maxResolutionCap = "720p",
+            badgeLabel = "SMART NL"
+        ),
+        FalVideoEditModelSpec(
+            id = "decart/lucy-2-5/realtime",
+            displayName = "Lucy 2.5 Realtime",
+            providerLabel = "Fal · Decart",
+            mode = AiVideoEditMode.PROMPT_EDIT,
+            description = "Fast interactive real-time video editing for object swap, restyle, background swap, and physics VFX.",
+            supportsStrength = false,
+            supportsResolution = true,
+            supportsAudioToggle = false,
+            supportsReferenceImage = true,
+            maxResolutionCap = "720p",
+            badgeLabel = "FAST / INTERACTIVE"
+        ),
+        FalVideoEditModelSpec(
             id = "kling/v4/video-to-video/edit",
             displayName = "Kling 4.0 Video Edit",
             providerLabel = "Fal · Kling 4.0",
@@ -198,6 +268,22 @@ object AiVideoEditorCatalog {
             supportsResolution = true,
             supportsAudioToggle = true,
             supportsReferenceImage = true
+        ),
+        FalVideoEditModelSpec(
+            id = "fal-ai/kling-video/o3/4k/video-to-video/edit",
+            displayName = "Kling O3 4K Video Edit",
+            providerLabel = "Fal · Kling 4K",
+            mode = AiVideoEditMode.PROMPT_EDIT,
+            description = "Native 4K cinema-grade video editing with multi-element & image reference binding.",
+            isPro = true,
+            extraCredits = 10.0,
+            supportsStrength = false,
+            supportsResolution = false,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true,
+            supportsMultiReferenceImages = true,
+            maxReferenceImages = 4,
+            badgeLabel = "NATIVE 4K"
         ),
         FalVideoEditModelSpec(
             id = "fal-ai/kling-video/o1/video-to-video/edit",
@@ -350,6 +436,54 @@ object AiVideoEditorCatalog {
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
+            id = "fal-ai/recast-pro",
+            displayName = "Recast Pro (HappyWan)",
+            providerLabel = "Fal · Recast Pro",
+            mode = AiVideoEditMode.OBJECT_SWAP,
+            description = "Pro character recast swapping 1–2 people using up to 10 reference photos (5–45s clips) preserving motion & audio.",
+            isPro = true,
+            extraCredits = 6.0,
+            supportsStrength = false,
+            supportsResolution = false,
+            supportsAudioToggle = false,
+            supportsReferenceImage = true,
+            supportsMultiReferenceImages = true,
+            maxReferenceImages = 10,
+            badgeLabel = "PRO · UP TO 10 REFS"
+        ),
+        FalVideoEditModelSpec(
+            id = "fal-ai/kling-video/o3/4k/video-to-video/edit",
+            displayName = "Kling O3 4K V2V Edit",
+            providerLabel = "Fal · Kling 4K",
+            mode = AiVideoEditMode.OBJECT_SWAP,
+            description = "Native 4K object, outfit, and character swap using @Element1/@Image1 references.",
+            isPro = true,
+            extraCredits = 10.0,
+            supportsStrength = false,
+            supportsResolution = false,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true,
+            supportsMultiReferenceImages = true,
+            maxReferenceImages = 4,
+            badgeLabel = "NATIVE 4K"
+        ),
+        FalVideoEditModelSpec(
+            id = "fal-ai/kling-video/o3/4k/video-to-video/reference",
+            displayName = "Kling O3 4K Reference Swap",
+            providerLabel = "Fal · Kling 4K",
+            mode = AiVideoEditMode.OBJECT_SWAP,
+            description = "Native 4K multi-element character & style reference transfer without post-upscaling.",
+            isPro = true,
+            extraCredits = 10.0,
+            supportsStrength = false,
+            supportsResolution = false,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true,
+            supportsMultiReferenceImages = true,
+            maxReferenceImages = 4,
+            badgeLabel = "NATIVE 4K · REF"
+        ),
+        FalVideoEditModelSpec(
             id = "blackforestlabs/flux-3/edit-video",
             displayName = "FLUX.3 Subject Swap",
             providerLabel = "Fal · FLUX.3",
@@ -362,6 +496,56 @@ object AiVideoEditorCatalog {
         ),
 
         // UPSCALE & ENHANCE
+        FalVideoEditModelSpec(
+            id = "fal-ai/bytedance-upscaler/upscale/video",
+            displayName = "ByteDance Video Upscaler",
+            providerLabel = "Fal · ByteDance",
+            mode = AiVideoEditMode.UPSCALE_ENHANCE,
+            description = "Fast & cost-efficient ByteDance super-res up to 4K with AIGC, UGC, and old film restoration presets.",
+            supportsStrength = false,
+            supportsResolution = true,
+            supportsAudioToggle = false,
+            supportedResolutionsOverride = listOf("1080p", "2k", "4k"),
+            badgeLabel = "FAST · BUDGET"
+        ),
+        FalVideoEditModelSpec(
+            id = "topaz/upscale/video/generative",
+            displayName = "Topaz Starlight Generative",
+            providerLabel = "Fal · Topaz Starlight",
+            mode = AiVideoEditMode.UPSCALE_ENHANCE,
+            description = "Diffusion-based Starlight restoration (Precise 2.6, Mini, HQ) ideal for AI-generated or damaged archive footage.",
+            isPro = true,
+            extraCredits = 5.0,
+            supportsStrength = false,
+            supportsResolution = false,
+            supportsAudioToggle = false,
+            badgeLabel = "GENERATIVE DIFFUSION"
+        ),
+        FalVideoEditModelSpec(
+            id = "kandinsky/video-sr/v2",
+            displayName = "Kandinsky Video SR 2.0",
+            providerLabel = "Fal · Kandinsky",
+            mode = AiVideoEditMode.UPSCALE_ENHANCE,
+            description = "2x/4x latent super-resolution reconstructing natural skin, hair, and fabric textures without harsh sharpening.",
+            supportsStrength = false,
+            supportsResolution = false,
+            supportsAudioToggle = false,
+            badgeLabel = "TEXTURE & DETAIL"
+        ),
+        FalVideoEditModelSpec(
+            id = "lightricks/ltx-2.5/upscale",
+            displayName = "LTX-2.5 Upscale (4K/8K)",
+            providerLabel = "Fal · Lightricks",
+            mode = AiVideoEditMode.UPSCALE_ENHANCE,
+            description = "Ultra-high-res LTX-2.5 scaling up to 4K and 8K while preserving source aspect ratio and stereo audio.",
+            isPro = true,
+            extraCredits = 4.0,
+            supportsStrength = false,
+            supportsResolution = true,
+            supportsAudioToggle = false,
+            supportedResolutionsOverride = listOf("1080p", "4K", "8K"),
+            badgeLabel = "4K / 8K · AUDIO"
+        ),
         FalVideoEditModelSpec(
             id = "fal-ai/topaz/upscale/video",
             displayName = "Topaz Video AI Upscale",
@@ -396,6 +580,20 @@ object AiVideoEditorCatalog {
             supportsReferenceImage = true
         ),
         FalVideoEditModelSpec(
+            id = "lightricks/ltx-2.5/alpha-gen",
+            displayName = "LTX-2.5 Alpha Gen (ProRes)",
+            providerLabel = "Fal · Lightricks",
+            mode = AiVideoEditMode.BG_REMOVE_REPLACE,
+            description = "Production-grade foreground matting exporting both grayscale Alpha Matte (.mp4) and ProRes 4444 Cutout with straight alpha (.mov).",
+            isPro = true,
+            extraCredits = 4.0,
+            supportsStrength = false,
+            supportsResolution = false,
+            supportsAudioToggle = false,
+            supportsReferenceImage = false,
+            badgeLabel = "PRORES 4444 + ALPHA"
+        ),
+        FalVideoEditModelSpec(
             id = "fal-ai/birefnet/v2/video",
             displayName = "BiRefNet v2 Video Matting",
             providerLabel = "Fal · BiRefNet",
@@ -418,6 +616,47 @@ object AiVideoEditorCatalog {
         ),
 
         // REFRAME / OUTPAINT
+        FalVideoEditModelSpec(
+            id = "minimax/h3-max/reframe-video",
+            displayName = "MiniMax H3 Max Reframe",
+            providerLabel = "Fal · MiniMax",
+            mode = AiVideoEditMode.REFRAME_EXPAND,
+            description = "Dedicated MiniMax outpaint & reframe preserving exact timing and audio (0.25s–300s clips, auto-captioning).",
+            supportsStrength = false,
+            supportsAspectRatio = true,
+            supportsResolution = true,
+            supportsAudioToggle = false,
+            supportedResolutionsOverride = listOf("480p", "768p", "1080p"),
+            supportedAspectRatiosOverride = listOf("9:16", "16:9", "1:1", "4:3", "3:4", "21:9", "9:21"),
+            badgeLabel = "AUDIO + TIMING"
+        ),
+        FalVideoEditModelSpec(
+            id = "lightricks/ltx-2.5/reframe",
+            displayName = "LTX-2.5 Reframe",
+            providerLabel = "Fal · Lightricks",
+            mode = AiVideoEditMode.REFRAME_EXPAND,
+            description = "Generative LTX-2.5 canvas expansion supporting social & cinema aspect ratios (1:1, 4:5, 5:4, 9:16, 16:9).",
+            supportsStrength = false,
+            supportsAspectRatio = true,
+            supportsResolution = true,
+            supportsAudioToggle = false,
+            supportedResolutionsOverride = listOf("720p", "1080p"),
+            supportedAspectRatiosOverride = listOf("9:16", "16:9", "1:1", "4:5", "5:4"),
+            badgeLabel = "4:5 / 5:4 · SOCIAL"
+        ),
+        FalVideoEditModelSpec(
+            id = "fal-ai/luma-dream-machine/ray-2-flash/reframe",
+            displayName = "Luma Ray 2 Flash Reframe",
+            providerLabel = "Fal · Luma Flash",
+            mode = AiVideoEditMode.REFRAME_EXPAND,
+            description = "Fast, lower-cost Luma Ray 2 Flash generative reframe & border extension.",
+            supportsStrength = false,
+            supportsAspectRatio = true,
+            supportsResolution = false,
+            supportsAudioToggle = false,
+            supportedAspectRatiosOverride = listOf("9:16", "16:9", "1:1", "4:3", "3:4", "21:9", "9:21"),
+            badgeLabel = "FAST · BUDGET"
+        ),
         FalVideoEditModelSpec(
             id = "luma/agent/ray/v3.2/reframe",
             displayName = "Luma Ray 3.2 Reframe",
@@ -443,41 +682,116 @@ object AiVideoEditorCatalog {
 
         // EXTEND CLIP
         FalVideoEditModelSpec(
+            id = "alibaba/happy-wan/extend-video",
+            displayName = "HappyWan Extend Video",
+            providerLabel = "Fal · Alibaba HappyWan",
+            mode = AiVideoEditMode.EXTEND_CLIP,
+            description = "Alibaba's flagship clip continuation up to 45s with multi-reference continuity (up to 70 refs) & native audio.",
+            isPro = true,
+            extraCredits = 5.0,
+            supportsStrength = false,
+            supportsAspectRatio = false,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true,
+            supportsMultiReferenceImages = true,
+            maxReferenceImages = 70,
+            maxExtendSeconds = 45,
+            maxResolutionCap = "1080p",
+            badgeLabel = "RECOMMENDED · 45s"
+        ),
+        FalVideoEditModelSpec(
+            id = "alibaba/happy-wan/prime/extend-video",
+            displayName = "HappyWan Prime Extend",
+            providerLabel = "Fal · Alibaba HappyWan",
+            mode = AiVideoEditMode.EXTEND_CLIP,
+            description = "Fast HappyWan-Prime clip continuation up to 45s with multi-reference continuity & native audio.",
+            supportsStrength = false,
+            supportsAspectRatio = false,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            supportsReferenceImage = true,
+            supportsMultiReferenceImages = true,
+            maxReferenceImages = 70,
+            maxExtendSeconds = 45,
+            maxResolutionCap = "1080p",
+            badgeLabel = "FAST · 45s"
+        ),
+        FalVideoEditModelSpec(
+            id = "fal-ai/ltx-2.3-quality/extend-video",
+            displayName = "LTX-2.3 Quality Extend",
+            providerLabel = "Fal · Lightricks Quality",
+            mode = AiVideoEditMode.EXTEND_CLIP,
+            description = "Higher-fidelity LTX-2.3 Quality forward clip continuation matching input FPS with native audio generation.",
+            isPro = true,
+            extraCredits = 4.0,
+            supportsStrength = false,
+            supportsAspectRatio = false,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            maxExtendSeconds = 10,
+            supportedResolutionsOverride = listOf("720p", "1080p"),
+            badgeLabel = "QUALITY · AUDIO"
+        ),
+        FalVideoEditModelSpec(
             id = "fal-ai/ltx-2.3/extend-video",
-            displayName = "LTX-2.3 Extend Video",
+            displayName = "LTX-2.3 Fast Extend",
             providerLabel = "Fal · Lightricks",
             mode = AiVideoEditMode.EXTEND_CLIP,
-            description = "Continue your clip forward seamlessly with consistent motion & native audio.",
+            description = "Fast LTX-2.3 forward continuation matching source frame rate & synchronized native audio.",
             supportsStrength = false,
-            supportsAspectRatio = true,
+            supportsAspectRatio = false,
             supportsResolution = true,
-            supportsAudioToggle = true
+            supportsAudioToggle = true,
+            maxExtendSeconds = 10,
+            supportedResolutionsOverride = listOf("720p", "1080p"),
+            badgeLabel = "FAST"
         ),
         FalVideoEditModelSpec(
             id = "blackforestlabs/flux-3/extend-video",
             displayName = "FLUX.3 Extend Video",
             providerLabel = "Fal · FLUX.3",
             mode = AiVideoEditMode.EXTEND_CLIP,
-            description = "High-coherence continuation from the final frame with native audio.",
+            description = "High-coherence continuation from the final frame (5–20s) with synchronized native audio.",
             isPro = true,
             extraCredits = 4.0,
             supportsStrength = false,
             supportsAspectRatio = true,
             supportsResolution = true,
-            supportsAudioToggle = true
+            supportsAudioToggle = true,
+            maxExtendSeconds = 20,
+            supportedResolutionsOverride = listOf("720p", "1080p"),
+            badgeLabel = "UP TO 20s · AUDIO"
+        ),
+        FalVideoEditModelSpec(
+            id = "blackforestlabs/flux-3/extend-video-draft",
+            displayName = "FLUX.3 Extend Video Draft",
+            providerLabel = "Fal · FLUX.3 Draft",
+            mode = AiVideoEditMode.EXTEND_CLIP,
+            description = "Fast, lower-cost FLUX.3 draft preview extension (5–15s) to iterate motion & timing quickly.",
+            supportsStrength = false,
+            supportsAspectRatio = true,
+            supportsResolution = true,
+            supportsAudioToggle = true,
+            maxExtendSeconds = 15,
+            supportedResolutionsOverride = listOf("720p", "1080p"),
+            badgeLabel = "DRAFT · BUDGET"
         ),
         FalVideoEditModelSpec(
             id = "minimax/h3-max/extend-video",
             displayName = "MiniMax H3 Max Extend",
             providerLabel = "Fal · MiniMax",
             mode = AiVideoEditMode.EXTEND_CLIP,
-            description = "Text-guided continuation with configurable duration up to 1080p.",
+            description = "Text-guided continuation (1–15s, up to 2K) with prompt optimizer & optional full merged clip output.",
             isPro = true,
             extraCredits = 5.0,
             supportsStrength = false,
-            supportsAspectRatio = true,
+            supportsAspectRatio = false,
             supportsResolution = true,
-            supportsAudioToggle = true
+            supportsAudioToggle = false,
+            maxExtendSeconds = 15,
+            supportedResolutionsOverride = listOf("480P", "768P", "1080P", "2K"),
+            badgeLabel = "15s · 2K · MERGE"
         )
     )
 
@@ -542,7 +856,12 @@ data class AiVideoEditorParametersState(
     val bgColorHex: String = "#00FF00",
     val keepOriginalAudio: Boolean = true,
     val extendSeconds: Int = 5,
+    val miniMaxExtendReturnFull: Boolean = true,
     val seed: String = "",
+    val additionalReferenceImageUrls: List<String> = emptyList(),
+    val topazGenerativeModel: String = AiVideoEditorCatalog.topazGenerativeVariants.first(),
+    val byteDancePreset: String = AiVideoEditorCatalog.byteDanceUpscalePresets.first(),
+    val byteDanceTier: String = "standard",
     val stabilityAssistMode: StabilityVideoAssistMode = StabilityVideoAssistMode.OFF,
     val stabilityModel: String = "sd3.5-large",
     val stabilityStrength: Float = 0.55f
@@ -552,16 +871,31 @@ object AiVideoEditorPricing {
     fun estimateCredits(params: AiVideoEditorParametersState): Double {
         val modelSpec = AiVideoEditorCatalog.findModel(params.selectedMode, params.selectedModelId)
         var cost = params.selectedMode.baseCredits + modelSpec.extraCredits
-        if (params.selectedMode == AiVideoEditMode.UPSCALE_ENHANCE && params.upscaleFactor >= 4) {
+        val usesExplicitRes = modelSpec.supportedResolutionsOverride != null
+        if (params.selectedMode == AiVideoEditMode.UPSCALE_ENHANCE && !usesExplicitRes && params.upscaleFactor >= 4) {
             cost += 4.0
         }
-        if (params.resolution.equals("1080p", ignoreCase = true)) {
-            cost += 3.0
-        } else if (params.resolution.equals("4K", ignoreCase = true)) {
-            cost += 8.0
+        when {
+            params.resolution.equals("8K", ignoreCase = true) -> cost += 14.0
+            params.resolution.equals("4K", ignoreCase = true) -> cost += 8.0
+            params.resolution.equals("2k", ignoreCase = true) -> cost += 5.0
+            params.resolution.equals("1080p", ignoreCase = true) -> cost += 3.0
         }
-        if (params.selectedMode == AiVideoEditMode.EXTEND_CLIP && params.extendSeconds >= 10) {
-            cost += 5.0
+        if (params.selectedMode == AiVideoEditMode.UPSCALE_ENHANCE &&
+            modelSpec.id == "fal-ai/bytedance-upscaler/upscale/video" &&
+            params.byteDanceTier.equals("pro", ignoreCase = true)
+        ) {
+            cost += 3.0
+        }
+        if (params.selectedMode == AiVideoEditMode.EXTEND_CLIP) {
+            cost += when {
+                params.extendSeconds >= 45 -> 22.0
+                params.extendSeconds >= 30 -> 15.0
+                params.extendSeconds >= 20 -> 11.0
+                params.extendSeconds >= 15 -> 8.0
+                params.extendSeconds >= 10 -> 5.0
+                else -> 0.0
+            }
         }
         if (params.selectedMode.supportsStabilityAssist) {
             cost += params.stabilityAssistMode.extraCredits
