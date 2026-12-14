@@ -431,6 +431,13 @@ fun ChatScreen(
         }
     }
 
+    // Track growing real-time streamed response smoothly
+    LaunchedEffect(uiState.isLoading, uiState.streamingResponseText.length / 80) {
+        if (uiState.isLoading && uiState.streamingResponseText.isNotBlank() && uiState.messages.isNotEmpty()) {
+            listState.scrollToItem(uiState.messages.size)
+        }
+    }
+
     val isKeyboardVisible = WindowInsets.isImeVisible
     LaunchedEffect(isKeyboardVisible) {
         if (wasKeyboardVisible && !isKeyboardVisible && isComposerFocused) {
@@ -2923,119 +2930,88 @@ fun TypingIndicator(uiState: ChatUiState) {
             }
         }
     } else {
-        // Render AI Text Response Skeleton Screen
-        Card(
+        // Real-Time Streaming Response Text (replaces static shimmer skeleton)
+        val cursorAlpha by infiniteTransition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.15f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(520, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "stream_cursor"
+        )
+        val statusHint = when {
+            uiState.isReadingUrl -> strings.readingWebsiteContent
+            uiState.isSearchingWeb -> strings.searchingGoogleRealtime
+            else -> strings.thinkingLabel
+        }
+        val isStreamingStarted = uiState.streamingResponseText.isNotBlank()
+
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer(
                     alpha = entryAlpha.value,
                     translationY = entryOffsetY.value
                 )
-                .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
-            shape = RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)
+                .testTag("streaming_response_bubble"),
+            horizontalAlignment = Alignment.Start
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
+            Row(
+                modifier = Modifier.padding(bottom = 4.dp, start = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Header with status
+                Image(
+                    painter = painterResource(id = R.drawable.prof_eddie_icon),
+                    contentDescription = strings.profEddie,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f), CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+                Text(
+                    text = strings.profEddie,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .graphicsLayer(alpha = cursorAlpha)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
+
+            if (isStreamingStarted) {
+                val cursorSuffix = if (cursorAlpha >= 0.5f) " ▍" else ""
+                MarkdownText(
+                    text = uiState.streamingResponseText + cursorSuffix,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .testTag("streaming_response_text"),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            } else {
                 Row(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .testTag("streaming_waiting_status"),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = alpha)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "E",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
                     Text(
-                        text = strings.thinkingLabel,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                // Shimmer paragraphs
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.95f)
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha))
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.85f)
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha))
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.92f)
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha))
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.45f)
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha))
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Pulsing dot animations next to status
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .graphicsLayer(alpha = alpha)
-                                .background(MaterialTheme.colorScheme.primary)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .graphicsLayer(alpha = (alpha + 0.3f).coerceAtMost(1f))
-                                .background(MaterialTheme.colorScheme.primary)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .graphicsLayer(alpha = (alpha - 0.3f).coerceAtLeast(0.1f))
-                                .background(MaterialTheme.colorScheme.primary)
-                        )
-                    }
-                    Text(
-                        text = "Synthesizing answer",
-                        style = MaterialTheme.typography.labelSmall,
+                        text = statusHint,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "▍",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.graphicsLayer(alpha = cursorAlpha)
                     )
                 }
             }

@@ -785,6 +785,367 @@ class ChatRepository {
         }
     }
 
+    suspend fun sendMessageStreaming(
+        history: List<ChatMessage>,
+        newPrompt: String,
+        model: String,
+        provider: String,
+        customSystemInstruction: String? = null,
+        providerKeys: Map<String, String> = emptyMap(),
+        providerUrls: Map<String, String> = emptyMap(),
+        onPartialText: suspend (String) -> Unit
+    ): String {
+        return withContext(Dispatchers.IO) {
+            val systemText = customSystemInstruction?.ifBlank { null } ?: defaultSystemInstruction
+            val resolvedModel = model.trim()
+
+            val sanitizedHistory = history.map { msg ->
+                val cleanIdx = listOf(
+                    msg.text.indexOf("\n\n---\n*Deducted Price:"),
+                    msg.text.indexOf("\n\n---\n*🪙")
+                ).filter { it != -1 }.minOrNull() ?: -1
+                val cleanText = if (cleanIdx != -1) msg.text.substring(0, cleanIdx) else msg.text
+                msg.copy(text = cleanText)
+            }
+
+            val normalizedProvider = provider.lowercase().trim()
+            val customUrl = when (normalizedProvider) {
+                "openai" -> providerUrls["OpenAI"] ?: providerUrls["openai"]
+                "gemini", "google" -> providerUrls["Gemini"] ?: providerUrls["gemini"] ?: providerUrls["Google"] ?: providerUrls["google"]
+                "deepseek" -> providerUrls["DeepSeek"] ?: providerUrls["Deepseek"] ?: providerUrls["deepseek"]
+                "claude", "anthropic" -> providerUrls["Claude"] ?: providerUrls["Anthropic"] ?: providerUrls["claude"] ?: providerUrls["anthropic"]
+                "xai" -> providerUrls["XAI"] ?: providerUrls["Xai"] ?: providerUrls["xai"]
+                else -> providerUrls[provider] ?: providerUrls[normalizedProvider]
+            }?.trim()?.ifBlank { null }
+
+            val targetModel = when (normalizedProvider) {
+                "openai" -> when (resolvedModel.lowercase()) {
+                    "openai", "" -> "gpt-4o-mini"
+                    "gpt" -> "gpt-4o"
+                    else -> resolvedModel
+                }
+                "gemini", "google" -> if (resolvedModel.isNotBlank() && !resolvedModel.equals("gemini", ignoreCase = true) && !resolvedModel.equals("google", ignoreCase = true)) resolvedModel else "gemini-4-hydrogen"
+                "deepseek" -> if (resolvedModel.isNotBlank() && !resolvedModel.equals("deepseek", ignoreCase = true)) resolvedModel else "deepseek-chat"
+                "claude", "anthropic" -> if (resolvedModel.isNotBlank() && !resolvedModel.equals("claude", ignoreCase = true) && !resolvedModel.equals("anthropic", ignoreCase = true)) resolvedModel else "claude-3-7-sonnet-20250219"
+                "xai" -> if (resolvedModel.isNotBlank() && !resolvedModel.equals("openai", ignoreCase = true) && !resolvedModel.equals("xai", ignoreCase = true)) resolvedModel else "grok-beta"
+                else -> if (resolvedModel.isNotBlank()) resolvedModel else "gpt-4o-mini"
+            }
+
+            callOpenAiCompatibleStreaming(
+                history = sanitizedHistory,
+                newPrompt = newPrompt,
+                model = targetModel,
+                systemText = systemText,
+                baseUrl = BackendProxyClient.normalizeProxyRoot(customUrl),
+                provider = normalizedProvider.ifBlank { "openai" },
+                onPartialText = onPartialText
+            )
+        }
+    }
+
+    suspend fun emitProgressiveText(
+        fullText: String,
+        onPartialText: suspend (String) -> Unit
+    ) {
+        if (fullText.isBlank()) return
+        val totalLen = fullText.length
+        // Scale chunk size slightly for very long answers so reveal stays brisk and fluid
+        val targetChunkChars = when {
+            totalLen > 4000 -> 48
+            totalLen > 1800 -> 28
+            totalLen > 600 -> 16
+            else -> 10
+        }
+        var cursor = 0
+        while (cursor < totalLen) {
+            var next = (cursor + targetChunkChars).coerceAtMost(totalLen)
+            // Snap cleanly forward to end of current word when nearby
+            if (next < totalLen) {
+                val spaceIdx = fullText.indexOf(' ', next)
+                if (spaceIdx != -1 && spaceIdx - next <= 8) {
+                    next = spaceIdx + 1
+                }
+            }
+            cursor = next
+            onPartialText(fullText.substring(0, cursor))
+            if (cursor < totalLen) {
+                delay(18L)
+            }
+        }
+    }
+
+    private fun buildChatPayloadJson(
+        history: List<ChatMessage>,
+        newPrompt: String,
+        model: String,
+        systemText: String,
+        provider: String,
+        stream: Boolean
+    ): JSONObject {
+        return JSONObject().apply {
+            put("provider", provider)
+            put("model", model)
+            // Reasoning models (such as GPT-5.5, o1, o3-mini) strictly require temperature = 1.
+            // Explicitly specifying 1 prevents proxy defaults (such as 0.7) from causing HTTP 400.
+            put("temperature", 1)
+            if (stream) {
+                put("stream", true)
+            }
+
+            val messagesArray = JSONArray().apply {
+                put(JSONObject().apply {
+                    put("role", "system")
+                    put("content", systemText)
+                })
+
+                history.forEach { msg ->
+                    put(JSONObject().apply {
+                        put("role", if (msg.role == Role.USER) "user" else "assistant")
+                        put("content", msg.text)
+                    })
+                }
+
+                put(JSONObject().apply {
+                    put("role", "user")
+                    put("content", newPrompt)
+                })
+            }
+
+            put("messages", messagesArray)
+        }
+    }
+
+    private fun resolveChatTargetUrl(baseUrl: String): String {
+        val clean = baseUrl.trim().trimEnd('/')
+        return when {
+            clean.endsWith("/v1/chat/completions", ignoreCase = true) -> clean
+            clean.endsWith("/v1", ignoreCase = true) -> "$clean/chat/completions"
+            else -> BackendProxyClient.resolveEndpoint(clean, "/api/chat")
+        }
+    }
+
+    private fun extractResponseTextFromJson(resStr: String): String {
+        return try {
+            val responseJson = JSONObject(resStr)
+            if (responseJson.has("choices")) {
+                val choices = responseJson.getJSONArray("choices")
+                if (choices.length() > 0) {
+                    val first = choices.getJSONObject(0)
+                    first.optJSONObject("message")?.optString("content")
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: first.optJSONObject("delta")?.optString("content")
+                        ?: first.optString("text", "")
+                            .ifBlank { "Empty choices returned from API server." }
+                } else {
+                    "Empty choices returned from API server."
+                }
+            } else if (responseJson.has("candidates")) {
+                val candidates = responseJson.optJSONArray("candidates")
+                val content = candidates?.optJSONObject(0)?.optJSONObject("content")
+                val parts = content?.optJSONArray("parts")
+                if (parts != null && parts.length() > 0) {
+                    parts.getJSONObject(0).optString("text", "No response text generated.")
+                } else {
+                    "Empty response from API server."
+                }
+            } else if (responseJson.has("error")) {
+                val err = responseJson.optJSONObject("error")
+                val errMsg = err?.optString("message") ?: responseJson.optString("error")
+                "API Error: $errMsg"
+            } else {
+                val directText = listOf("text", "reply", "response", "answer", "content", "output")
+                    .firstNotNullOfOrNull { key ->
+                        responseJson.optString(key, "").trim().takeIf { it.isNotBlank() }
+                    }
+                directText ?: "Unexpected response: ${resStr.take(200)}"
+            }
+        } catch (_: Exception) {
+            resStr.take(2000).ifBlank { "Empty response from API server." }
+        }
+    }
+
+    private fun extractSseDeltaText(payload: String): String {
+        val trimmed = payload.trim()
+        if (trimmed.isEmpty() || trimmed == "[DONE]") return ""
+        return try {
+            val json = JSONObject(trimmed)
+            if (json.has("choices")) {
+                val choices = json.optJSONArray("choices")
+                val first = choices?.optJSONObject(0)
+                val delta = first?.optJSONObject("delta")
+                val deltaContent = delta?.optString("content", "")
+                if (!deltaContent.isNullOrEmpty()) return deltaContent
+                val messageContent = first?.optJSONObject("message")?.optString("content", "")
+                if (!messageContent.isNullOrEmpty()) return messageContent
+                val plainText = first?.optString("text", "")
+                if (!plainText.isNullOrEmpty()) return plainText
+            }
+            // Anthropic SSE event delta
+            val anthropicDelta = json.optJSONObject("delta")?.optString("text", "")
+            if (!anthropicDelta.isNullOrEmpty()) return anthropicDelta
+            val contentBlockText = json.optJSONObject("content_block")?.optString("text", "")
+            if (!contentBlockText.isNullOrEmpty()) return contentBlockText
+            // Gemini SSE chunk
+            val candidates = json.optJSONArray("candidates")
+            val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            if (parts != null && parts.length() > 0) {
+                val geminiText = parts.optJSONObject(0)?.optString("text", "")
+                if (!geminiText.isNullOrEmpty()) return geminiText
+            }
+            // Generic delta/token fields
+            listOf("delta", "token", "text", "content", "reply", "response")
+                .firstNotNullOfOrNull { key ->
+                    val v = json.opt(key)
+                    if (v is String && v.isNotEmpty()) v else null
+                } ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private suspend fun callOpenAiCompatibleStreaming(
+        history: List<ChatMessage>,
+        newPrompt: String,
+        model: String,
+        systemText: String,
+        baseUrl: String,
+        provider: String = "openai",
+        onPartialText: suspend (String) -> Unit
+    ): String {
+        return try {
+            val firebaseToken = BackendProxyClient.getFirebaseIdToken()
+            val jsonBody = buildChatPayloadJson(
+                history = history,
+                newPrompt = newPrompt,
+                model = model,
+                systemText = systemText,
+                provider = provider,
+                stream = true
+            )
+            val targetUrl = resolveChatTargetUrl(baseUrl)
+            val requestBody = jsonBody.toString().toRequestBody("application/json".toMediaTypeOrNull())
+            val request = Request.Builder()
+                .url(targetUrl)
+                .withProxyAuth("Bearer", firebaseToken)
+                .header("Content-Type", "application/json")
+                .header("Accept", "text/event-stream, application/json")
+                .post(requestBody)
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val errCode = response.code
+                    val errBody = response.body?.string() ?: "Failed to connect to the API server."
+                    // If backend rejects stream=true cleanly with 400/404/422/501, retry standard non-streaming call
+                    if (errCode in setOf(400, 404, 422, 501)) {
+                        val fallbackText = callOpenAiCompatible(
+                            history = history,
+                            newPrompt = newPrompt,
+                            model = model,
+                            systemText = systemText,
+                            baseUrl = baseUrl,
+                            provider = provider
+                        )
+                        emitProgressiveText(fallbackText, onPartialText)
+                        return fallbackText
+                    }
+                    return "HTTP Error $errCode: $errBody"
+                }
+
+                val body = response.body ?: return "Empty response from API server."
+                val contentType = response.header("Content-Type").orEmpty().lowercase()
+                val looksLikeStreamHeader = contentType.contains("text/event-stream") ||
+                    contentType.contains("ndjson") ||
+                    contentType.contains("stream")
+
+                val reader = java.io.BufferedReader(java.io.InputStreamReader(body.byteStream(), Charsets.UTF_8))
+                val firstLine = reader.readLine()
+                if (firstLine == null) {
+                    return "Empty response from API server."
+                }
+
+                val trimmedFirst = firstLine.trimStart()
+                val isSseBody = looksLikeStreamHeader ||
+                    trimmedFirst.startsWith("data:") ||
+                    trimmedFirst.startsWith("event:")
+
+                if (!isSseBody) {
+                    // Server ignored stream=true and returned a regular JSON response; read & reveal smoothly
+                    val rawRest = reader.readText()
+                    val fullJson = firstLine + rawRest
+                    val parsedText = extractResponseTextFromJson(fullJson)
+                    emitProgressiveText(parsedText, onPartialText)
+                    return parsedText
+                }
+
+                val accumulated = StringBuilder()
+                var lastEmitTimeMs = 0L
+                val rawBufferForError = StringBuilder()
+
+                suspend fun processSseLine(line: String): Boolean {
+                    val clean = line.trimEnd('\r')
+                    if (clean.isBlank() || clean.startsWith(":") || clean.startsWith("event:") || clean.startsWith("id:") || clean.startsWith("retry:")) {
+                        return false
+                    }
+                    val dataStr = if (clean.startsWith("data:")) {
+                        clean.removePrefix("data:").trimStart()
+                    } else {
+                        clean
+                    }
+                    if (dataStr == "[DONE]") {
+                        return true
+                    }
+                    if (rawBufferForError.length < 4000) {
+                        rawBufferForError.append(dataStr)
+                    }
+                    val delta = extractSseDeltaText(dataStr)
+                    if (delta.isNotEmpty()) {
+                        accumulated.append(delta)
+                        val now = System.currentTimeMillis()
+                        if (now - lastEmitTimeMs >= 26L || delta.contains('\n')) {
+                            lastEmitTimeMs = now
+                            onPartialText(accumulated.toString())
+                        }
+                    }
+                    return false
+                }
+
+                var done = processSseLine(firstLine)
+                while (!done) {
+                    val nextLine = reader.readLine() ?: break
+                    done = processSseLine(nextLine)
+                }
+
+                val finalStr = accumulated.toString()
+                if (finalStr.isNotBlank()) {
+                    onPartialText(finalStr)
+                    return finalStr
+                }
+
+                // Fallback if SSE stream contained an error JSON or empty deltas
+                val rawFallback = rawBufferForError.toString().trim()
+                if (rawFallback.startsWith("{")) {
+                    val extracted = extractResponseTextFromJson(rawFallback)
+                    emitProgressiveText(extracted, onPartialText)
+                    return extracted
+                }
+
+                val fallbackText = callOpenAiCompatible(
+                    history = history,
+                    newPrompt = newPrompt,
+                    model = model,
+                    systemText = systemText,
+                    baseUrl = baseUrl,
+                    provider = provider
+                )
+                emitProgressiveText(fallbackText, onPartialText)
+                fallbackText
+            }
+        } catch (e: Exception) {
+            "Failed to make API request: ${BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), baseUrl)}"
+        }
+    }
+
     private suspend fun callOpenAiCompatible(
         history: List<ChatMessage>,
         newPrompt: String,
@@ -795,41 +1156,16 @@ class ChatRepository {
     ): String {
         return try {
             val firebaseToken = BackendProxyClient.getFirebaseIdToken()
-            val jsonBody = JSONObject().apply {
-                put("provider", provider)
-                put("model", model)
-                // Reasoning models (such as GPT-5.5, o1, o3-mini) strictly require temperature = 1.
-                // Explicitly specifying 1 prevents proxy defaults (such as 0.7) from causing HTTP 400.
-                put("temperature", 1)
-                
-                val messagesArray = JSONArray().apply {
-                    put(JSONObject().apply {
-                        put("role", "system")
-                        put("content", systemText)
-                    })
-                    
-                    history.forEach { msg ->
-                        put(JSONObject().apply {
-                            put("role", if (msg.role == Role.USER) "user" else "assistant")
-                            put("content", msg.text)
-                        })
-                    }
-                    
-                    put(JSONObject().apply {
-                        put("role", "user")
-                        put("content", newPrompt)
-                    })
-                }
-                
-                put("messages", messagesArray)
-            }
+            val jsonBody = buildChatPayloadJson(
+                history = history,
+                newPrompt = newPrompt,
+                model = model,
+                systemText = systemText,
+                provider = provider,
+                stream = false
+            )
 
-            val clean = baseUrl.trim().trimEnd('/')
-            val targetUrl = when {
-                clean.endsWith("/v1/chat/completions", ignoreCase = true) -> clean
-                clean.endsWith("/v1", ignoreCase = true) -> "$clean/chat/completions"
-                else -> BackendProxyClient.resolveEndpoint(clean, "/api/chat")
-            }
+            val targetUrl = resolveChatTargetUrl(baseUrl)
 
             val requestBody = jsonBody.toString().toRequestBody("application/json".toMediaTypeOrNull())
             val request = Request.Builder()
@@ -844,34 +1180,7 @@ class ChatRepository {
                     return "HTTP Error ${response.code}: ${response.body?.string() ?: "Failed to connect to the API server."}"
                 }
                 val resStr = response.body?.string() ?: return "Empty response from API server."
-                val responseJson = JSONObject(resStr)
-                if (responseJson.has("choices")) {
-                    val choices = responseJson.getJSONArray("choices")
-                    if (choices.length() > 0) {
-                        choices.getJSONObject(0).getJSONObject("message").getString("content")
-                    } else {
-                        "Empty choices returned from API server."
-                    }
-                } else if (responseJson.has("candidates")) {
-                    val candidates = responseJson.optJSONArray("candidates")
-                    val content = candidates?.optJSONObject(0)?.optJSONObject("content")
-                    val parts = content?.optJSONArray("parts")
-                    if (parts != null && parts.length() > 0) {
-                        parts.getJSONObject(0).optString("text", "No response text generated.")
-                    } else {
-                        "Empty response from API server."
-                    }
-                } else if (responseJson.has("error")) {
-                    val err = responseJson.optJSONObject("error")
-                    val errMsg = err?.optString("message") ?: responseJson.optString("error")
-                    "API Error: $errMsg"
-                } else {
-                    val directText = listOf("text", "reply", "response", "answer", "content", "output")
-                        .firstNotNullOfOrNull { key ->
-                            responseJson.optString(key, "").trim().takeIf { it.isNotBlank() }
-                        }
-                    directText ?: "Unexpected response: ${resStr.take(200)}"
-                }
+                extractResponseTextFromJson(resStr)
             }
         } catch (e: Exception) {
             "Failed to make API request: ${BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), baseUrl)}"

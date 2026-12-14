@@ -256,6 +256,7 @@ data class ChatUiState(
     val sessions: List<ChatSession> = emptyList(),
     val currentSessionId: String = "",
     val isLoading: Boolean = false,
+    val streamingResponseText: String = "",
     val availableModels: List<AiModel> = defaultDynamicModels,
     val isRefreshingModels: Boolean = false,
     val selectedModel: AiModel = defaultDynamicModels[0],
@@ -2172,7 +2173,7 @@ class ChatViewModel(
 
     fun selectSession(sessionId: String) {
         _uiState.update { state ->
-            state.copy(currentSessionId = sessionId)
+            state.copy(currentSessionId = sessionId, streamingResponseText = "")
         }
     }
 
@@ -2186,7 +2187,7 @@ class ChatViewModel(
                 userEmail = _uiState.value.currentUserProfile?.email
             ))
             _uiState.update { state ->
-                state.copy(currentSessionId = newSessionId)
+                state.copy(currentSessionId = newSessionId, streamingResponseText = "")
             }
         }
     }
@@ -2201,7 +2202,7 @@ class ChatViewModel(
                     startNewChat()
                 } else {
                     _uiState.update { state ->
-                        state.copy(currentSessionId = remain.first().id)
+                        state.copy(currentSessionId = remain.first().id, streamingResponseText = "")
                     }
                 }
             }
@@ -2822,7 +2823,7 @@ class ChatViewModel(
         attachedFileContent: String? = null
     ) {
         val selectedModel = _uiState.value.selectedModel
-        _uiState.update { state -> state.copy(isLoading = true) }
+        _uiState.update { state -> state.copy(isLoading = true, streamingResponseText = "") }
 
         val keysMap = getActiveKeysMap()
         val urlsMap = getActiveUrlsMap()
@@ -2839,7 +2840,7 @@ class ChatViewModel(
             }
             val activeProvider = normalizeFeatureProvider(selectedModel.provider)
             val activeModel = selectedModel.apiValue.ifBlank { "gpt-5-2025-08-07" }
-            repository.sendMultiVisionRequest(
+            val visionResult = repository.sendMultiVisionRequest(
                 bitmaps = attachedBitmaps,
                 prompt = visionPrompt,
                 provider = activeProvider,
@@ -2847,6 +2848,10 @@ class ChatViewModel(
                 providerKeys = keysMap,
                 providerUrls = urlsMap
             )
+            repository.emitProgressiveText(visionResult) { partial ->
+                _uiState.update { state -> state.copy(streamingResponseText = partial) }
+            }
+            visionResult
         } else {
             // 3. Automatic Website URL Reader & Real-Time Web Search
             val detectedUrls = com.example.data.WebPageReaderService.extractUrls(prompt)
@@ -2970,15 +2975,18 @@ class ChatViewModel(
 
             val finalSystemInstruction = _uiState.value.customSystemInstruction + languageInstruct + memoryInstruct
 
-            // 5. Call Repository API with conversation history strictly prior to current user turn
-            repository.sendMessage(
+            // 5. Call Repository Streaming API with conversation history strictly prior to current user turn
+            repository.sendMessageStreaming(
                 history = conversationHistory,
                 newPrompt = injectedPrompt,
                 model = selectedModel.apiValue,
                 provider = selectedModel.provider,
                 customSystemInstruction = finalSystemInstruction,
                 providerKeys = keysMap,
-                providerUrls = urlsMap
+                providerUrls = urlsMap,
+                onPartialText = { partial ->
+                    _uiState.update { state -> state.copy(streamingResponseText = partial) }
+                }
             )
         }
 
@@ -3021,13 +3029,30 @@ class ChatViewModel(
         // 8. Automatic Memory Extraction in Background
         extractAndSaveMemoryInBg(prompt)
 
-        // Dismiss Loading
-        _uiState.update { state -> state.copy(isLoading = false, isReadingUrl = false, isSearchingWeb = false, readingUrlTarget = "") }
+        // Allow Room Flow to emit the persisted MODEL bubble smoothly before clearing streaming state
+        delay(40L)
+
+        // Dismiss Loading & Streaming buffer
+        _uiState.update { state ->
+            state.copy(
+                isLoading = false,
+                streamingResponseText = "",
+                isReadingUrl = false,
+                isSearchingWeb = false,
+                readingUrlTarget = ""
+            )
+        }
     }
 
     private suspend fun handleChatTurnError(initialSessionId: String, e: Exception) {
         _uiState.update { state ->
-            state.copy(isLoading = false, isReadingUrl = false, isSearchingWeb = false, readingUrlTarget = "")
+            state.copy(
+                isLoading = false,
+                streamingResponseText = "",
+                isReadingUrl = false,
+                isSearchingWeb = false,
+                readingUrlTarget = ""
+            )
         }
         val safeErr = BackendProxyClient.sanitizeForDisplay(e.localizedMessage.orEmpty(), _uiState.value.proxyBaseUrl)
         val errorMsg = "Connection lost or timed out while contacting the server: $safeErr. Please check your internet connection and try again."
