@@ -107,6 +107,12 @@ private fun VideoProviderLogoIcon(provider: String, monochromeTint: Color) {
             tint = monochromeTint,
             modifier = Modifier.size(18.dp)
         )
+        "Heygen" -> Icon(
+            painter = painterResource(id = R.drawable.ic_heygen),
+            contentDescription = "HeyGen",
+            tint = monochromeTint,
+            modifier = Modifier.size(18.dp)
+        )
         else -> Icon(
             imageVector = Icons.Default.Menu,
             contentDescription = provider,
@@ -241,8 +247,8 @@ internal fun VideoModeProviderModelCard(
 
             val providers = when (selectedVideoMode) {
                 "Text to Video" -> listOf("Veo", "Alibaba", "Kling", "Bytedance", "PixVerse", "Minimax")
-                "Reference to Video" -> listOf("Kling", "xAI")
-                else -> listOf("Veo", "Alibaba", "Kling", "Bytedance", "PixVerse", "Xai", "Minimax")
+                "Reference to Video" -> listOf("Kling", "xAI", "Alibaba")
+                else -> listOf("Veo", "Alibaba", "Kling", "Bytedance", "PixVerse", "Xai", "Minimax", "Heygen")
             }
             var videoProviderDropdownExpanded by remember { mutableStateOf(false) }
             var videoModelDropdownExpanded by remember { mutableStateOf(false) }
@@ -473,7 +479,7 @@ internal fun VideoModeProviderModelCard(
                         )
                         Column {
                             val actualKlingId = resolveActualKlingModelId(selectedVideoModel)
-                            if (selectedVideoProvider != "Kling" && selectedVideoProvider != "Veo" && selectedVideoProvider != "Bytedance" && selectedVideoProvider != "PixVerse" && selectedVideoProvider != "Alibaba" && selectedVideoProvider != "Minimax" && !selectedVideoModel.lowercase().contains("minimax") && !selectedVideoModel.contains("grok-imagine-video") && !selectedVideoModel.contains("luma") && !selectedVideoModel.contains("happy-horse") && !selectedVideoModel.contains("wan-3.0")) {
+                            if (selectedVideoProvider != "Kling" && selectedVideoProvider != "Veo" && selectedVideoProvider != "Bytedance" && selectedVideoProvider != "PixVerse" && selectedVideoProvider != "Alibaba" && selectedVideoProvider != "Minimax" && selectedVideoProvider != "Heygen" && !selectedVideoModel.lowercase().contains("minimax") && !selectedVideoModel.contains("grok-imagine-video") && !selectedVideoModel.contains("luma") && !selectedVideoModel.contains("happy-horse") && !selectedVideoModel.contains("wan-3.0") && !selectedVideoModel.lowercase().contains("heygen")) {
                                 Text(
                                     text = if (actualKlingId != null) "$selectedVideoModel ($actualKlingId)" else selectedVideoModel,
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -556,6 +562,10 @@ private fun getVideoProviderModels(mode: String, provider: String): List<Triple<
             Triple("Grok Imagine 1.5 Reference", "xai/grok-imagine-video/v1.5/reference-to-video", 200.0),
             Triple("Grok Imagine Reference", "xai/grok-imagine-video/reference-to-video", 150.0)
         )
+        "Alibaba" -> listOf(
+            Triple("Happy Horse Reference", "alibaba/happy-horse/reference-to-video", 125.0),
+            Triple("Happy Horse v1.1 Reference", "alibaba/happy-horse/v1.1/reference-to-video", 125.0)
+        )
         else -> emptyList()
     }
     else -> when (provider) {
@@ -602,9 +612,7 @@ private fun getVideoProviderModels(mode: String, provider: String): List<Triple<
         )
         "Alibaba" -> listOf(
             Triple("Happy Horse", "alibaba/happy-horse/image-to-video", 125.0),
-            Triple("Happy Horse Reference", "alibaba/happy-horse/reference-to-video", 125.0),
             Triple("Happy Horse v1.1", "alibaba/happy-horse/v1.1/image-to-video", 125.0),
-            Triple("Happy Horse v1.1 Reference", "alibaba/happy-horse/v1.1/reference-to-video", 125.0),
             Triple("Wan 3.0", "alibaba/wan-3.0/image-to-video", 125.0),
             Triple("Wan 3.0 Prime", "alibaba/wan-3.0-prime/image-to-video", 150.0)
         )
@@ -615,6 +623,12 @@ private fun getVideoProviderModels(mode: String, provider: String): List<Triple<
             Triple("Hailuo 2.3 Pro", "fal-ai/minimax/hailuo-2.3/pro/image-to-video", 140.0),
             Triple("H3", "minimax/h3/image-to-video", 200.0),
             Triple("H3 lora", "minimax/h3/image-to-video/lora", 250.0)
+        )
+        "Heygen" -> listOf(
+            Triple("Avatar 6 Turbo", "heygen/avatar-6/turbo/image-to-video", 125.0),
+            Triple("Avatar 6", "heygen/avatar-6/image-to-video", 250.0),
+            Triple("Heygen Video", "heygen/heygen-video/image-to-video", 75.0),
+            Triple("Avatar 4", "fal-ai/heygen/avatar4/image-to-video", 250.0)
         )
         else -> emptyList()
     }

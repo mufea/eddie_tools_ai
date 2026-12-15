@@ -2590,6 +2590,12 @@ class ChatRepository {
         minimaxSyncMode: Boolean = false,
         minimaxTargetAudioUrl: String? = null,
         minimaxLorasJson: String? = null,
+        heygenVoice: String = "",
+        heygenTalkingStyle: String = "stable",
+        heygenExpression: String = "",
+        heygenCaption: Boolean = false,
+        heygenMotionExpressiveness: String = "default",
+        heygenPromptEnhancement: String = "quality",
         customBaseUrl: String? = null,
         onLogMessage: (String) -> Unit = {}
     ): String {
@@ -2665,6 +2671,10 @@ class ChatRepository {
                     "minimax/h3/text-to-video/lora", "h3 lora" -> "minimax/h3/text-to-video/lora"
                     "minimax/h3/image-to-video" -> "minimax/h3/image-to-video"
                     "minimax/h3/image-to-video/lora" -> "minimax/h3/image-to-video/lora"
+                    "heygen/avatar-6/turbo/image-to-video" -> "heygen/avatar-6/turbo/image-to-video"
+                    "heygen/avatar-6/image-to-video" -> "heygen/avatar-6/image-to-video"
+                    "heygen/heygen-video/image-to-video" -> "heygen/heygen-video/image-to-video"
+                    "fal-ai/heygen/avatar4/image-to-video" -> "fal-ai/heygen/avatar4/image-to-video"
                     else -> {
                         if (model.contains("/")) "fal-ai/$model" else "fal-ai/veo3.1/lite"
                     }
@@ -2764,9 +2774,97 @@ class ChatRepository {
                 actualModel.equals("minimax/h3/image-to-video", ignoreCase = true) ||
                 actualModel.equals("minimax/h3/image-to-video/lora", ignoreCase = true)
             val isMinimaxHailuo = actualModel.contains("minimax/hailuo-02") || actualModel.contains("minimax/hailuo-2.3")
+            val isHeygen = actualModel.lowercase().contains("heygen")
             
             val jsonBody = JSONObject().apply {
-                if (isHunyuan15) {
+                if (isHeygen) {
+                    val mLowerHeygen = actualModel.lowercase().trim()
+                    if (imageUrl.isNullOrBlank()) {
+                        throw Exception("Portrait or starting image (image_url) is required for HeyGen Image-to-Video.")
+                    }
+                    onLogMessage("> Resolving source image for HeyGen...\n")
+                    val resolvedImg = resolveImageToDataUrlOrKeep(imageUrl.trim())
+                    put("image_url", resolvedImg)
+                    onLogMessage("> image_url bound successfully.\n")
+
+                    when {
+                        mLowerHeygen.contains("avatar-6") -> {
+                            val audioInput = alibabaAudioUrl?.trim().orEmpty()
+                            if (audioInput.isBlank()) {
+                                throw Exception("Speech audio (audio_url) is required for HeyGen Avatar 6.")
+                            }
+                            onLogMessage("> Resolving speech audio_url for HeyGen Avatar 6...\n")
+                            val resolvedAudio = resolveAudioToDataUrlOrKeep(audioInput, maxBytes = 50L * 1024L * 1024L)
+                            put("audio_url", resolvedAudio)
+                            onLogMessage("> audio_url bound successfully.\n")
+
+                            val resToUse = if (resolution.equals("2k", ignoreCase = true)) "2k" else "1080p"
+                            put("resolution", resToUse)
+
+                            if (prompt.trim().isNotBlank()) {
+                                put("motion_prompt", prompt.trim())
+                            }
+                            val expVal = if (heygenMotionExpressiveness.equals("less", ignoreCase = true)) "less" else "default"
+                            put("motion_expressiveness", expVal)
+                            put("enable_safety_checker", autoFix)
+                        }
+                        mLowerHeygen.contains("heygen-video") -> {
+                            put("prompt", prompt.trim())
+                            val durClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val durVal = (durClean.toIntOrNull() ?: 5).coerceIn(5, 15)
+                            put("duration", durVal)
+
+                            val resToUse = when (resolution.lowercase().trim()) {
+                                "480p", "768p", "1080p", "2k" -> resolution.lowercase().trim()
+                                else -> "768p"
+                            }
+                            put("resolution", resToUse)
+
+                            val enhVal = when (heygenPromptEnhancement.lowercase().trim()) {
+                                "disabled", "turbo", "quality" -> heygenPromptEnhancement.lowercase().trim()
+                                else -> "quality"
+                            }
+                            put("prompt_enhancement", enhVal)
+                            if (seed != null) {
+                                put("seed", seed)
+                            }
+                        }
+                        else -> {
+                            // fal-ai/heygen/avatar4/image-to-video
+                            val audioInput = alibabaAudioUrl?.trim().orEmpty()
+                            if (audioInput.isNotBlank()) {
+                                onLogMessage("> Resolving custom audio_url for HeyGen Avatar 4...\n")
+                                val resolvedAudio = resolveAudioToDataUrlOrKeep(audioInput, maxBytes = 50L * 1024L * 1024L)
+                                put("audio_url", resolvedAudio)
+                                onLogMessage("> audio_url bound successfully (overrides prompt & voice).\n")
+                            }
+                            if (prompt.trim().isNotBlank()) {
+                                put("prompt", prompt.trim())
+                            }
+                            if (audioInput.isBlank() && heygenVoice.trim().isNotBlank()) {
+                                put("voice", heygenVoice.trim())
+                            }
+                            val aspectToUse = when (aspectRatio.lowercase().trim()) {
+                                "auto", "16:9", "9:16", "4:5", "5:4", "1:1" -> aspectRatio.lowercase().trim()
+                                else -> "16:9"
+                            }
+                            put("aspect_ratio", aspectToUse)
+
+                            val resToUse = when (resolution.lowercase().trim()) {
+                                "360p", "480p", "540p", "720p", "1080p" -> resolution.lowercase().trim()
+                                else -> "720p"
+                            }
+                            put("resolution", resToUse)
+
+                            val styleVal = if (heygenTalkingStyle.equals("expressive", ignoreCase = true)) "expressive" else "stable"
+                            put("talking_style", styleVal)
+                            if (heygenExpression.trim().isNotBlank()) {
+                                put("expression", heygenExpression.trim())
+                            }
+                            put("caption", heygenCaption)
+                        }
+                    }
+                } else if (isHunyuan15) {
                     put("prompt", prompt)
                     put("negative_prompt", negativePrompt)
                     put("num_inference_steps", hunyuanInferenceSteps)

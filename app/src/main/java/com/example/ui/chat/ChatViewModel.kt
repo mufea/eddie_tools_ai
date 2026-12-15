@@ -2125,6 +2125,7 @@ class ChatViewModel(
             "Reference to Video" -> when (provider) {
                 "Kling" -> "fal-ai/kling-video/o1/reference-to-video"
                 "xAI", "Xai" -> "xai/grok-imagine-video/v1.5/reference-to-video"
+                "Alibaba" -> "alibaba/happy-horse/reference-to-video"
                 else -> "fal-ai/kling-video/o1/reference-to-video"
             }
             else -> when (provider) {
@@ -2137,6 +2138,7 @@ class ChatViewModel(
                 "Xai" -> "xai/grok-imagine-video/image-to-video"
                 "Alibaba" -> "alibaba/happy-horse/image-to-video"
                 "Minimax" -> "fal-ai/minimax/hailuo-02/standard/image-to-video"
+                "Heygen" -> "heygen/avatar-6/turbo/image-to-video"
                 else -> "fal-ai/veo3.1/lite"
             }
         }
@@ -3481,6 +3483,26 @@ class ChatViewModel(
                     seconds * rate
                 } else {
                     if (seconds > 5) 250.0 else 125.0
+                }
+            }
+            "Heygen" -> {
+                when {
+                    modelLower.contains("avatar-6/turbo") ->
+                        if (resolution.equals("2k", ignoreCase = true)) 225.0 else 125.0
+                    modelLower.contains("avatar-6") ->
+                        if (resolution.equals("2k", ignoreCase = true)) 375.0 else 250.0
+                    modelLower.contains("heygen-video") -> {
+                        val secClean = duration.replace("s", "").replace(" seconds", "").trim()
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(5, 15)
+                        val rate = when (resolution.lowercase().trim()) {
+                            "480p" -> 10.0
+                            "1080p" -> 30.0
+                            "2k" -> 45.0
+                            else -> 15.0
+                        }
+                        seconds * rate
+                    }
+                    else -> 250.0
                 }
             }
             "OpenAI" -> {
@@ -5004,13 +5026,23 @@ class ChatViewModel(
         minimaxSyncMode: Boolean = false,
         minimaxTargetAudioUrl: String? = null,
         minimaxLorasJson: String? = null,
+        heygenVoice: String = "",
+        heygenTalkingStyle: String = "stable",
+        heygenExpression: String = "",
+        heygenCaption: Boolean = false,
+        heygenMotionExpressiveness: String = "default",
+        heygenPromptEnhancement: String = "quality",
         onSubscriptionRequired: () -> Unit,
         onTopUpRequired: () -> Unit = onSubscriptionRequired
     ) {
         val provider = _uiState.value.selectedVideoProvider
         val model = _uiState.value.selectedVideoModel
         val modelLower = model.lowercase().trim()
-        val allowBlankPrompt = ((provider == "Alibaba" && modelLower.contains("happy-horse") && !modelLower.contains("reference-to-video")) || (provider == "Kling" && (modelLower.contains("kling/v4") || modelLower == "kling v4" || modelLower.contains("ai-avatar") || modelLower == "kling avatar v2 standard" || modelLower == "kling avatar v2 pro" || modelLower == "kling avatar v1 standard" || modelLower == "kling avatar v1 pro"))) && !imageUrl.isNullOrBlank()
+        val allowBlankPrompt = (
+            (provider == "Alibaba" && modelLower.contains("happy-horse") && !modelLower.contains("reference-to-video")) ||
+            (provider == "Heygen" && (modelLower.contains("avatar-6") || (modelLower.contains("avatar4") && !alibabaAudioUrl.isNullOrBlank()))) ||
+            (provider == "Kling" && (modelLower.contains("kling/v4") || modelLower == "kling v4" || modelLower.contains("ai-avatar") || modelLower == "kling avatar v2 standard" || modelLower == "kling avatar v2 pro" || modelLower == "kling avatar v1 standard" || modelLower == "kling avatar v1 pro"))
+        ) && !imageUrl.isNullOrBlank()
         if (prompt.trim().isBlank() && multiPromptJson.isNullOrBlank() && !allowBlankPrompt) return
 
         val isSubscribed = _uiState.value.isSubscribed
@@ -5048,7 +5080,7 @@ class ChatViewModel(
         val isProOpenAiSize = provider == "OpenAI" && resolution in setOf("1024x1792", "1792x1024", "1080x1920", "1920x1080")
         val isProAspectRatio = when {
             modelLower.contains("hunyuan") -> aspectRatio == "9:16"
-            modelLower.contains("happy-horse") || modelLower.contains("wan-3.0") || modelLower.contains("kling/v4") -> false
+            modelLower.contains("heygen") || modelLower.contains("happy-horse") || modelLower.contains("wan-3.0") || modelLower.contains("kling/v4") -> false
             provider == "OpenAI" -> false
             provider == "Bytedance" -> aspectRatio == "9:16"
             else -> aspectRatio in setOf("9:16", "21:9", "2:3")
@@ -5056,6 +5088,13 @@ class ChatViewModel(
         val isHailuoPro = modelLower.contains("hailuo-02/pro") || modelLower.contains("hailuo-2.3/pro")
         val isProResolution = when {
             provider == "OpenAI" -> false
+            provider == "Heygen" || modelLower.contains("heygen") -> {
+                if (modelLower.contains("avatar-6")) {
+                    resolution.equals("2k", ignoreCase = true)
+                } else {
+                    resolution.equals("1080p", ignoreCase = true) || resolution.equals("2k", ignoreCase = true)
+                }
+            }
             modelLower.contains("hunyuan") -> resolution.equals("720p", ignoreCase = true)
             isHailuoPro -> false
             modelLower.contains("seedance-2.5/us") -> !seedanceDraft && (resolution.equals("1080p", ignoreCase = true) || resolution.equals("4k", ignoreCase = true))
@@ -5069,6 +5108,7 @@ class ChatViewModel(
         }
         val durSecs = Regex("\\d+").find(duration)?.value?.toIntOrNull()
         val isProDuration = when {
+            provider == "Heygen" || modelLower.contains("heygen") -> modelLower.contains("heygen-video") && durSecs != null && durSecs > 5
             modelLower.contains("luma/agent/ray") -> durSecs != null && durSecs >= 10
             modelLower.contains("grok-imagine-video") -> durSecs != null && durSecs > 6
             provider == "Kling" && !modelLower.contains("ai-avatar") && modelLower != "kling avatar v2 standard" && modelLower != "kling avatar v2 pro" && modelLower != "kling avatar v1 standard" && modelLower != "kling avatar v1 pro" -> durSecs != null && durSecs > 5
@@ -5162,7 +5202,7 @@ class ChatViewModel(
                         state.copy(videoGenLog = state.videoGenLog + "> Optimizing super-resolution parameters...\n")
                     }
                 }
-                "FalAI", "Kling", "Minimax" -> {
+                "FalAI", "Kling", "Minimax", "Heygen" -> {
                     _uiState.update { state ->
                         state.copy(videoGenLog = state.videoGenLog + "> Connecting to $provider serverless pipeline ($model)...\n")
                     }
@@ -5226,7 +5266,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     errorOccurred = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Unknown OpenAI Sora generating error.", _uiState.value.proxyBaseUrl)
                 }
-            } else if (provider == "FalAI" || provider == "Minimax" || provider == "Veo" || provider == "Kling" || provider == "Bytedance" || provider == "PixVerse" || provider == "Alibaba" || provider == "Xai" || provider.equals("xAI", ignoreCase = true)) {
+            } else if (provider == "FalAI" || provider == "Minimax" || provider == "Veo" || provider == "Kling" || provider == "Bytedance" || provider == "PixVerse" || provider == "Alibaba" || provider == "Heygen" || provider == "Xai" || provider.equals("xAI", ignoreCase = true)) {
                 try {
                     val modelLower = model.lowercase().trim()
                     val isKlingV25TurboStandard = provider == "Kling" && (modelLower == "kling v2.5 turbo standard" || modelLower.contains("kling-2.5-turbo/standard") || modelLower.contains("v2.5-turbo/standard"))
@@ -5845,6 +5885,44 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
+                    } else if (provider == "Heygen" || modelLower.contains("heygen")) {
+                        val headerTitle = when {
+                            modelLower.contains("avatar-6/turbo") -> "HeyGen Avatar 6 Turbo Input Schema Details"
+                            modelLower.contains("avatar-6") -> "HeyGen Avatar 6 Input Schema Details"
+                            modelLower.contains("heygen-video") -> "HeyGen Video Input Schema Details"
+                            else -> "HeyGen Avatar 4 Input Schema Details"
+                        }
+                        val customLog = StringBuilder("> [$headerTitle]\n")
+                        customLog.append("  - image_url: ${imageUrl ?: "None"}\n")
+                        when {
+                            modelLower.contains("avatar-6") -> {
+                                customLog.append("  - audio_url: ${alibabaAudioUrl ?: "None"}\n")
+                                customLog.append("  - resolution: $resolution\n")
+                                if (prompt.isNotBlank()) customLog.append("  - motion_prompt: ${prompt.trim()}\n")
+                                customLog.append("  - motion_expressiveness: $heygenMotionExpressiveness\n")
+                                customLog.append("  - enable_safety_checker: $autoFix\n")
+                            }
+                            modelLower.contains("heygen-video") -> {
+                                customLog.append("  - prompt: ${prompt.trim()}\n")
+                                customLog.append("  - duration: $duration\n")
+                                customLog.append("  - resolution: $resolution\n")
+                                customLog.append("  - prompt_enhancement: $heygenPromptEnhancement\n")
+                                if (seed != null) customLog.append("  - seed: $seed\n")
+                            }
+                            else -> {
+                                if (!alibabaAudioUrl.isNullOrBlank()) customLog.append("  - audio_url: $alibabaAudioUrl\n")
+                                if (prompt.isNotBlank()) customLog.append("  - prompt: ${prompt.trim()}\n")
+                                if (alibabaAudioUrl.isNullOrBlank() && heygenVoice.isNotBlank()) customLog.append("  - voice: $heygenVoice\n")
+                                customLog.append("  - aspect_ratio: $aspectRatio\n")
+                                customLog.append("  - resolution: $resolution\n")
+                                customLog.append("  - talking_style: $heygenTalkingStyle\n")
+                                if (heygenExpression.isNotBlank()) customLog.append("  - expression: $heygenExpression\n")
+                                customLog.append("  - caption: $heygenCaption\n")
+                            }
+                        }
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
                     } else {
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + "> Connecting to $provider ($model) API...\n")
@@ -5903,6 +5981,12 @@ class ChatViewModel(
                         minimaxSyncMode = minimaxSyncMode,
                         minimaxTargetAudioUrl = minimaxTargetAudioUrl,
                         minimaxLorasJson = minimaxLorasJson,
+                        heygenVoice = heygenVoice,
+                        heygenTalkingStyle = heygenTalkingStyle,
+                        heygenExpression = heygenExpression,
+                        heygenCaption = heygenCaption,
+                        heygenMotionExpressiveness = heygenMotionExpressiveness,
+                        heygenPromptEnhancement = heygenPromptEnhancement,
                         customBaseUrl = _uiState.value.proxyBaseUrl,
                         onLogMessage = { log ->
                             val safeLog = BackendProxyClient.sanitizeForDisplay(log, _uiState.value.proxyBaseUrl)

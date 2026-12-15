@@ -85,7 +85,8 @@ fun VideoReferenceImagePickerCard(
                 Text(
                     text = when {
                         isHappyHorseRefSelection -> "Select Reference Images (${selectedReferenceImageIds.size}/9):"
-                        mLowerSel.contains("ai-avatar") -> "Select Avatar Image (image_url):"
+                        mLowerSel.contains("ai-avatar") || (selectedVideoProvider == "Heygen" && (mLowerSel.contains("avatar-6") || mLowerSel.contains("avatar4"))) -> "Select Avatar Image (image_url):"
+                        selectedVideoProvider == "Heygen" && mLowerSel.contains("heygen-video") -> "Select Starting Frame Image (image_url):"
                         mLowerSel == "minimax/h3/image-to-video" || mLowerSel == "minimax/h3/image-to-video/lora" -> "Select First Frame Image (Optional · image_url):"
                         mLowerSel.contains("seedance-2.5/flash/image-to-video") || mLowerSel.contains("seedance-2.5/us/image-to-video") || mLowerSel.contains("seedance-2.0/fast/image-to-video") || mLowerSel.contains("seedance-2.0/us/image-to-video") -> "Select Starting Frame Image (image_url):"
                         mLowerSel.contains("luma/agent/ray/v3.2/image-to-video") -> "Select First Frame Image (image_url):"
@@ -102,6 +103,10 @@ fun VideoReferenceImagePickerCard(
                 text = when {
                     mLowerSel.contains("ai-avatar") ->
                         "The image to use as your avatar. Accepts: JPEG, JPG, PNG, WEBP."
+                    selectedVideoProvider == "Heygen" && (mLowerSel.contains("avatar-6") || mLowerSel.contains("avatar4")) ->
+                        "Clear front-facing portrait photo of the avatar. Accepts: JPEG, JPG, PNG, WEBP up to 20MB."
+                    selectedVideoProvider == "Heygen" && mLowerSel.contains("heygen-video") ->
+                        "Starting frame image to animate (output keeps its aspect ratio). Accepts: JPEG, JPG, PNG, WEBP up to 20MB."
                     mLowerSel == "minimax/h3/image-to-video" || mLowerSel == "minimax/h3/image-to-video/lora" ->
                         "Optional first frame image (tap selected image again to clear). Output canvas follows it, or End Image if omitted, or 16:9 T2V if both are omitted."
                     mLowerSel.contains("luma/agent/ray/v3.2/image-to-video") ->
@@ -1282,7 +1287,10 @@ fun VideoPromptInputCard(
     isKlingV4FlashT2V: Boolean,
     isKlingO1: Boolean,
     isKlingO1Reference: Boolean,
-    isKlingAvatarV2: Boolean
+    isKlingAvatarV2: Boolean,
+    isHeygenAvatar6: Boolean = false,
+    isHeygenAvatar4: Boolean = false,
+    isHeygenVideo: Boolean = false
 ) {
     val supportsStoryboard = isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro ||
         isKlingV3TurboStandard || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro ||
@@ -1508,6 +1516,27 @@ fun VideoPromptInputCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
+                } else if (isHeygenAvatar6) {
+                    Text(
+                        text = "Optional motion prompt (motion_prompt) directing gestures, facial expressions, or posture.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                } else if (isHeygenAvatar4) {
+                    Text(
+                        text = "Speech script for HeyGen Text-to-Speech (optional if you provide a custom Audio URL below).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                } else if (isHeygenVideo) {
+                    Text(
+                        text = "Describe the subject motion, camera movement, and scene dynamics to animate the image.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
                 }
                 OutlinedTextField(
                     value = prompt,
@@ -1519,6 +1548,9 @@ fun VideoPromptInputCard(
                                 isKlingO1Reference -> "Example: @Element1 walking beside @Element2 in the visual style of @Image1..."
                                 isKlingO3Reference -> "Example: @Element1 walking along a sunlit boardwalk in the style of @Image1..."
                                 isKlingAvatarV2 -> "Default: . (Describe expressions, gestures, or camera movement...)"
+                                isHeygenAvatar6 -> "Optional: Use open hand gestures and smile warmly while speaking..."
+                                isHeygenAvatar4 -> "Example: Hi, welcome to our platform! Let me show you around."
+                                isHeygenVideo -> "Example: Subtle natural camera dolly-in with cinematic lighting..."
                                 isKlingV4FlashT2V -> "Describe the video scene, motion, and camera movement..."
                                 isKlingV4Flash -> "Optional: Describe the shot..."
                                 isKlingV4T2V -> "Describe the video scene, motion, and camera movement..."

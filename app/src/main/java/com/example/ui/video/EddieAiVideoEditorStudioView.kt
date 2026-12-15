@@ -63,6 +63,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun EddieAiVideoEditorStudioView(
     uiState: ChatUiState,

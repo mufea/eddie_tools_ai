@@ -1164,7 +1164,7 @@ fun ChatScreen(
                     uiState = uiState,
                     paddingValues = paddingValues,
                     chatViewModel = vm,
-                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, lumaKeyframes, lumaKeyframeIndexes, lumaEnableSafetyChecker, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames, refImgUrls, seedanceCodec, seedanceOutputFormat, seedanceReturnLastFrame, seedanceDraft, minimaxPromptExpansionMode, minimaxSyncMode, minimaxTargetAudioUrl, minimaxLorasJson ->
+                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, lumaKeyframes, lumaKeyframeIndexes, lumaEnableSafetyChecker, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames, refImgUrls, seedanceCodec, seedanceOutputFormat, seedanceReturnLastFrame, seedanceDraft, minimaxPromptExpansionMode, minimaxSyncMode, minimaxTargetAudioUrl, minimaxLorasJson, heygenVoice, heygenTalkingStyle, heygenExpression, heygenCaption, heygenMotionExpressiveness, heygenPromptEnhancement ->
                         viewModel.generateVideo(
                             prompt = prompt,
                             style = style,
@@ -1213,6 +1213,12 @@ fun ChatScreen(
                             minimaxSyncMode = minimaxSyncMode,
                             minimaxTargetAudioUrl = minimaxTargetAudioUrl,
                             minimaxLorasJson = minimaxLorasJson,
+                            heygenVoice = heygenVoice,
+                            heygenTalkingStyle = heygenTalkingStyle,
+                            heygenExpression = heygenExpression,
+                            heygenCaption = heygenCaption,
+                            heygenMotionExpressiveness = heygenMotionExpressiveness,
+                            heygenPromptEnhancement = heygenPromptEnhancement,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
                                 Toast.makeText(context, "PRO-labeled models, resolutions, durations, or styles require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
@@ -7135,6 +7141,10 @@ fun VideoPlayerDialog(
                             m.contains("happy-horse/reference-to-video") -> "Happy Horse Ref"
                             m.contains("happy-horse/v1.1") -> "Happy Horse v1.1"
                             m.contains("happy-horse") -> "Happy Horse"
+                            m.contains("avatar-6/turbo") -> "HeyGen Avatar 6 Turbo"
+                            m.contains("avatar-6") -> "HeyGen Avatar 6"
+                            m.contains("heygen-video") -> "HeyGen Video"
+                            m.contains("heygen/avatar4") -> "HeyGen Avatar 4"
                             m.contains("veed") -> "Veed"
                             else -> videoItem.model
                         }
@@ -7388,7 +7398,13 @@ fun EddieVideoGeneratorView(
         minimaxPromptExpansionMode: String,
         minimaxSyncMode: Boolean,
         minimaxTargetAudioUrl: String?,
-        minimaxLorasJson: String?
+        minimaxLorasJson: String?,
+        heygenVoice: String,
+        heygenTalkingStyle: String,
+        heygenExpression: String,
+        heygenCaption: Boolean,
+        heygenMotionExpressiveness: String,
+        heygenPromptEnhancement: String
     ) -> Unit,
     onDeleteVideo: (String) -> Unit,
     onSaveEditedVideo: (String, String, String, String, String, String, String, String) -> Unit,
@@ -7431,6 +7447,14 @@ fun EddieVideoGeneratorView(
     var minimaxH3TargetAudioUrl by remember { mutableStateOf("") }
     val minimaxH3Loras = remember { mutableStateListOf<MinimaxLoraInput>() }
     var audioPickerTarget by remember { mutableStateOf("kling_avatar") }
+
+    var heygenAudioUrl by remember { mutableStateOf("") }
+    var heygenVoice by remember { mutableStateOf("") }
+    var heygenTalkingStyle by remember { mutableStateOf("stable") }
+    var heygenExpression by remember { mutableStateOf("") }
+    var heygenCaption by remember { mutableStateOf(false) }
+    var heygenMotionExpressiveness by remember { mutableStateOf("default") }
+    var heygenPromptEnhancement by remember { mutableStateOf("quality") }
 
     var hunyuanInferenceSteps by remember { mutableStateOf(28) }
     var hunyuanFrames by remember { mutableStateOf(121) }
@@ -7479,6 +7503,25 @@ fun EddieVideoGeneratorView(
     }
     val isAlibabaVideo = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         uiState.selectedVideoProvider == "Alibaba"
+    }
+    val isHeygen = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel) {
+        uiState.selectedVideoProvider == "Heygen" || uiState.selectedVideoModel.lowercase().trim().contains("heygen")
+    }
+    val isHeygenAvatar6 = remember(isHeygen, uiState.selectedVideoModel) {
+        isHeygen && uiState.selectedVideoModel.lowercase().trim().contains("avatar-6")
+    }
+    val isHeygenVideo = remember(isHeygen, uiState.selectedVideoModel) {
+        isHeygen && uiState.selectedVideoModel.lowercase().trim().contains("heygen-video")
+    }
+    val isHeygenAvatar4 = remember(isHeygen, uiState.selectedVideoModel) {
+        isHeygen && uiState.selectedVideoModel.lowercase().trim().contains("avatar4")
+    }
+    val isAlibabaHappyHorseRef = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
+        val mLower = uiState.selectedVideoModel.lowercase().trim()
+        uiState.selectedVideoProvider == "Alibaba" && (
+            mLower.contains("happy-horse/v1.1/reference-to-video") ||
+            mLower.contains("happy-horse/reference-to-video")
+        )
     }
     val isBytedance = remember(uiState.selectedVideoProvider) {
         uiState.selectedVideoProvider == "Bytedance"
@@ -7637,6 +7680,28 @@ fun EddieVideoGeneratorView(
             selectedAspectRatio = "16:9"
             selectedDuration = "6s"
             selectedReferenceImageIds.clear()
+        } else if (uiState.selectedVideoProvider == "Heygen") {
+            val mLower = uiState.selectedVideoModel.lowercase().trim()
+            negativePromptText = ""
+            autoFix = true
+            selectedDuration = "5s"
+            heygenMotionExpressiveness = "default"
+            heygenPromptEnhancement = "quality"
+            heygenTalkingStyle = "stable"
+            heygenCaption = false
+            when {
+                mLower.contains("avatar-6") -> {
+                    selectedResolution = "1080p"
+                }
+                mLower.contains("heygen-video") -> {
+                    selectedResolution = "768p"
+                    seedText = ""
+                }
+                else -> {
+                    selectedResolution = "720p"
+                    selectedAspectRatio = "16:9"
+                }
+            }
         } else {
             negativePromptText = "blurry, text, watermark, bad lighting"
         }
@@ -7941,18 +8006,19 @@ fun EddieVideoGeneratorView(
             val isLumaRayI2VUpload = uiState.selectedVideoProvider == "FalAI" && mLowerUpload.contains("luma/agent/ray/v3.2/image-to-video")
             val isMinimaxH3I2VUpload = uiState.selectedVideoProvider == "Minimax" && (mLowerUpload == "minimax/h3/image-to-video" || mLowerUpload == "minimax/h3/image-to-video/lora")
             val isXaiRefUpload = uiState.selectedVideoProvider.equals("xAI", ignoreCase = true) && mLowerUpload.contains("grok-imagine-video") && mLowerUpload.contains("reference-to-video")
+            val isHeygenUpload = uiState.selectedVideoProvider == "Heygen" || mLowerUpload.contains("heygen")
             val isSeedance25FlashI2VUpload = uiState.selectedVideoProvider == "Bytedance" &&
                 (mLowerUpload.contains("seedance-2.5/flash/image-to-video") || mLowerUpload.contains("seedance-2.5/us/image-to-video") || mLowerUpload.contains("seedance-2.0/fast/image-to-video") || mLowerUpload.contains("seedance-2.0/us/image-to-video"))
             val maxBytes = when {
                 isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload -> 50 * 1024 * 1024L
                 isKlingV4Upload || isSeedance25FlashI2VUpload || isLumaRayI2VUpload -> 30 * 1024 * 1024L
-                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload || isXaiRefUpload -> 20 * 1024 * 1024L
+                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload || isXaiRefUpload || isHeygenUpload -> 20 * 1024 * 1024L
                 else -> 10 * 1024 * 1024L
             }
             val maxMbLabel = when {
                 isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload -> "50MB"
                 isKlingV4Upload || isSeedance25FlashI2VUpload || isLumaRayI2VUpload -> "30MB"
-                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload || isXaiRefUpload -> "20MB"
+                isHappyHorse11I2V || isHappyHorse11RefUpload || isMinimaxH3I2VUpload || isXaiRefUpload || isHeygenUpload -> "20MB"
                 else -> "10MB"
             }
             val fileSize = getUriSize(context, uri)
@@ -7969,7 +8035,7 @@ fun EddieVideoGeneratorView(
                     "image/bmp", "image/x-ms-bmp", "image/tiff", "image/gif",
                     "image/heic", "image/heif"
                 )
-                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload || isXaiRefUpload -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
+                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload || isXaiRefUpload || isHeygenUpload -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
                 isHappyHorseI2V -> mimeType in setOf("image/jpeg", "image/jpg", "image/png", "image/bmp", "image/x-ms-bmp", "image/webp")
                 else -> mimeType == "image/jpeg" || mimeType == "image/jpg" || mimeType == "image/png"
             }
@@ -7977,7 +8043,7 @@ fun EddieVideoGeneratorView(
                 isSeedance25FlashI2VUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") ||
                     path.endsWith(".webp") || path.endsWith(".bmp") || path.endsWith(".tif") ||
                     path.endsWith(".tiff") || path.endsWith(".gif") || path.endsWith(".heic") || path.endsWith(".heif")
-                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload || isXaiRefUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".webp")
+                isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload || isXaiRefUpload || isHeygenUpload -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".webp")
                 isHappyHorseI2V -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png") || path.endsWith(".bmp") || path.endsWith(".webp")
                 else -> path.endsWith(".jpg") || path.endsWith(".jpeg") || path.endsWith(".png")
             }
@@ -7985,7 +8051,7 @@ fun EddieVideoGeneratorView(
             if (!hasValidMime && !hasValidExtension) {
                 val allowedText = when {
                     isSeedance25FlashI2VUpload -> "JPEG, PNG, WebP, BMP, TIFF, GIF, HEIC, or HEIF"
-                    isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload || isXaiRefUpload -> "JPEG, JPG, PNG, or WEBP"
+                    isMinimaxH3I2VUpload || isLumaRayI2VUpload || isKlingV4Upload || isKlingO1Upload || isKlingO1RefUpload || isKlingO3RefUpload || isKlingAvatarUpload || isHappyHorseRefUpload || isXaiRefUpload || isHeygenUpload -> "JPEG, JPG, PNG, or WEBP"
                     isHappyHorseI2V -> "JPEG, JPG, PNG, BMP, or WEBP"
                     else -> "JPEG and PNG (.jpg, .png)"
                 }
@@ -8038,7 +8104,7 @@ fun EddieVideoGeneratorView(
                 }
 
                 val diff = kotlin.math.abs(imageRatio - targetRatioVal)
-                if (diff >= 0.05f && selectedAspectRatio != "adaptive" && !isLumaRayI2VUpload && !isMinimaxH3I2VUpload && !isXaiRefUpload && uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "Alibaba") {
+                if (diff >= 0.05f && selectedAspectRatio != "adaptive" && !isLumaRayI2VUpload && !isMinimaxH3I2VUpload && !isXaiRefUpload && !isHeygenUpload && uiState.selectedVideoProvider != "Kling" && uiState.selectedVideoProvider != "Bytedance" && uiState.selectedVideoProvider != "Alibaba") {
                     Toast.makeText(
                         context,
                         "Image aspect ratio must match the chosen aspect ratio ($selectedAspectRatio)!\n" +
@@ -8140,10 +8206,10 @@ fun EddieVideoGeneratorView(
                 ).show()
                 return@rememberLauncherForActivityResult
             }
-            if (isH3Audio) {
-                minimaxH3TargetAudioUrl = uri.toString()
-            } else {
-                klingAvatarAudioUrl = uri.toString()
+            when (audioPickerTarget) {
+                "minimax_h3_audio" -> minimaxH3TargetAudioUrl = uri.toString()
+                "heygen_audio" -> heygenAudioUrl = uri.toString()
+                else -> klingAvatarAudioUrl = uri.toString()
             }
             Toast.makeText(context, "Audio file selected!", Toast.LENGTH_SHORT).show()
         }
@@ -8268,6 +8334,10 @@ fun EddieVideoGeneratorView(
                 "1080p"
             } else if ((uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") || uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0")) && uiState.isSubscribed && "1080p" in availableRes) {
                 "1080p"
+            } else if (isHeygenAvatar6 && "1080p" in availableRes) {
+                "1080p"
+            } else if (isHeygenVideo && "768p" in availableRes) {
+                "768p"
             } else if (isLumaRayVideo && "540p" in availableRes) {
                 "540p"
             } else if ("720p" in availableRes) {
@@ -8480,8 +8550,8 @@ fun EddieVideoGeneratorView(
             onModelChange = onModelChange
         )
 
-        // Image Selection for Image to Video mode
-        if (uiState.selectedVideoMode == "Image to Video" && !isKlingO3Reference && !isKlingO1Reference && !(isLumaRayI2V && lumaUseKeyframes)) {
+        // Image Selection for Image to Video / Alibaba Happy Horse Reference mode
+        if ((uiState.selectedVideoMode == "Image to Video" || isAlibabaHappyHorseRef) && !isKlingO3Reference && !isKlingO1Reference && !(isLumaRayI2V && lumaUseKeyframes)) {
             VideoReferenceImagePickerCard(
                 selectedVideoProvider = uiState.selectedVideoProvider,
                 selectedVideoModel = uiState.selectedVideoModel,
@@ -8521,10 +8591,13 @@ fun EddieVideoGeneratorView(
             isKlingV4FlashT2V = isKlingV4FlashT2V,
             isKlingO1 = isKlingO1,
             isKlingO1Reference = isKlingO1Reference,
-            isKlingAvatarV2 = isKlingAvatarV2
+            isKlingAvatarV2 = isKlingAvatarV2,
+            isHeygenAvatar6 = isHeygenAvatar6,
+            isHeygenAvatar4 = isHeygenAvatar4,
+            isHeygenVideo = isHeygenVideo
         )
 
-        if (uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video" && !isKlingAvatarV2) {
+        if (uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video" && !isKlingAvatarV2 && !isHeygen) {
             VideoCinematicStyleDropdown(
                 styles = styles,
                 selectedStyle = selectedStyle,
@@ -8568,7 +8641,7 @@ fun EddieVideoGeneratorView(
                 onSelectDuration = { selectedDuration = it }
             )
 
-            if (isMinimaxH3 || isHunyuan15Video || isKlingV4 || isKlingV4Flash || isKlingO1 || isKlingO1Reference || isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingV26Pro || isKlingV25TurboStandard || isKlingV25TurboPro || isKlingV3_4k || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isBytedance || uiState.selectedVideoProvider == "PixVerse" || isGrokImagineVideo || isLumaRayVideo || isAlibabaVideo || ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video"))) {
+            if (isMinimaxH3 || isHunyuan15Video || isHeygenVideo || isKlingV4 || isKlingV4Flash || isKlingO1 || isKlingO1Reference || isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingV26Pro || isKlingV25TurboStandard || isKlingV25TurboPro || isKlingV3_4k || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isBytedance || uiState.selectedVideoProvider == "PixVerse" || isGrokImagineVideo || isLumaRayVideo || isAlibabaVideo || ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video"))) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(
                     modifier = Modifier
@@ -9133,6 +9206,34 @@ fun EddieVideoGeneratorView(
             )
         }
 
+        if (isHeygen) {
+            HeygenParametersCard(
+                selectedVideoModel = uiState.selectedVideoModel,
+                audioUrl = heygenAudioUrl,
+                onAudioUrlChange = { heygenAudioUrl = it },
+                onUploadAudio = {
+                    audioPickerTarget = "heygen_audio"
+                    audioPickerLauncher.launch("audio/*")
+                },
+                voice = heygenVoice,
+                onVoiceChange = { heygenVoice = it },
+                talkingStyle = heygenTalkingStyle,
+                onTalkingStyleChange = { heygenTalkingStyle = it },
+                expression = heygenExpression,
+                onExpressionChange = { heygenExpression = it },
+                caption = heygenCaption,
+                onCaptionChange = { heygenCaption = it },
+                motionExpressiveness = heygenMotionExpressiveness,
+                onMotionExpressivenessChange = { heygenMotionExpressiveness = it },
+                promptEnhancement = heygenPromptEnhancement,
+                onPromptEnhancementChange = { heygenPromptEnhancement = it },
+                seedText = seedText,
+                onSeedTextChange = { seedText = it },
+                enableSafetyChecker = autoFix,
+                onEnableSafetyCheckerChange = { autoFix = it }
+            )
+        }
+
         if (isKlingV4) {
             KlingV4ParametersCard(
                 selectedResolution = selectedResolution,
@@ -9229,7 +9330,6 @@ fun EddieVideoGeneratorView(
             }
         }
 
-        val isAlibabaHappyHorseRef = isAlibabaVideo && (uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/v1.1/reference-to-video") || uiState.selectedVideoModel.lowercase().trim().contains("happy-horse/reference-to-video"))
         val isAlibabaHappyHorseI2V = isAlibabaVideo && uiState.selectedVideoMode == "Image to Video" && uiState.selectedVideoModel.lowercase().trim().contains("happy-horse") && !isAlibabaHappyHorseRef
         val isFormValid = if (isKlingV4FlashT2V) {
             prompt.isNotBlank()
@@ -9241,6 +9341,12 @@ fun EddieVideoGeneratorView(
                 klingElements.all { it.frontalImage.isNotBlank() }
         } else if (isKlingAvatarV2) {
             selectedImageId.isNotBlank() && klingAvatarAudioUrl.isNotBlank()
+        } else if (isHeygenAvatar6) {
+            selectedImageId.isNotBlank() && heygenAudioUrl.isNotBlank()
+        } else if (isHeygenAvatar4) {
+            selectedImageId.isNotBlank() && (prompt.isNotBlank() || heygenAudioUrl.isNotBlank())
+        } else if (isHeygenVideo) {
+            selectedImageId.isNotBlank() && prompt.isNotBlank()
         } else if (isKlingO1) {
             prompt.isNotBlank() && selectedImageId.isNotBlank()
         } else if (isKlingV4T2V) {
@@ -9433,7 +9539,11 @@ fun EddieVideoGeneratorView(
                     lumaKeyframesParam,
                     lumaKeyframeIndexesParam,
                     lumaEnableSafetyChecker,
-                    if (isKlingAvatarV2) klingAvatarAudioUrl.trim() else "",
+                    when {
+                        isKlingAvatarV2 -> klingAvatarAudioUrl.trim()
+                        isHeygenAvatar6 || isHeygenAvatar4 -> heygenAudioUrl.trim()
+                        else -> ""
+                    },
                     false,
                     null,
                     wanEnableThinking,
@@ -9459,7 +9569,13 @@ fun EddieVideoGeneratorView(
                         array.toString()
                     } else {
                         null
-                    }
+                    },
+                    heygenVoice,
+                    heygenTalkingStyle,
+                    heygenExpression,
+                    heygenCaption,
+                    heygenMotionExpressiveness,
+                    heygenPromptEnhancement
                 )
             },
             enabled = isFormValid && !uiState.videoGenIsLoading,
@@ -13573,6 +13689,8 @@ fun getLumaVideoCostHint(
     isMinimaxH3Lora: Boolean = false
 ): String {
     return when {
+        uiState.selectedVideoProvider == "Heygen" && uiState.selectedVideoModel.lowercase().contains("heygen-video") ->
+            "HeyGen Video costs 10 credit/sec at 480p, 15 credit/sec at 768p, 30 credit/sec at 1080p, and 45 credit/sec at 2K (5–15s)."
         isMinimaxH3Lora -> "Video costs 25 credit per second at 480p, 30 credit per second at 768p, 50 credit per second at 2K and 60 credit per second at 4K."
         isMinimaxH3 -> "Video costs 20 credit per second at 480p, 25 credit per second at 768p, 40 credit per second at 2K and 50 credit per second at 4K."
         isKlingO1StandardReference -> "Your request will cost 30 credit / second."
@@ -13845,6 +13963,12 @@ internal fun resolveVideoModelDescription(
             "fal-ai/pixverse/v5.6/image-to-video" -> "Use the latest pixverse v5.6 model to turn your texts and images into amazing videos"
             "fal-ai/pixverse/c1/image-to-video" -> "Animate images into cinematic videos with PixVerse C1, supporting 1080p resolution and native audio generation."
             else -> "Cinematic AI video generator by PixVerse, running on serverless Fal.ai backend infrastructure."
+        }
+        "Heygen" -> when {
+            mLower.contains("avatar-6/turbo") -> "HeyGen Avatar 6 Turbo: High-speed talking avatar from a portrait photo and speech audio (1080p at 25 credit/s or 2K at 45 credit/s), with optional motion prompt and expressiveness controls."
+            mLower.contains("avatar-6") -> "HeyGen Avatar 6: Expressive flagship talking avatar from a portrait photo and speech audio (1080p at 50 credit/s or 2K at 75 credit/s), with facial/gesture control and safety checker."
+            mLower.contains("heygen-video") -> "HeyGen Video: Animate any starting frame image into a 5–15s video at 480p–2K (10–45 credit/s) with configurable prompt enhancement and seed."
+            else -> "HeyGen Avatar 4: Realistic talking avatar from a portrait image with built-in TTS script & voice selection or custom audio override, talking style, expression, auto captions, and 360p–1080p output (50 credit/s)."
         }
         else -> null
     }

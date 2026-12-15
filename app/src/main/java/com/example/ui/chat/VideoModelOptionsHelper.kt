@@ -57,6 +57,19 @@ internal fun computeVideoAspectRatios(
             selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video")
     ) {
         emptyList()
+    } else if (selectedVideoProvider == "Heygen" || modelLower.contains("heygen")) {
+        if (modelLower.contains("avatar4")) {
+            listOf(
+                "16:9" to false to "Landscape",
+                "9:16" to false to "Vertical / Shorts",
+                "1:1" to false to "Square",
+                "4:5" to false to "Portrait 4:5",
+                "5:4" to false to "Landscape 5:4",
+                "auto" to false to "Auto (Follows Image)"
+            )
+        } else {
+            emptyList()
+        }
     } else if (isAlibabaVideo && modelLower.contains("wan-3.0")) {
         listOf(
             "adaptive" to false to "Adaptive (Auto)",
@@ -254,6 +267,31 @@ internal fun computeVideoResolutions(
         listOf("768P" to false to "768p High")
     } else if ((selectedVideoProvider == "FalAI" || selectedVideoProvider == "Minimax") && selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video") {
         listOf("1080p" to false to "1080p Full HD")
+    } else if (selectedVideoProvider == "Heygen" || selectedVideoModel.lowercase().trim().contains("heygen")) {
+        val mLower = selectedVideoModel.lowercase().trim()
+        when {
+            mLower.contains("avatar-6/turbo") -> listOf(
+                "1080p" to false to "Full HD · 25 Credit/sec",
+                "2k" to true to "Ultra 2K · 45 Credit/sec"
+            )
+            mLower.contains("avatar-6") -> listOf(
+                "1080p" to false to "Full HD · 50 Credit/sec",
+                "2k" to true to "Ultra 2K · 75 Credit/sec"
+            )
+            mLower.contains("heygen-video") -> listOf(
+                "480p" to false to "Standard SD · 10 Credit/sec",
+                "768p" to false to "Balanced HD · 15 Credit/sec",
+                "1080p" to true to "Full HD · 30 Credit/sec",
+                "2k" to true to "Ultra 2K · 45 Credit/sec"
+            )
+            else -> listOf(
+                "360p" to false to "Low SD · 50 Credit/sec",
+                "480p" to false to "Standard SD · 50 Credit/sec",
+                "540p" to false to "Balanced SD · 50 Credit/sec",
+                "720p" to false to "High HD · 50 Credit/sec",
+                "1080p" to true to "Full HD Pro · 50 Credit/sec"
+            )
+        }
     } else if (isAlibabaVideo && selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
         listOf(
             "480p" to false to "Standard SD",
@@ -461,8 +499,18 @@ internal fun computeVideoDurations(
     isMinimaxH3: Boolean,
     isMinimaxH3Lora: Boolean
 ): List<Pair<Pair<String, Boolean>, String>> {
-    return if (selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video" || isKlingAvatarV2) {
+    val mLowerDur = selectedVideoModel.lowercase().trim()
+    return if (selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video" || isKlingAvatarV2 || (selectedVideoProvider == "Heygen" && (mLowerDur.contains("avatar-6") || mLowerDur.contains("avatar4")))) {
         emptyList()
+    } else if (selectedVideoProvider == "Heygen" && mLowerDur.contains("heygen-video")) {
+        val rate = when (selectedResolution.lowercase().trim()) {
+            "480p" -> 10
+            "768p" -> 15
+            "1080p" -> 30
+            "2k" -> 45
+            else -> 15
+        }
+        (5..15).map { sec -> "${sec}s" to (sec > 5) to "${sec * rate} Credit" }
     } else if (isMinimaxH3) {
         val rate = if (isMinimaxH3Lora) {
             when (selectedResolution.uppercase().trim()) {
