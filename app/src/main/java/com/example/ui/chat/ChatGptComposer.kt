@@ -2,13 +2,21 @@ package com.example.ui.chat
 
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -24,9 +32,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -644,17 +655,20 @@ fun ChatGptComposer(
                     }
                 )
 
-                // Bottom action strip: circular '+' & Web capsule on left, circular Mic & Agentic/Send capsule on right
+                // Bottom action strip: '+', Web, and Agentic on left; Mic and standalone up-arrow Send circle on right
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
                             onClick = { showAttachmentSheet = true },
@@ -692,13 +706,13 @@ fun ChatGptComposer(
                                 .testTag("composer_web_search_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 13.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 ChatGptSearchIcon(
                                     tint = if (isWebSearchEnabled) activeAccent else MaterialTheme.colorScheme.onSurface,
-                                    size = 16.dp
+                                    size = 15.dp
                                 )
                                 Text(
                                     text = strings.composerWebBtn,
@@ -711,11 +725,45 @@ fun ChatGptComposer(
                                 )
                             }
                         }
+
+                        Surface(
+                            onClick = onAgenticClick,
+                            shape = RoundedCornerShape(50),
+                            color = activeAccent.copy(alpha = if (isDark) 0.16f else 0.10f),
+                            border = BorderStroke(
+                                width = 0.85.dp,
+                                color = activeAccent.copy(alpha = if (isDark) 0.42f else 0.26f)
+                            ),
+                            modifier = Modifier
+                                .height(40.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("agentic_mode_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                ChatGptAgenticIcon(
+                                    tint = activeAccent,
+                                    size = 15.dp
+                                )
+                                Text(
+                                    text = strings.composerAgenticBtn,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp
+                                    ),
+                                    color = activeAccent,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
                             onClick = onMicClick,
@@ -737,72 +785,72 @@ fun ChatGptComposer(
                         val hasTextOrAttachment = inputText.isNotBlank() || effectiveImages.isNotEmpty() || attachedFileName != null
                         val canSend = !isReadingAttachment && hasTextOrAttachment
                         val busyAction = isLoading || isReadingAttachment
-                        val ctaBg = when {
-                            busyAction -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-                            canSend -> MaterialTheme.colorScheme.primary
-                            isDark -> MaterialTheme.colorScheme.primary
-                            else -> Color(0xFF0E1014)
-                        }
-                        val ctaFg = if (canSend || isDark) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            Color.White
-                        }
+
+                        val sendInteractionSource = remember { MutableInteractionSource() }
+                        val isSendPressed by sendInteractionSource.collectIsPressedAsState()
+                        val sendScale by animateFloatAsState(
+                            targetValue = if (isSendPressed && canSend && !busyAction) 0.90f else 1f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "send_arrow_scale"
+                        )
+                        val sendContainerColor by animateColorAsState(
+                            targetValue = when {
+                                busyAction -> MaterialTheme.colorScheme.primary.copy(alpha = 0.60f)
+                                canSend -> if (isDark) MaterialTheme.colorScheme.primary else Color(0xFF0E1014)
+                                else -> controlPillColor.copy(alpha = if (isDark) 0.55f else 0.65f)
+                            },
+                            label = "send_arrow_container"
+                        )
+                        val sendContentColor by animateColorAsState(
+                            targetValue = when {
+                                busyAction || canSend -> if (isDark) MaterialTheme.colorScheme.onPrimary else Color.White
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f)
+                            },
+                            label = "send_arrow_content"
+                        )
 
                         Surface(
-                            onClick = {
-                                if (canSend) {
-                                    onSend()
-                                } else {
-                                    onAgenticClick()
-                                }
+                            onClick = onSend,
+                            enabled = canSend && !busyAction,
+                            interactionSource = sendInteractionSource,
+                            shape = CircleShape,
+                            color = sendContainerColor,
+                            tonalElevation = if (canSend && !busyAction) 2.dp else 0.dp,
+                            shadowElevation = if (canSend && !busyAction) 3.dp else 0.dp,
+                            border = if (!canSend && !busyAction) {
+                                BorderStroke(
+                                    width = 0.75.dp,
+                                    color = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.28f else 0.18f)
+                                )
+                            } else {
+                                null
                             },
-                            enabled = !busyAction,
-                            shape = RoundedCornerShape(50),
-                            color = ctaBg,
                             modifier = Modifier
-                                .height(40.dp)
+                                .size(40.dp)
                                 .minimumInteractiveComponentSize()
-                                .testTag(if (canSend) "send_message_button" else "agentic_mode_button")
+                                .graphicsLayer {
+                                    scaleX = sendScale
+                                    scaleY = sendScale
+                                }
+                                .semantics {
+                                    contentDescription = strings.composerSendBtn
+                                }
+                                .testTag("send_message_button")
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 15.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
+                            Box(contentAlignment = Alignment.Center) {
                                 if (busyAction) {
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(16.dp),
                                         strokeWidth = 2.dp,
-                                        color = ctaFg
-                                    )
-                                } else if (canSend) {
-                                    ChatGptUpArrowSendIcon(
-                                        tint = ctaFg,
-                                        size = 16.dp
-                                    )
-                                    Text(
-                                        text = strings.composerSendBtn,
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.5.sp
-                                        ),
-                                        color = ctaFg,
-                                        maxLines = 1
+                                        color = sendContentColor
                                     )
                                 } else {
-                                    ChatGptAgenticIcon(
-                                        tint = ctaFg,
-                                        size = 16.dp
-                                    )
-                                    Text(
-                                        text = strings.composerAgenticBtn,
-                                        style = MaterialTheme.typography.labelLarge.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.5.sp
-                                        ),
-                                        color = ctaFg,
-                                        maxLines = 1
+                                    ChatGptUpArrowSendIcon(
+                                        tint = sendContentColor,
+                                        size = 19.dp
                                     )
                                 }
                             }

@@ -447,19 +447,19 @@ fun ChatGptUpArrowSendIcon(
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val stroke = this.size.minDimension * 0.125f
+        val stroke = this.size.minDimension * 0.118f
 
         drawLine(
             color = tint,
-            start = Offset(w * 0.5f, h * 0.80f),
-            end = Offset(w * 0.5f, h * 0.22f),
+            start = Offset(w * 0.5f, h * 0.78f),
+            end = Offset(w * 0.5f, h * 0.23f),
             strokeWidth = stroke,
             cap = StrokeCap.Round
         )
         val headPath = Path().apply {
-            moveTo(w * 0.26f, h * 0.44f)
+            moveTo(w * 0.24f, h * 0.46f)
             lineTo(w * 0.5f, h * 0.20f)
-            lineTo(w * 0.74f, h * 0.44f)
+            lineTo(w * 0.76f, h * 0.46f)
         }
         drawPath(
             path = headPath,

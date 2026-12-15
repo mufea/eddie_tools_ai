@@ -222,6 +222,8 @@ fun ChatGptEmptyState(
                         label = strings.codeAndSolve,
                         highlighted = false,
                         onClick = onCodeAndSolveClick,
+                        maxLines = 2,
+                        maxWidth = 262.dp,
                         modifier = Modifier.testTag("quick_action_code_solve"),
                         icon = { tint ->
                             Text(
@@ -475,6 +477,8 @@ private fun StackedQuickPill(
     highlighted: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    maxWidth: Dp = Dp.Unspecified,
     icon: @Composable (Color) -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -511,14 +515,20 @@ private fun StackedQuickPill(
         BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.30f else 0.16f))
     }
 
+    val widthModifier = if (maxWidth != Dp.Unspecified) {
+        Modifier.widthIn(max = maxWidth)
+    } else {
+        Modifier.wrapContentWidth()
+    }
+
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(50),
+        shape = if (maxLines > 1) RoundedCornerShape(20.dp) else RoundedCornerShape(50),
         color = containerColor,
         border = borderStroke,
         modifier = modifier
-            .wrapContentWidth()
+            .then(widthModifier)
             .defaultMinSize(minHeight = 42.dp)
             .minimumInteractiveComponentSize()
             .graphicsLayer {
@@ -527,7 +537,10 @@ private fun StackedQuickPill(
             }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+            modifier = Modifier.padding(
+                horizontal = 15.dp,
+                vertical = if (maxLines > 1) 10.dp else 9.dp
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
@@ -536,10 +549,11 @@ private fun StackedQuickPill(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Medium,
-                    fontSize = 14.sp
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp
                 ),
                 color = contentColor,
-                maxLines = 1,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis
             )
         }
