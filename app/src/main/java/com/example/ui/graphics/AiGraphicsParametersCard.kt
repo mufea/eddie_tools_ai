@@ -42,6 +42,7 @@ private val bgScenePresets = listOf(
     "Cozy Scandinavian wooden interior"
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiGraphicsToolParametersCard(
     tool: AiGraphicsTool,
@@ -142,52 +143,239 @@ fun AiGraphicsToolParametersCard(
             // Tool-Specific Parameter Controls
             when (tool) {
                 AiGraphicsTool.BG_REMOVE -> {
-                    AiSwitchRow(
-                        title = "Refine Foreground Edges",
-                        subtitle = "Crisp anti-aliased silhouette boundary",
-                        checked = params.refineEdge,
-                        testTag = "ai_gfx_refine_edge_switch",
-                        onCheckedChange = { onParamsChange(params.copy(refineEdge = it)) }
+                    Text(
+                        text = "Background Removal Model",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    AiSwitchRow(
-                        title = "Alpha Matting (Hair & Fur)",
-                        subtitle = "Soft semi-transparent edge preservation for transparent PNG",
-                        checked = params.alphaMatting,
-                        testTag = "ai_gfx_alpha_matting_switch",
-                        onCheckedChange = { onParamsChange(params.copy(alphaMatting = it)) }
-                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AiBgRemoveModel.entries.forEach { model ->
+                            FilterChip(
+                                selected = params.bgRemoveModel == model,
+                                onClick = { onParamsChange(params.copy(bgRemoveModel = model)) },
+                                label = {
+                                    Text(
+                                        text = model.displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (params.bgRemoveModel == model) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("ai_gfx_bg_remove_model_${model.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = params.bgRemoveModel.displayName,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = params.bgRemoveModel.badge,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = params.bgRemoveModel.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (params.bgRemoveModel == AiBgRemoveModel.BIREFNET_V2) {
+                        AiSwitchRow(
+                            title = "Refine Foreground Edges",
+                            subtitle = "Crisp anti-aliased silhouette boundary",
+                            checked = params.refineEdge,
+                            testTag = "ai_gfx_refine_edge_switch",
+                            onCheckedChange = { onParamsChange(params.copy(refineEdge = it)) }
+                        )
+                        AiSwitchRow(
+                            title = "Alpha Matting (Hair & Fur)",
+                            subtitle = "Soft semi-transparent edge preservation for transparent PNG",
+                            checked = params.alphaMatting,
+                            testTag = "ai_gfx_alpha_matting_switch",
+                            onCheckedChange = { onParamsChange(params.copy(alphaMatting = it)) }
+                        )
+                    }
+
+                    if (params.bgRemoveModel == AiBgRemoveModel.BRIA_GUIDED || params.bgRemoveModel == AiBgRemoveModel.RMBG3) {
+                        val isRequired = params.bgRemoveModel == AiBgRemoveModel.BRIA_GUIDED
+                        OutlinedTextField(
+                            value = params.bgRemoveGuidedPrompt,
+                            onValueChange = { onParamsChange(params.copy(bgRemoveGuidedPrompt = it)) },
+                            label = {
+                                Text(
+                                    if (isRequired) "Subject Guidance Prompt (Required)"
+                                    else "Subject Guidance Prompt (Optional)"
+                                )
+                            },
+                            placeholder = { Text("e.g. only the person, keep the chair") },
+                            singleLine = false,
+                            maxLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_gfx_bg_remove_guided_prompt_input")
+                        )
+                    }
                 }
 
                 AiGraphicsTool.UPSCALE -> {
                     Text(
-                        text = "Upscale Multiplier",
+                        text = "Upscale Model",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf(2 to "2x HD (5 Cr)", 4 to "4x Ultra (9 Cr)").forEach { (factor, label) ->
+                        AiUpscaleModel.entries.forEach { model ->
                             FilterChip(
-                                selected = params.upscaleFactor == factor,
-                                onClick = { onParamsChange(params.copy(upscaleFactor = factor)) },
-                                label = { Text(label, fontWeight = FontWeight.SemiBold) },
+                                selected = params.upscaleModel == model,
+                                onClick = { onParamsChange(params.copy(upscaleModel = model)) },
+                                label = {
+                                    Text(
+                                        text = model.displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (params.upscaleModel == model) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
                                 modifier = Modifier
-                                    .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("ai_gfx_upscale_${factor}x_chip")
+                                    .testTag("ai_gfx_upscale_model_${model.name.lowercase()}")
                             )
                         }
                     }
-                    AiLabeledSlider(
-                        label = "Detail Clarity Boost",
-                        valueText = "${(params.upscaleClarity * 100).roundToInt()}%",
-                        value = params.upscaleClarity,
-                        valueRange = 0.10f..0.65f,
-                        testTag = "ai_gfx_upscale_clarity_slider",
-                        onValueChange = { onParamsChange(params.copy(upscaleClarity = it)) }
-                    )
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = params.upscaleModel.displayName,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = params.upscaleModel.badge,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = params.upscaleModel.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (params.upscaleModel.supportsScaleSelector) {
+                        Text(
+                            text = "Upscale Multiplier",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            listOf(2 to "2x HD (5 Cr)", 4 to "4x Ultra (9 Cr)").forEach { (factor, label) ->
+                                FilterChip(
+                                    selected = params.upscaleFactor == factor,
+                                    onClick = { onParamsChange(params.copy(upscaleFactor = factor)) },
+                                    label = { Text(label, fontWeight = FontWeight.SemiBold) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("ai_gfx_upscale_${factor}x_chip")
+                                )
+                            }
+                        }
+                    }
+
+                    if (params.upscaleModel.supportsCreativity) {
+                        AiLabeledSlider(
+                            label = "Detail Clarity Boost",
+                            valueText = "${(params.upscaleClarity * 100).roundToInt()}%",
+                            value = params.upscaleClarity,
+                            valueRange = 0.10f..0.65f,
+                            testTag = "ai_gfx_upscale_clarity_slider",
+                            onValueChange = { onParamsChange(params.copy(upscaleClarity = it)) }
+                        )
+                    }
+
+                    if (params.upscaleModel.supportsPrompt) {
+                        OutlinedTextField(
+                            value = params.upscalePrompt,
+                            onValueChange = { onParamsChange(params.copy(upscalePrompt = it)) },
+                            label = { Text("Detail Guidance Prompt (Optional)") },
+                            placeholder = { Text("e.g. crisp natural textures, sharp focus") },
+                            singleLine = false,
+                            maxLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_gfx_upscale_prompt_input")
+                        )
+                    }
                 }
 
                 AiGraphicsTool.INPAINT -> {

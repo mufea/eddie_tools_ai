@@ -313,20 +313,20 @@ internal fun computeVideoResolutions(
         when {
             mLower.contains("ltx-2.3-22b") -> emptyList()
             mLower.contains("ltx-2.5/text-to-video/pro") -> listOf(
-                "720p" to false to "High HD · 60 Credit/sec",
-                "1080p" to false to "Full HD · 85 Credit/sec"
+                "720p" to false to "High HD · 40 Credit/sec",
+                "1080p" to false to "Full HD · 50 Credit/sec"
             )
             mLower.contains("ltx-2.5/text-to-video/fast") -> listOf(
-                "720p" to false to "High HD · 45 Credit/sec",
-                "1080p" to false to "Full HD · 65 Credit/sec",
-                "1440p" to true to "Quad HD · 95 Credit/sec",
-                "4k" to true to "Ultra HD 4K · 150 Credit/sec"
+                "720p" to false to "High HD · 30 Credit/sec (Native Audio Included)",
+                "1080p" to false to "Full HD · 40 Credit/sec (Native Audio Included)",
+                "1440p" to true to "Quad HD · 55 Credit/sec (Native Audio Included)",
+                "4k" to true to "Ultra HD 4K · 85 Credit/sec (Native Audio Included)"
             )
             else -> listOf(
-                "720p" to false to "High HD · ~28 Credit/sec (@25fps)",
-                "1080p" to false to "Full HD · ~62 Credit/sec (@25fps)",
-                "1440p" to true to "Quad HD · ~111 Credit/sec (@25fps)",
-                "4k" to true to "Ultra HD 4K · ~250 Credit/sec (@25fps)"
+                "720p" to false to "High HD · 1 Credit/MP (~24 Credit/sec @25fps)",
+                "1080p" to false to "Full HD · 1 Credit/MP (~52 Credit/sec @25fps)",
+                "1440p" to true to "Quad HD · 1 Credit/MP (~93 Credit/sec @25fps)",
+                "4k" to true to "Ultra HD 4K · 1 Credit/MP (~208 Credit/sec @25fps)"
             )
         }
     } else if (isAlibabaVideo && selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
@@ -555,7 +555,7 @@ internal fun computeVideoDurations(
                     fps = ltxFps,
                     numFrames = ltxNumFrames
                 )
-                listOf("~${approxSec}s ($ltxNumFrames frames)" to false to "$cost Credit")
+                listOf("~${approxSec}s ($ltxNumFrames frames)" to false to "${cost.formatTokens()} Credit")
             }
             mLowerDur.contains("ltx-2.5/text-to-video/pro") -> {
                 listOf(6, 8, 10).map { sec ->
@@ -567,7 +567,7 @@ internal fun computeVideoDurations(
                         fps = ltxFps,
                         numFrames = ltxNumFrames
                     )
-                    "${sec}s" to false to "$cost Credit"
+                    "${sec}s" to false to "${cost.formatTokens()} Credit"
                 }
             }
             mLowerDur.contains("ltx-2.5/text-to-video/fast") -> {
@@ -582,7 +582,7 @@ internal fun computeVideoDurations(
                         fps = ltxFps,
                         numFrames = ltxNumFrames
                     )
-                    "${sec}s" to (sec > 10) to "$cost Credit"
+                    "${sec}s" to (sec > 10) to "${cost.formatTokens()} Credit"
                 }
             }
             else -> {
@@ -596,7 +596,7 @@ internal fun computeVideoDurations(
                         fps = ltxFps,
                         numFrames = ltxNumFrames
                     )
-                    "${sec}s" to (sec > 10) to "$cost Credit"
+                    "${sec}s" to (sec > 10) to "${cost.formatTokens()} Credit"
                 }
             }
         }
@@ -984,21 +984,21 @@ internal fun computeLtxVideoCreditCost(
     seconds: Int,
     fps: Int,
     numFrames: Int
-): Int {
+): Double {
     val mLower = model.lowercase().trim()
     val resLower = resolution.lowercase().trim()
     return when {
         mLower.contains("ltx-2.5/text-to-video/pro") -> {
-            val rate = if (resLower == "1080p") 85 else 60
+            val rate = if (resLower == "1080p") 50.0 else 40.0
             seconds.coerceAtLeast(1) * rate
         }
         mLower.contains("ltx-2.5/text-to-video/fast") -> {
             val rate = when (resLower) {
-                "720p" -> 45
-                "1080p" -> 65
-                "1440p" -> 95
-                "4k", "2160p" -> 150
-                else -> 65
+                "720p" -> 30.0
+                "1080p" -> 40.0
+                "1440p" -> 55.0
+                "4k", "2160p" -> 85.0
+                else -> 30.0
             }
             seconds.coerceAtLeast(1) * rate
         }
@@ -1013,14 +1013,14 @@ internal fun computeLtxVideoCreditCost(
             }
             val mp = kotlin.math.ceil((w.toDouble() * h.toDouble() * numFrames.coerceAtLeast(1).toDouble()) / 1_000_000.0)
             val creditsPerMp = when {
-                mLower.contains("distilled") && mLower.endsWith("/lora") -> 0.7025 // $0.001405/MP
-                mLower.contains("distilled") -> 0.6025 // $0.001205/MP
-                else -> 0.9025 // $0.001805/MP for ltx-2.3-22b/text-to-video/lora
+                mLower.contains("distilled") && mLower.endsWith("/lora") -> 0.8
+                mLower.contains("distilled") -> 0.75
+                else -> 0.85 // fal-ai/ltx-2.3-22b/text-to-video/lora
             }
-            kotlin.math.round(mp * creditsPerMp).toInt().coerceAtLeast(1)
+            (kotlin.math.round(mp * creditsPerMp * 100.0) / 100.0).coerceAtLeast(0.01)
         }
         else -> {
-            // fal-ai/ltx-2.3-quality/text-to-video and /lora ($0.0024075/MP => 1.20375 Credit/MP)
+            // fal-ai/ltx-2.3-quality/text-to-video and /lora: 1 credit per megapixel (width * height * frames / 1,000,000 rounded up)
             val (w, h) = when (resLower) {
                 "1080p" -> 1920 to 1080
                 "1440p" -> 2560 to 1440
@@ -1029,7 +1029,7 @@ internal fun computeLtxVideoCreditCost(
             }
             val frames = seconds.coerceAtLeast(1) * fps.coerceAtLeast(1)
             val mp = kotlin.math.ceil((w.toDouble() * h.toDouble() * frames.toDouble()) / 1_000_000.0)
-            kotlin.math.round(mp * 1.20375).toInt().coerceAtLeast(1)
+            mp.coerceAtLeast(1.0)
         }
     }
 }

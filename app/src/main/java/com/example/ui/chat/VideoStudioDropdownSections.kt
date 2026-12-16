@@ -557,13 +557,13 @@ private fun getVideoProviderModels(mode: String, provider: String): List<Triple<
             Triple("H3 lora", "minimax/h3/text-to-video/lora", 250.0)
         )
         "LTX" -> listOf(
-            Triple("LTX 2.5 Pro", "lightricks/ltx-2.5/text-to-video/pro", 360.0),
+            Triple("LTX 2.5 Pro", "lightricks/ltx-2.5/text-to-video/pro", 240.0),
             Triple("LTX 2.5 Fast", "lightricks/ltx-2.5/text-to-video/fast", 180.0),
-            Triple("LTX 2.3 Lora", "fal-ai/ltx-2.3-quality/text-to-video/lora", 170.0),
-            Triple("LTX 2.3", "fal-ai/ltx-2.3-quality/text-to-video", 135.0),
-            Triple("LTX 2.3 22b distilled Lora", "fal-ai/ltx-2.3-22b/distilled/text-to-video/lora", 80.0),
-            Triple("LTX 2.3 22b distilled", "fal-ai/ltx-2.3-22b/distilled/text-to-video", 70.0),
-            Triple("LTX 2.3 22b lora", "fal-ai/ltx-2.3-22b/text-to-video/lora", 100.0)
+            Triple("LTX 2.3 Lora", "fal-ai/ltx-2.3-quality/text-to-video/lora", 112.0),
+            Triple("LTX 2.3", "fal-ai/ltx-2.3-quality/text-to-video", 112.0),
+            Triple("LTX 2.3 22b distilled Lora", "fal-ai/ltx-2.3-22b/distilled/text-to-video/lora", 90.0),
+            Triple("LTX 2.3 22b distilled", "fal-ai/ltx-2.3-22b/distilled/text-to-video", 84.0),
+            Triple("LTX 2.3 22b lora", "fal-ai/ltx-2.3-22b/text-to-video/lora", 95.2)
         )
         else -> emptyList()
     }

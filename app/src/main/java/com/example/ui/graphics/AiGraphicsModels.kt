@@ -131,6 +131,175 @@ enum class AiSmartCropRatio(val label: String, val ratio: Float) {
     RATIO_9_16("9:16", 9f / 16f)
 }
 
+enum class AiBgRemoveModel(
+    val endpoint: String,
+    val displayName: String,
+    val badge: String,
+    val description: String
+) {
+    BIREFNET_V2(
+        endpoint = "fal-ai/birefnet/v2",
+        displayName = "BiRefNet v2",
+        badge = "Default",
+        description = "General-purpose cutout with foreground edge refinement"
+    ),
+    PIXELCUT(
+        endpoint = "pixelcut/background-removal",
+        displayName = "Pixelcut",
+        badge = "Product",
+        description = "Fast e-commerce & product photography background removal"
+    ),
+    IDEOGRAM(
+        endpoint = "fal-ai/ideogram/remove-background",
+        displayName = "Ideogram",
+        badge = "Precision",
+        description = "Prompt-free fine edge & intricate detail preservation"
+    ),
+    BRIA(
+        endpoint = "fal-ai/bria/background/remove",
+        displayName = "Bria",
+        badge = "RMBG 2.0",
+        description = "Commercial-safe background removal for complex scenes"
+    ),
+    IMAGEUTILS(
+        endpoint = "fal-ai/imageutils/rembg",
+        displayName = "Imageutils",
+        badge = "Fast",
+        description = "Lightweight high-speed utility background removal"
+    ),
+    RMBG3(
+        endpoint = "bria/rmbg-3",
+        displayName = "Rmbg3",
+        badge = "RMBG 3.0",
+        description = "Advanced cutout for fine hair, mesh, blur & optional subject prompt"
+    ),
+    BRIA_GUIDED(
+        endpoint = "bria/guided-remove-background",
+        displayName = "Bria Guided",
+        badge = "Guided",
+        description = "Text-guided cutout: describe which object(s) to preserve"
+    )
+}
+
+enum class AiUpscaleModel(
+    val endpoint: String,
+    val displayName: String,
+    val badge: String,
+    val description: String,
+    val supportsScaleSelector: Boolean = true,
+    val supportsCreativity: Boolean = false,
+    val supportsPrompt: Boolean = false
+) {
+    CLARITY(
+        endpoint = "fal-ai/clarity-upscaler",
+        displayName = "Clarity",
+        badge = "Default",
+        description = "Balanced photorealistic upscaling with adjustable clarity & resemblance",
+        supportsScaleSelector = true,
+        supportsCreativity = true,
+        supportsPrompt = true
+    ),
+    CREATIVE(
+        endpoint = "fal-ai/creative-upscaler",
+        displayName = "Creative",
+        badge = "Creative",
+        description = "Creative texture & fine detail enhancement upscaler",
+        supportsScaleSelector = true,
+        supportsCreativity = true,
+        supportsPrompt = true
+    ),
+    IDEOGRAM(
+        endpoint = "fal-ai/ideogram/upscale",
+        displayName = "Ideogram",
+        badge = "2x Detail",
+        description = "Enhances image resolution up to 2x with optional prompt guidance",
+        supportsScaleSelector = false,
+        supportsCreativity = false,
+        supportsPrompt = true
+    ),
+    RECRAFT_CREATIVE(
+        endpoint = "fal-ai/recraft/upscale/creative",
+        displayName = "Recraft Creative",
+        badge = "Artistic",
+        description = "Boosts resolution while refining small details and faces",
+        supportsScaleSelector = false,
+        supportsCreativity = false,
+        supportsPrompt = false
+    ),
+    RECRAFT_CRISP(
+        endpoint = "fal-ai/recraft/upscale/crisp",
+        displayName = "Recraft Crisp",
+        badge = "Crisp",
+        description = "Sharp, clean lines and edge clarity without heavy hallucination",
+        supportsScaleSelector = false,
+        supportsCreativity = false,
+        supportsPrompt = false
+    ),
+    TOPAZ_TRANSPARENT(
+        endpoint = "topaz/upscale/image/transparent",
+        displayName = "Topaz Transparent",
+        badge = "4x Alpha",
+        description = "Fixed 4x upscaling preserving transparent PNG alpha channels",
+        supportsScaleSelector = false,
+        supportsCreativity = false,
+        supportsPrompt = false
+    ),
+    TOPAZ_CREATIVE(
+        endpoint = "topaz/upscale/image/creative",
+        displayName = "Topaz Creative",
+        badge = "Bloom 2",
+        description = "Creative Topaz Bloom detail enhancement for art & photography",
+        supportsScaleSelector = true,
+        supportsCreativity = false,
+        supportsPrompt = false
+    ),
+    TOPAZ_PRECISION(
+        endpoint = "topaz/upscale/image/precision",
+        displayName = "Topaz Precision",
+        badge = "Gigapixel",
+        description = "Faithful non-generative Topaz photo upscaling true to original pixels",
+        supportsScaleSelector = true,
+        supportsCreativity = false,
+        supportsPrompt = false
+    ),
+    TOPAZ_GENERATIVE(
+        endpoint = "topaz/upscale/image/generative",
+        displayName = "Topaz Generative",
+        badge = "Wonder",
+        description = "Generative Topaz reconstruction for low-resolution or soft images",
+        supportsScaleSelector = true,
+        supportsCreativity = true,
+        supportsPrompt = true
+    ),
+    SEEDVR_SEAMLESS(
+        endpoint = "fal-ai/seedvr/upscale/image/seamless",
+        displayName = "Seedvr Seamless",
+        badge = "Tileable",
+        description = "Upscaler engineered to preserve seamless tiling & pattern edges",
+        supportsScaleSelector = true,
+        supportsCreativity = false,
+        supportsPrompt = false
+    ),
+    BRIA_EXACT(
+        endpoint = "bria/upscale/image/exact",
+        displayName = "Bria Exact",
+        badge = "Exact",
+        description = "Strictly preserves original text, faces, colors & PNG alpha up to 4x",
+        supportsScaleSelector = true,
+        supportsCreativity = false,
+        supportsPrompt = false
+    ),
+    ESRGAN(
+        endpoint = "fal-ai/esrgan",
+        displayName = "Esrgan",
+        badge = "Fast",
+        description = "Fast lightweight deep super-resolution upscaling",
+        supportsScaleSelector = true,
+        supportsCreativity = false,
+        supportsPrompt = false
+    )
+}
+
 data class AiBrushStroke(
     val points: List<Offset>, // Normalized 0f..1f coordinates on image
     val radiusNorm: Float = 0.04f,
@@ -149,12 +318,16 @@ data class DetectedPrivacyBox(
 
 data class AiGraphicsParametersState(
     // 1. Background Remove
+    val bgRemoveModel: AiBgRemoveModel = AiBgRemoveModel.BIREFNET_V2,
+    val bgRemoveGuidedPrompt: String = "",
     val refineEdge: Boolean = true,
     val alphaMatting: Boolean = true,
 
     // 2. Smart Upscale
+    val upscaleModel: AiUpscaleModel = AiUpscaleModel.CLARITY,
     val upscaleFactor: Int = 2, // 2 or 4
     val upscaleClarity: Float = 0.35f,
+    val upscalePrompt: String = "",
 
     // 3. Object Removal / Inpainting
     val inpaintPrompt: String = "",
@@ -205,7 +378,11 @@ object AiGraphicsTokenPricing {
     fun estimateCost(tool: AiGraphicsTool, params: AiGraphicsParametersState): Double {
         return when (tool) {
             AiGraphicsTool.BG_REMOVE -> 4.0
-            AiGraphicsTool.UPSCALE -> if (params.upscaleFactor >= 4) 9.0 else 5.0
+            AiGraphicsTool.UPSCALE -> when {
+                params.upscaleModel == AiUpscaleModel.TOPAZ_TRANSPARENT -> 9.0
+                params.upscaleModel.supportsScaleSelector && params.upscaleFactor >= 4 -> 9.0
+                else -> 5.0
+            }
             AiGraphicsTool.INPAINT -> 8.0
             AiGraphicsTool.BG_REPLACE -> when (params.bgReplaceMode) {
                 AiBgReplaceMode.AI_PROMPT -> 8.0

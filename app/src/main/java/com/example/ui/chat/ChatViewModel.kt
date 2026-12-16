@@ -3535,7 +3535,7 @@ class ChatViewModel(
                     seconds = secClean,
                     fps = ltxFps,
                     numFrames = ltxNumFrames
-                ).toDouble()
+                )
             }
             "OpenAI" -> {
                 val secClean = duration.replace("s", "").replace(" seconds", "").trim()

@@ -13801,17 +13801,17 @@ fun getLumaVideoCostHint(
             val mLower = uiState.selectedVideoModel.lowercase().trim()
             when {
                 mLower.contains("ltx-2.5/text-to-video/pro") ->
-                    "LTX 2.5 Pro costs 60 credit/s at 720p (6s: 360 Cr) and 85 credit/s at 1080p (6s: 510 Cr). Supports 6s, 8s, or 10s duration and 24/25/50 FPS."
+                    "Your request will cost 40 credit per second for 720p or 50 credit per second for 1080p."
                 mLower.contains("ltx-2.5/text-to-video/fast") ->
-                    "LTX 2.5 Fast costs 45 credit/s at 720p, 65 credit/s at 1080p, 95 credit/s at 1440p, and 150 credit/s at 4K (6–10s across all resolutions; 12–20s at 720p/1080p)."
+                    "Billing is calculated per second of video generated: 30 credit at 720p, 40 credit at 1080p, 55 credit at 1440p, and 85 credit at 4K. Native audio is included at every resolution."
                 mLower.contains("ltx-2.3-quality") ->
-                    "Billed by output megapixels (~1.20 credit per output megapixel across width × height × fps × duration), supporting 720p–4K and 6–20s."
+                    "Billing is calculated at 1 credit per megapixel of generated video, using width × height × frames ÷ 1,000,000 and rounding the total up to a whole megapixel (e.g., 121 frames at 1280 × 720 = 112 MP = 112 credit)."
                 mLower.contains("ltx-2.3-22b/distilled/text-to-video/lora") ->
-                    "Billed by output megapixels (~0.70 credit per output megapixel across video_size × num_frames) with custom LoRA weights (max 3)."
+                    "Your request will cost 0.8 credit per megapixel of generated video data (width × height × frames), rounded up (121 frames at 1280 × 720 ≈ 112 MP → ~90 credit)."
                 mLower.contains("ltx-2.3-22b/distilled") ->
-                    "Billed by output megapixels (~0.60 credit per output megapixel across video_size × num_frames)."
+                    "Your request will cost 0.75 credit per megapixel of generated video data (width × height × frames), rounded up (121 frames at 1280 × 720 ≈ 112 MP → 84 credit)."
                 else ->
-                    "Billed by output megapixels (~0.90 credit per output megapixel across video_size × num_frames) with custom LoRA weights (max 3)."
+                    "Your request will cost 0.85 credit per megapixel of generated video data (width × height × frames), rounded up (121 frames at 1280 × 720 ≈ 112 MP → 95.2 credit)."
             }
         }
         uiState.selectedVideoProvider == "Heygen" && uiState.selectedVideoModel.lowercase().contains("heygen-video") ->

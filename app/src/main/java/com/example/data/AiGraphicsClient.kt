@@ -13,11 +13,13 @@ import android.graphics.PorterDuffXfermode
 import android.util.Base64
 import com.example.data.BackendProxyClient.withProxyAuth
 import com.example.ui.graphics.AiBgReplaceMode
+import com.example.ui.graphics.AiBgRemoveModel
 import com.example.ui.graphics.AiBrushStroke
 import com.example.ui.graphics.AiEnhanceIntensity
 import com.example.ui.graphics.AiGraphicsParametersState
 import com.example.ui.graphics.AiGraphicsTool
 import com.example.ui.graphics.AiPrivacyBlurStyle
+import com.example.ui.graphics.AiUpscaleModel
 import com.example.ui.graphics.DetectedPrivacyBox
 import com.example.ui.graphics.GraphicsBitmapProcessor
 import kotlinx.coroutines.Dispatchers
@@ -64,50 +66,115 @@ object AiGraphicsClient {
 
         when (tool) {
             AiGraphicsTool.BG_REMOVE -> {
-                onProgressLog("> Uploading image to secure proxy for AI Background Removal...\n")
+                val model = params.bgRemoveModel
+                if (model == AiBgRemoveModel.BRIA_GUIDED) {
+                    require(params.bgRemoveGuidedPrompt.trim().isNotBlank()) {
+                        "Enter a subject guidance prompt for Bria Guided (e.g., \"only the person\")."
+                    }
+                }
+                onProgressLog("> Uploading image to secure proxy for AI Background Removal (${model.displayName})...\n")
                 val cutout = requestSubjectCutout(
                     client = client,
                     rootProxy = rootProxy,
                     firebaseToken = firebaseToken,
                     source = boundedSource,
                     customEndpointSlug = "background-remove",
+                    model = model,
+                    guidedPrompt = params.bgRemoveGuidedPrompt,
                     extraOptions = JSONObject().apply {
+                        put("model", model.endpoint)
                         put("refine_foreground", params.refineEdge)
                         put("alpha_matting", params.alphaMatting)
+                        if (params.bgRemoveGuidedPrompt.isNotBlank()) {
+                            put("prompt", params.bgRemoveGuidedPrompt.trim())
+                        }
                     },
                     onProgressLog = onProgressLog
                 )
                 AiGraphicsExecutionResult(
                     resultBitmap = cutout,
                     subjectCutoutBitmap = cutout,
-                    summaryNote = "Background removed into transparent PNG (${cutout.width}×${cutout.height} px)."
+                    summaryNote = "Background removed with ${model.displayName} into transparent PNG (${cutout.width}×${cutout.height} px)."
                 )
             }
 
             AiGraphicsTool.UPSCALE -> {
-                onProgressLog("> Running AI Smart Upscale ${params.upscaleFactor}x...\n")
+                val model = params.upscaleModel
                 val scale = params.upscaleFactor.coerceIn(2, 4)
+                val scaleLabel = when {
+                    model == AiUpscaleModel.TOPAZ_TRANSPARENT -> "4x"
+                    model.supportsScaleSelector -> "${scale}x"
+                    else -> model.badge
+                }
+                val preserveSourceAlpha = (model == AiUpscaleModel.TOPAZ_TRANSPARENT || model == AiUpscaleModel.BRIA_EXACT) &&
+                    boundedSource.hasAlpha()
+                val sourceDataUri = bitmapToDataUri(boundedSource, usePng = preserveSourceAlpha)
+                val cleanPrompt = params.upscalePrompt.trim()
+
+                onProgressLog("> Running AI Smart Upscale (${model.displayName} · $scaleLabel)...\n")
                 val dedicated = tryDedicatedGraphicsEndpoint(
                     client = client,
                     rootProxy = rootProxy,
                     firebaseToken = firebaseToken,
                     slug = "upscale",
                     payload = JSONObject().apply {
-                        put("image_url", bitmapToDataUri(boundedSource, usePng = false))
+                        put("model", model.endpoint)
+                        put("image_url", sourceDataUri)
                         put("scale", scale)
                         put("creativity", params.upscaleClarity.toDouble())
+                        if (cleanPrompt.isNotBlank()) put("prompt", cleanPrompt)
                     },
                     onProgressLog = onProgressLog
                 )
                 val upscaled = dedicated ?: run {
                     val falPayload = JSONObject().apply {
                         put("provider", "fal")
-                        put("model", "fal-ai/clarity-upscaler")
-                        put("image_url", bitmapToDataUri(boundedSource, usePng = false))
-                        put("upscale_factor", scale)
-                        put("creativity", params.upscaleClarity.coerceIn(0.1f, 0.7f).toDouble())
-                        put("resemblance", 0.75)
-                        put("prompt", "high resolution sharp photograph, crisp fine textures, zero artifacts")
+                        put("model", model.endpoint)
+                        put("image_url", sourceDataUri)
+                        when (model) {
+                            AiUpscaleModel.CLARITY -> {
+                                put("upscale_factor", scale)
+                                put("creativity", params.upscaleClarity.coerceIn(0.1f, 0.7f).toDouble())
+                                put("resemblance", 0.75)
+                                put(
+                                    "prompt",
+                                    cleanPrompt.ifBlank {
+                                        "high resolution sharp photograph, crisp fine textures, zero artifacts"
+                                    }
+                                )
+                            }
+                            AiUpscaleModel.CREATIVE -> {
+                                put("scale", scale)
+                                put("creativity", params.upscaleClarity.coerceIn(0.1f, 0.7f).toDouble())
+                                if (cleanPrompt.isNotBlank()) put("prompt", cleanPrompt)
+                            }
+                            AiUpscaleModel.IDEOGRAM -> {
+                                if (cleanPrompt.isNotBlank()) put("prompt", cleanPrompt)
+                            }
+                            AiUpscaleModel.RECRAFT_CREATIVE,
+                            AiUpscaleModel.RECRAFT_CRISP,
+                            AiUpscaleModel.TOPAZ_TRANSPARENT -> Unit
+                            AiUpscaleModel.TOPAZ_CREATIVE,
+                            AiUpscaleModel.TOPAZ_PRECISION -> {
+                                put("upscale_factor", scale)
+                            }
+                            AiUpscaleModel.TOPAZ_GENERATIVE -> {
+                                put("upscale_factor", scale)
+                                put("creativity", params.upscaleClarity.coerceIn(0.1f, 0.7f).toDouble())
+                                if (cleanPrompt.isNotBlank()) put("prompt", cleanPrompt)
+                            }
+                            AiUpscaleModel.SEEDVR_SEAMLESS -> {
+                                put("upscale_mode", "factor")
+                                put("upscale_factor", scale)
+                            }
+                            AiUpscaleModel.BRIA_EXACT -> {
+                                put("upscale_factor", scale)
+                                put("preserve_alpha", true)
+                            }
+                            AiUpscaleModel.ESRGAN -> {
+                                put("scale", scale)
+                            }
+                        }
                     }
                     runFalQueueImageJob(client, rootProxy, firebaseToken, falPayload, onProgressLog)
                 }
@@ -117,7 +184,7 @@ object AiGraphicsClient {
                 )
                 AiGraphicsExecutionResult(
                     resultBitmap = finalOut,
-                    summaryNote = "Upscaled ${scale}x with AI detail enhancement (${finalOut.width}×${finalOut.height} px)."
+                    summaryNote = "Upscaled with ${model.displayName} ($scaleLabel · ${finalOut.width}×${finalOut.height} px)."
                 )
             }
 
@@ -497,29 +564,49 @@ object AiGraphicsClient {
         firebaseToken: String?,
         source: Bitmap,
         customEndpointSlug: String,
+        model: AiBgRemoveModel = AiBgRemoveModel.BIREFNET_V2,
+        guidedPrompt: String = "",
         extraOptions: JSONObject,
         onProgressLog: (String) -> Unit
     ): Bitmap {
+        val imageDataUri = bitmapToDataUri(source, usePng = false)
         val dedicated = tryDedicatedGraphicsEndpoint(
             client = client,
             rootProxy = rootProxy,
             firebaseToken = firebaseToken,
             slug = customEndpointSlug,
             payload = JSONObject(extraOptions.toString()).apply {
-                put("image_url", bitmapToDataUri(source, usePng = false))
+                put("image_url", imageDataUri)
             },
             onProgressLog = onProgressLog
         )
         if (dedicated != null) return dedicated
 
+        val cleanPrompt = guidedPrompt.trim()
         val falPayload = JSONObject().apply {
             put("provider", "fal")
-            put("model", "fal-ai/birefnet/v2")
-            put("image_url", bitmapToDataUri(source, usePng = false))
-            put("model_name", "General Use (Light)")
-            put("operating_resolution", "1024x1024")
-            put("output_format", "png")
-            put("refine_foreground", extraOptions.optBoolean("refine_foreground", true))
+            put("model", model.endpoint)
+            put("image_url", imageDataUri)
+            when (model) {
+                AiBgRemoveModel.BIREFNET_V2 -> {
+                    put("model_name", "General Use (Light)")
+                    put("operating_resolution", "1024x1024")
+                    put("output_format", "png")
+                    put("refine_foreground", extraOptions.optBoolean("refine_foreground", true))
+                }
+                AiBgRemoveModel.PIXELCUT,
+                AiBgRemoveModel.IDEOGRAM,
+                AiBgRemoveModel.BRIA,
+                AiBgRemoveModel.IMAGEUTILS -> Unit
+                AiBgRemoveModel.RMBG3 -> {
+                    if (cleanPrompt.isNotBlank()) {
+                        put("prompt", cleanPrompt)
+                    }
+                }
+                AiBgRemoveModel.BRIA_GUIDED -> {
+                    put("prompt", cleanPrompt)
+                }
+            }
         }
         return runFalQueueImageJob(client, rootProxy, firebaseToken, falPayload, onProgressLog)
     }
