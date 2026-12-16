@@ -2596,6 +2596,10 @@ class ChatRepository {
         heygenCaption: Boolean = false,
         heygenMotionExpressiveness: String = "default",
         heygenPromptEnhancement: String = "quality",
+        ltxFps: Int = 25,
+        ltxCameraMotion: String = "none",
+        ltxNumFrames: Int = 121,
+        ltxLorasJson: String? = null,
         customBaseUrl: String? = null,
         onLogMessage: (String) -> Unit = {}
     ): String {
@@ -2675,6 +2679,8 @@ class ChatRepository {
                     "heygen/avatar-6/image-to-video" -> "heygen/avatar-6/image-to-video"
                     "heygen/heygen-video/image-to-video" -> "heygen/heygen-video/image-to-video"
                     "fal-ai/heygen/avatar4/image-to-video" -> "fal-ai/heygen/avatar4/image-to-video"
+                    "lightricks/ltx-2.5/text-to-video/pro" -> "lightricks/ltx-2.5/text-to-video/pro"
+                    "lightricks/ltx-2.5/text-to-video/fast" -> "lightricks/ltx-2.5/text-to-video/fast"
                     else -> {
                         if (model.contains("/")) "fal-ai/$model" else "fal-ai/veo3.1/lite"
                     }
@@ -2775,9 +2781,102 @@ class ChatRepository {
                 actualModel.equals("minimax/h3/image-to-video/lora", ignoreCase = true)
             val isMinimaxHailuo = actualModel.contains("minimax/hailuo-02") || actualModel.contains("minimax/hailuo-2.3")
             val isHeygen = actualModel.lowercase().contains("heygen")
+            val isLtx = actualModel.lowercase().contains("lightricks/ltx-2.5") ||
+                actualModel.lowercase().contains("ltx-2.3")
             
             val jsonBody = JSONObject().apply {
-                if (isHeygen) {
+                if (isLtx) {
+                    val mLowerLtx = actualModel.lowercase().trim()
+                    put("prompt", prompt.trim())
+                    when {
+                        mLowerLtx.contains("ltx-2.5") -> {
+                            val isFast = mLowerLtx.contains("/fast")
+                            val resToUse = if (isFast) {
+                                when (resolution.lowercase().trim()) {
+                                    "720p", "1080p", "1440p", "4k" -> resolution.lowercase().trim()
+                                    "2160p" -> "4k"
+                                    else -> "720p"
+                                }
+                            } else {
+                                if (resolution.equals("1080p", ignoreCase = true)) "1080p" else "720p"
+                            }
+                            put("resolution", resToUse)
+
+                            val aspectToUse = if (aspectRatio.trim() == "9:16") "9:16" else "16:9"
+                            put("aspect_ratio", aspectToUse)
+
+                            val durClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val maxDur = if (isFast && (resToUse == "720p" || resToUse == "1080p")) 20 else 10
+                            val durVal = (durClean.toIntOrNull() ?: 6).coerceIn(6, maxDur)
+                            put("duration", durVal)
+
+                            put("fps", ltxFps)
+                            put("generate_audio", generateAudio)
+
+                            if (ltxCameraMotion.isNotBlank() && !ltxCameraMotion.equals("none", ignoreCase = true)) {
+                                put("camera_motion", ltxCameraMotion.trim())
+                            }
+                        }
+                        mLowerLtx.contains("ltx-2.3-quality") -> {
+                            val resToUse = when (resolution.lowercase().trim()) {
+                                "720p", "1080p", "1440p", "4k" -> resolution.lowercase().trim()
+                                "2160p" -> "4k"
+                                else -> "720p"
+                            }
+                            put("resolution", resToUse)
+
+                            val aspectToUse = if (aspectRatio.trim() == "9:16") "9:16" else "16:9"
+                            put("aspect_ratio", aspectToUse)
+
+                            val durClean = duration.replace("s", "").replace(" seconds", "").trim()
+                            val durVal = (durClean.toIntOrNull() ?: 6).coerceIn(6, 20)
+                            put("duration", durVal)
+
+                            put("fps", ltxFps)
+                            put("generate_audio", generateAudio)
+                            if (seed != null) {
+                                put("seed", seed)
+                            }
+                            put("enable_safety_checker", autoFix)
+
+                            if (mLowerLtx.endsWith("/lora") && !ltxLorasJson.isNullOrBlank()) {
+                                runCatching { org.json.JSONArray(ltxLorasJson) }.getOrNull()?.let { lorasArr ->
+                                    if (lorasArr.length() > 0) {
+                                        put("loras", lorasArr)
+                                    }
+                                }
+                            }
+                        }
+                        else -> {
+                            // fal-ai/ltx-2.3-22b/distilled/text-to-video, .../distilled/.../lora, .../text-to-video/lora
+                            val videoSize = when (aspectRatio.lowercase().trim()) {
+                                "landscape_16_9", "portrait_16_9", "landscape_4_3", "portrait_4_3", "square_hd", "square" ->
+                                    aspectRatio.lowercase().trim()
+                                "9:16" -> "portrait_16_9"
+                                "4:3" -> "landscape_4_3"
+                                "3:4" -> "portrait_4_3"
+                                "1:1" -> "square_hd"
+                                else -> "landscape_16_9"
+                            }
+                            put("video_size", videoSize)
+                            put("num_frames", ltxNumFrames.coerceIn(25, 481))
+                            put("fps", ltxFps)
+                            put("generate_audio", generateAudio)
+                            if (seed != null) {
+                                put("seed", seed)
+                            }
+                            put("enable_safety_checker", autoFix)
+
+                            if (mLowerLtx.endsWith("/lora") && !ltxLorasJson.isNullOrBlank()) {
+                                runCatching { org.json.JSONArray(ltxLorasJson) }.getOrNull()?.let { lorasArr ->
+                                    if (lorasArr.length() > 0) {
+                                        put("loras", lorasArr)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (isHeygen) {
                     val mLowerHeygen = actualModel.lowercase().trim()
                     if (imageUrl.isNullOrBlank()) {
                         throw Exception("Portrait or starting image (image_url) is required for HeyGen Image-to-Video.")

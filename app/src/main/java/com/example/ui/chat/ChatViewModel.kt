@@ -2120,6 +2120,7 @@ class ChatViewModel(
                 "Xai" -> "xai/grok-imagine-video/text-to-video"
                 "Alibaba" -> "alibaba/happy-horse/text-to-video"
                 "Minimax" -> "fal-ai/minimax/hailuo-02/standard/text-to-video"
+                "LTX" -> "lightricks/ltx-2.5/text-to-video/fast"
                 else -> "Sora 2"
             }
             "Reference to Video" -> when (provider) {
@@ -3367,7 +3368,10 @@ class ChatViewModel(
         lumaLoop: Boolean = false,
         lumaHdr: Boolean = false,
         lumaExrExport: Boolean = false,
-        seedanceDraft: Boolean = false
+        seedanceDraft: Boolean = false,
+        referenceImageCount: Int = 0,
+        ltxFps: Int = 25,
+        ltxNumFrames: Int = 121
     ): Double {
         val modelLower = model.lowercase()
         val isVeo3_1Fast = modelLower.contains("veo3.1/fast") || modelLower.contains("veo 3.1 fast") || modelLower.contains("veo-3.1-fast")
@@ -3486,24 +3490,52 @@ class ChatViewModel(
                 }
             }
             "Heygen" -> {
+                val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                 when {
-                    modelLower.contains("avatar-6/turbo") ->
-                        if (resolution.equals("2k", ignoreCase = true)) 225.0 else 125.0
-                    modelLower.contains("avatar-6") ->
-                        if (resolution.equals("2k", ignoreCase = true)) 375.0 else 250.0
+                    modelLower.contains("avatar-6/turbo") -> {
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceAtLeast(1)
+                        val is2k = resolution.equals("2k", ignoreCase = true)
+                        if (seconds == 10) {
+                            if (is2k) 240.0 else 150.0
+                        } else {
+                            seconds * (if (is2k) 30.0 else 20.0)
+                        }
+                    }
+                    modelLower.contains("avatar-6") -> {
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceAtLeast(1)
+                        val is2k = resolution.equals("2k", ignoreCase = true)
+                        if (seconds == 10) {
+                            if (is2k) 380.0 else 275.0
+                        } else {
+                            seconds * (if (is2k) 45.0 else 35.0)
+                        }
+                    }
                     modelLower.contains("heygen-video") -> {
-                        val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                         val seconds = (secClean.toIntOrNull() ?: 5).coerceIn(5, 15)
                         val rate = when (resolution.lowercase().trim()) {
                             "480p" -> 10.0
-                            "1080p" -> 30.0
-                            "2k" -> 45.0
+                            "768p" -> 15.0
+                            "1080p", "2k" -> 25.0
                             else -> 15.0
                         }
                         seconds * rate
                     }
-                    else -> 250.0
+                    else -> {
+                        val seconds = (secClean.toIntOrNull() ?: 5).coerceAtLeast(1)
+                        seconds * 35.0
+                    }
                 }
+            }
+            "LTX" -> {
+                val secClean = Regex("\\d+").find(duration)?.value?.toIntOrNull() ?: 6
+                computeLtxVideoCreditCost(
+                    model = model,
+                    resolution = resolution,
+                    aspectRatio = aspectRatio,
+                    seconds = secClean,
+                    fps = ltxFps,
+                    numFrames = ltxNumFrames
+                ).toDouble()
             }
             "OpenAI" -> {
                 val secClean = duration.replace("s", "").replace(" seconds", "").trim()
@@ -3823,11 +3855,13 @@ class ChatViewModel(
                         modelLower == "xai/grok-imagine-video/v1.5/reference-to-video" || modelLower.contains("v1.5/reference-to-video") -> {
                             val secClean = duration.replace("s", "").replace(" seconds", "").trim()
                             val seconds = (secClean.toIntOrNull() ?: 6).coerceIn(1, 15)
-                            if (resolution.lowercase().contains("480p")) {
-                                seconds * 30.0
+                            val baseVideoCost = if (resolution.lowercase().contains("480p")) {
+                                if (seconds == 5) 120.0 else seconds * 30.0
                             } else {
-                                seconds * 50.0
+                                if (seconds == 5) 200.0 else seconds * 45.0
                             }
+                            val refCount = referenceImageCount.coerceIn(0, 7)
+                            baseVideoCost + (refCount * 5.0)
                         }
                         modelLower == "xai/grok-imagine-video/reference-to-video" || modelLower == "xai/grok-imagine-video/image-to-video" || modelLower == "xai/grok-imagine-video/text-to-video" || modelLower.contains("grok-imagine-video") -> {
                             val secClean = duration.replace("s", "").replace(" seconds", "").trim()
@@ -5032,6 +5066,10 @@ class ChatViewModel(
         heygenCaption: Boolean = false,
         heygenMotionExpressiveness: String = "default",
         heygenPromptEnhancement: String = "quality",
+        ltxFps: Int = 25,
+        ltxCameraMotion: String = "none",
+        ltxNumFrames: Int = 121,
+        ltxLorasJson: String? = null,
         onSubscriptionRequired: () -> Unit,
         onTopUpRequired: () -> Unit = onSubscriptionRequired
     ) {
@@ -5066,7 +5104,8 @@ class ChatViewModel(
             "bytedance/seedance-2.0/fast/text-to-video",
             "bytedance/seedance-2.0/us/text-to-video",
             "bytedance/seedance-2.0/us/image-to-video",
-            "bytedance/seedance-2.0/fast/image-to-video"
+            "bytedance/seedance-2.0/fast/image-to-video",
+            "lightricks/ltx-2.5/text-to-video/pro"
         )
         val isProStyle = style in setOf(
             "Cyberpunk Neon",
@@ -5080,7 +5119,7 @@ class ChatViewModel(
         val isProOpenAiSize = provider == "OpenAI" && resolution in setOf("1024x1792", "1792x1024", "1080x1920", "1920x1080")
         val isProAspectRatio = when {
             modelLower.contains("hunyuan") -> aspectRatio == "9:16"
-            modelLower.contains("heygen") || modelLower.contains("happy-horse") || modelLower.contains("wan-3.0") || modelLower.contains("kling/v4") -> false
+            modelLower.contains("heygen") || modelLower.contains("happy-horse") || modelLower.contains("wan-3.0") || modelLower.contains("kling/v4") || modelLower.contains("ltx-2.5") || modelLower.contains("ltx-2.3") -> false
             provider == "OpenAI" -> false
             provider == "Bytedance" -> aspectRatio == "9:16"
             else -> aspectRatio in setOf("9:16", "21:9", "2:3")
@@ -5088,6 +5127,11 @@ class ChatViewModel(
         val isHailuoPro = modelLower.contains("hailuo-02/pro") || modelLower.contains("hailuo-2.3/pro")
         val isProResolution = when {
             provider == "OpenAI" -> false
+            provider == "LTX" || modelLower.contains("ltx-2.5") || modelLower.contains("ltx-2.3") -> {
+                resolution.equals("1440p", ignoreCase = true) ||
+                    resolution.equals("4k", ignoreCase = true) ||
+                    resolution.equals("2160p", ignoreCase = true)
+            }
             provider == "Heygen" || modelLower.contains("heygen") -> {
                 if (modelLower.contains("avatar-6")) {
                     resolution.equals("2k", ignoreCase = true)
@@ -5108,6 +5152,9 @@ class ChatViewModel(
         }
         val durSecs = Regex("\\d+").find(duration)?.value?.toIntOrNull()
         val isProDuration = when {
+            provider == "LTX" || modelLower.contains("ltx-2.5") || modelLower.contains("ltx-2.3") -> {
+                !modelLower.contains("ltx-2.3-22b") && durSecs != null && durSecs > 10
+            }
             provider == "Heygen" || modelLower.contains("heygen") -> modelLower.contains("heygen-video") && durSecs != null && durSecs > 5
             modelLower.contains("luma/agent/ray") -> durSecs != null && durSecs >= 10
             modelLower.contains("grok-imagine-video") -> durSecs != null && durSecs > 6
@@ -5122,10 +5169,26 @@ class ChatViewModel(
             return
         }
 
+        val effectiveDuration = if ((provider == "Heygen" || modelLower.contains("heygen")) &&
+            (modelLower.contains("avatar-6") || modelLower.contains("avatar4"))
+        ) {
+            resolveLocalAudioDurationLabel(alibabaAudioUrl, duration)
+        } else {
+            duration
+        }
+
+        val resolvedRefImageCount = if (referenceImageUrls.isNotEmpty()) {
+            referenceImageUrls.size
+        } else if (!imageUrl.isNullOrBlank()) {
+            1
+        } else {
+            0
+        }
+
         val tokenCost = getVideoTokenCost(
             provider = provider,
             model = model,
-            duration = duration,
+            duration = effectiveDuration,
             generateAudio = generateAudio,
             resolution = resolution,
             aspectRatio = aspectRatio,
@@ -5134,7 +5197,10 @@ class ChatViewModel(
             lumaLoop = lumaLoop,
             lumaHdr = lumaHdr,
             lumaExrExport = lumaExrExport,
-            seedanceDraft = seedanceDraft
+            seedanceDraft = seedanceDraft,
+            referenceImageCount = resolvedRefImageCount,
+            ltxFps = ltxFps,
+            ltxNumFrames = ltxNumFrames
         )
 
         if (_uiState.value.userTokens < tokenCost.toDouble()) {
@@ -5202,7 +5268,7 @@ class ChatViewModel(
                         state.copy(videoGenLog = state.videoGenLog + "> Optimizing super-resolution parameters...\n")
                     }
                 }
-                "FalAI", "Kling", "Minimax", "Heygen" -> {
+                "FalAI", "Kling", "Minimax", "Heygen", "LTX" -> {
                     _uiState.update { state ->
                         state.copy(videoGenLog = state.videoGenLog + "> Connecting to $provider serverless pipeline ($model)...\n")
                     }
@@ -5266,7 +5332,7 @@ class ChatViewModel(
                 } catch (e: Exception) {
                     errorOccurred = BackendProxyClient.sanitizeForDisplay(e.localizedMessage ?: "Unknown OpenAI Sora generating error.", _uiState.value.proxyBaseUrl)
                 }
-            } else if (provider == "FalAI" || provider == "Minimax" || provider == "Veo" || provider == "Kling" || provider == "Bytedance" || provider == "PixVerse" || provider == "Alibaba" || provider == "Heygen" || provider == "Xai" || provider.equals("xAI", ignoreCase = true)) {
+            } else if (provider == "FalAI" || provider == "Minimax" || provider == "Veo" || provider == "Kling" || provider == "Bytedance" || provider == "PixVerse" || provider == "Alibaba" || provider == "Heygen" || provider == "LTX" || provider == "Xai" || provider.equals("xAI", ignoreCase = true)) {
                 try {
                     val modelLower = model.lowercase().trim()
                     val isKlingV25TurboStandard = provider == "Kling" && (modelLower == "kling v2.5 turbo standard" || modelLower.contains("kling-2.5-turbo/standard") || modelLower.contains("v2.5-turbo/standard"))
@@ -5923,6 +5989,41 @@ class ChatViewModel(
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
                         }
+                    } else if (provider == "LTX" || modelLower.contains("ltx-2.5") || modelLower.contains("ltx-2.3")) {
+                        val headerTitle = when {
+                            modelLower.contains("ltx-2.5/text-to-video/fast") -> "LTX 2.5 Fast Input Schema Details"
+                            modelLower.contains("ltx-2.5") -> "LTX 2.5 Pro Input Schema Details"
+                            modelLower.contains("ltx-2.3-quality") && modelLower.endsWith("/lora") -> "LTX 2.3 LoRA Input Schema Details"
+                            modelLower.contains("ltx-2.3-quality") -> "LTX 2.3 Input Schema Details"
+                            modelLower.contains("ltx-2.3-22b/distilled") && modelLower.endsWith("/lora") -> "LTX 2.3 22B Distilled LoRA Input Schema Details"
+                            modelLower.contains("ltx-2.3-22b/distilled") -> "LTX 2.3 22B Distilled Input Schema Details"
+                            else -> "LTX 2.3 22B LoRA Input Schema Details"
+                        }
+                        val customLog = StringBuilder("> [$headerTitle]\n")
+                        customLog.append("  - prompt: ${prompt.trim()}\n")
+                        if (modelLower.contains("ltx-2.3-22b")) {
+                            customLog.append("  - video_size: $aspectRatio\n")
+                            customLog.append("  - num_frames: $ltxNumFrames\n")
+                        } else {
+                            customLog.append("  - resolution: $resolution\n")
+                            customLog.append("  - aspect_ratio: $aspectRatio\n")
+                            customLog.append("  - duration: $duration\n")
+                        }
+                        customLog.append("  - fps: $ltxFps\n")
+                        customLog.append("  - generate_audio: ${generateAudio.trim().lowercase() == "on"}\n")
+                        if (modelLower.contains("ltx-2.5") && ltxCameraMotion.isNotBlank() && ltxCameraMotion != "none") {
+                            customLog.append("  - camera_motion: $ltxCameraMotion\n")
+                        }
+                        if (modelLower.contains("ltx-2.3")) {
+                            if (seed != null) customLog.append("  - seed: $seed\n")
+                            customLog.append("  - enable_safety_checker: $autoFix\n")
+                        }
+                        if (modelLower.endsWith("/lora") && !ltxLorasJson.isNullOrBlank()) {
+                            customLog.append("  - loras: $ltxLorasJson\n")
+                        }
+                        _uiState.update { state ->
+                            state.copy(videoGenLog = state.videoGenLog + customLog.toString() + "> Connecting to $provider ($model) API...\n")
+                        }
                     } else {
                         _uiState.update { state ->
                             state.copy(videoGenLog = state.videoGenLog + "> Connecting to $provider ($model) API...\n")
@@ -5987,6 +6088,10 @@ class ChatViewModel(
                         heygenCaption = heygenCaption,
                         heygenMotionExpressiveness = heygenMotionExpressiveness,
                         heygenPromptEnhancement = heygenPromptEnhancement,
+                        ltxFps = ltxFps,
+                        ltxCameraMotion = ltxCameraMotion,
+                        ltxNumFrames = ltxNumFrames,
+                        ltxLorasJson = ltxLorasJson,
                         customBaseUrl = _uiState.value.proxyBaseUrl,
                         onLogMessage = { log ->
                             val safeLog = BackendProxyClient.sanitizeForDisplay(log, _uiState.value.proxyBaseUrl)
@@ -6028,7 +6133,7 @@ class ChatViewModel(
                 style = style,
                 aspectRatio = aspectRatio,
                 resolution = resolution,
-                duration = duration,
+                duration = effectiveDuration,
                 timestamp = System.currentTimeMillis(),
                 userEmail = activeUserScopeKey,
                 model = model
@@ -6057,7 +6162,7 @@ class ChatViewModel(
                 saveTokensToPrefs(nextTokens)
                 logTokenUsage(
                     featureType = "Video Generation",
-                    detail = "Model: $model | Style: $style | Duration: $duration",
+                    detail = "Model: $model | Style: $style | Duration: $effectiveDuration",
                     tokenCost = costDouble
                 )
                 tokenDeductedLog = "> Deducted ${costDouble.formatTokens()} Credits after successful generation.\n"
@@ -9712,6 +9817,30 @@ class ChatViewModel(
             android.util.Log.e("ChatViewModel", "Failed to save app language", e)
         }
         com.example.ui.i18n.applyAndroidLocale(AppContextProvider.context, language)
+    }
+
+    private fun resolveLocalAudioDurationLabel(audioUrl: String?, fallbackDuration: String): String {
+        val cleanUrl = audioUrl?.trim().orEmpty()
+        if (!cleanUrl.startsWith("content://") && !cleanUrl.startsWith("file://")) {
+            return fallbackDuration
+        }
+        return runCatching {
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(AppContextProvider.context, android.net.Uri.parse(cleanUrl))
+                val durationMs = retriever
+                    .extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    ?.toLongOrNull() ?: 0L
+                if (durationMs > 0L) {
+                    val secs = kotlin.math.ceil(durationMs / 1000.0).toInt().coerceAtLeast(1)
+                    "${secs}s"
+                } else {
+                    fallbackDuration
+                }
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }.getOrDefault(fallbackDuration)
     }
 }
 

@@ -284,9 +284,9 @@ fun HeygenParametersCard(
                         )
                         Text(
                             text = if (isAvatar6Turbo) {
-                                "Billed per second of audio: 25 credit/sec at 1080p, or 45 credit/sec at 2K."
+                                "Billing is calculated per second of video generated, at 20 credit per second for 1080p and 30 credit per second for 2K. Video length follows the input speech audio. A 10-second video costs 150 credit at 1080p or 240 credit at 2K."
                             } else {
-                                "Billed per second of audio: 50 credit/sec at 1080p, or 75 credit/sec at 2K."
+                                "Billing is calculated per second of video generated, at 35 credit per second for 1080p and 45 credit per second for 2K. Video length follows the input speech audio. A 10-second video costs 275 credit at 1080p or 380 credit at 2K."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -440,7 +440,7 @@ fun HeygenParametersCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "Avatar 4 costs 50 credit per output video second (based on script or audio duration).",
+                            text = "Your request will cost 35 credit per output video second.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -36,7 +36,8 @@ fun XaiReferenceParametersCard(
     onAddReferenceImageUrl: (String) -> Unit,
     onInsertPromptTag: (String) -> Unit,
     onMaxImagesReached: () -> Unit,
-    maxImages: Int = 7
+    maxImages: Int = 7,
+    creditPerImage: Int? = null
 ) {
     val canAddMore = selectedReferenceImageIds.size < maxImages
     var customRefUrlInput by remember { mutableStateOf("") }
@@ -101,8 +102,13 @@ fun XaiReferenceParametersCard(
                 }
             }
 
+            val perImageSuffix = if (creditPerImage != null && creditPerImage > 0) {
+                " Each reference image adds $creditPerImage credit."
+            } else {
+                ""
+            }
             Text(
-                text = "Select 1–$maxImages reference images to guide characters, subjects, or style. Mention them in your prompt using <IMAGE_0>, <IMAGE_1>, etc.",
+                text = "Select 1–$maxImages reference images to guide characters, subjects, or style.$perImageSuffix Mention them in your prompt using <IMAGE_0>, <IMAGE_1>, etc.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

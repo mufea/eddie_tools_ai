@@ -1164,7 +1164,7 @@ fun ChatScreen(
                     uiState = uiState,
                     paddingValues = paddingValues,
                     chatViewModel = vm,
-                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, lumaKeyframes, lumaKeyframeIndexes, lumaEnableSafetyChecker, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames, refImgUrls, seedanceCodec, seedanceOutputFormat, seedanceReturnLastFrame, seedanceDraft, minimaxPromptExpansionMode, minimaxSyncMode, minimaxTargetAudioUrl, minimaxLorasJson, heygenVoice, heygenTalkingStyle, heygenExpression, heygenCaption, heygenMotionExpressiveness, heygenPromptEnhancement ->
+                    onGenerateVideo = { prompt, style, ratio, res, dur, audio, personGen, negPrompt, sampleCount, imageUrl, cfgScale, shotType, multiPrompt, seed, enhancePrompt, autoFix, tolerance, endImg, elemJson, vControl, voiceIds, startImgUrl, bitrateMode, endUserId, pixverseMultiClip, pixverseThinkingType, lumaLoop, lumaHdr, lumaExrExport, lumaKeyframes, lumaKeyframeIndexes, lumaEnableSafetyChecker, alibAudioUrl, alibMultiShots, alibVideoUrl, alibEnableThinking, hunySteps, hunyFrames, refImgUrls, seedanceCodec, seedanceOutputFormat, seedanceReturnLastFrame, seedanceDraft, minimaxPromptExpansionMode, minimaxSyncMode, minimaxTargetAudioUrl, minimaxLorasJson, heygenVoice, heygenTalkingStyle, heygenExpression, heygenCaption, heygenMotionExpressiveness, heygenPromptEnhancement, ltxFps, ltxCameraMotion, ltxNumFrames, ltxLorasJson ->
                         viewModel.generateVideo(
                             prompt = prompt,
                             style = style,
@@ -1219,6 +1219,10 @@ fun ChatScreen(
                             heygenCaption = heygenCaption,
                             heygenMotionExpressiveness = heygenMotionExpressiveness,
                             heygenPromptEnhancement = heygenPromptEnhancement,
+                            ltxFps = ltxFps,
+                            ltxCameraMotion = ltxCameraMotion,
+                            ltxNumFrames = ltxNumFrames,
+                            ltxLorasJson = ltxLorasJson,
                             onSubscriptionRequired = {
                                 showSubscriptionDialog = true
                                 Toast.makeText(context, "PRO-labeled models, resolutions, durations, or styles require an active Eddie Pro subscription!", Toast.LENGTH_LONG).show()
@@ -7145,6 +7149,13 @@ fun VideoPlayerDialog(
                             m.contains("avatar-6") -> "HeyGen Avatar 6"
                             m.contains("heygen-video") -> "HeyGen Video"
                             m.contains("heygen/avatar4") -> "HeyGen Avatar 4"
+                            m.contains("ltx-2.5/text-to-video/pro") -> "LTX 2.5 Pro"
+                            m.contains("ltx-2.5/text-to-video/fast") -> "LTX 2.5 Fast"
+                            m.contains("ltx-2.3-quality/text-to-video/lora") -> "LTX 2.3 Lora"
+                            m.contains("ltx-2.3-quality/text-to-video") -> "LTX 2.3"
+                            m.contains("ltx-2.3-22b/distilled/text-to-video/lora") -> "LTX 2.3 22B Distilled Lora"
+                            m.contains("ltx-2.3-22b/distilled/text-to-video") -> "LTX 2.3 22B Distilled"
+                            m.contains("ltx-2.3-22b/text-to-video/lora") -> "LTX 2.3 22B Lora"
                             m.contains("veed") -> "Veed"
                             else -> videoItem.model
                         }
@@ -7404,7 +7415,11 @@ fun EddieVideoGeneratorView(
         heygenExpression: String,
         heygenCaption: Boolean,
         heygenMotionExpressiveness: String,
-        heygenPromptEnhancement: String
+        heygenPromptEnhancement: String,
+        ltxFps: Int,
+        ltxCameraMotion: String,
+        ltxNumFrames: Int,
+        ltxLorasJson: String?
     ) -> Unit,
     onDeleteVideo: (String) -> Unit,
     onSaveEditedVideo: (String, String, String, String, String, String, String, String) -> Unit,
@@ -7455,6 +7470,11 @@ fun EddieVideoGeneratorView(
     var heygenCaption by remember { mutableStateOf(false) }
     var heygenMotionExpressiveness by remember { mutableStateOf("default") }
     var heygenPromptEnhancement by remember { mutableStateOf("quality") }
+
+    var ltxFps by remember { mutableStateOf(25) }
+    var ltxCameraMotion by remember { mutableStateOf("none") }
+    var ltxNumFrames by remember { mutableStateOf(121) }
+    val ltxLoras = remember { mutableStateListOf<LtxLoraInput>() }
 
     var hunyuanInferenceSteps by remember { mutableStateOf(28) }
     var hunyuanFrames by remember { mutableStateOf(121) }
@@ -7515,6 +7535,13 @@ fun EddieVideoGeneratorView(
     }
     val isHeygenAvatar4 = remember(isHeygen, uiState.selectedVideoModel) {
         isHeygen && uiState.selectedVideoModel.lowercase().trim().contains("avatar4")
+    }
+    val isLtx = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel) {
+        val mLower = uiState.selectedVideoModel.lowercase().trim()
+        uiState.selectedVideoProvider == "LTX" || mLower.contains("ltx-2.5") || mLower.contains("ltx-2.3")
+    }
+    val isLtx23_22b = remember(isLtx, uiState.selectedVideoModel) {
+        isLtx && uiState.selectedVideoModel.lowercase().trim().contains("ltx-2.3-22b")
     }
     val isAlibabaHappyHorseRef = remember(uiState.selectedVideoModel, uiState.selectedVideoProvider) {
         val mLower = uiState.selectedVideoModel.lowercase().trim()
@@ -7702,6 +7729,19 @@ fun EddieVideoGeneratorView(
                     selectedAspectRatio = "16:9"
                 }
             }
+        } else if (uiState.selectedVideoProvider == "LTX" || uiState.selectedVideoModel.lowercase().trim().contains("ltx-2.5") || uiState.selectedVideoModel.lowercase().trim().contains("ltx-2.3")) {
+            val mLower = uiState.selectedVideoModel.lowercase().trim()
+            negativePromptText = ""
+            selectedResolution = "720p"
+            selectedAspectRatio = if (mLower.contains("ltx-2.3-22b")) "landscape_16_9" else "16:9"
+            selectedDuration = "6s"
+            selectedAudioOption = "On"
+            ltxFps = 25
+            ltxCameraMotion = "none"
+            ltxNumFrames = 121
+            ltxLoras.clear()
+            seedText = ""
+            autoFix = true
         } else {
             negativePromptText = "blurry, text, watermark, bad lighting"
         }
@@ -8348,7 +8388,7 @@ fun EddieVideoGeneratorView(
         }
     }
 
-    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3StandardT2V, isKlingO3Pro, isKlingO3Reference, isKlingV3_4k, isKlingV4, isKlingV4T2V, isKlingV4Flash, isKlingO1, isKlingO1Reference, isKlingO1StandardReference, isKlingAvatarV2, klingHdr, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, isLumaRayI2V, lumaUseKeyframes, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames, isSeedance25Flash, isSeedance25Us, isSeedance20Fast, isSeedance20Us, seedanceDraft, isMinimaxH3, isMinimaxH3Lora) {
+    val durations = remember(uiState.selectedVideoProvider, uiState.selectedVideoModel, uiState.selectedVideoMode, isFalVeo3, isFalVeo3FastModel, isFalVeo3_1, isFalVeo3_1Lite, isFalVeo3Only, isFalVeo3_1Fast, isFalVeo3OnlyFast, selectedAudioOption, selectedResolution, isKlingV3Standard, isKlingV3Pro, isKlingV3TurboPro, isKlingV3TurboStandard, isKlingO3_4k, isKlingO3Standard, isKlingO3StandardT2V, isKlingO3Pro, isKlingO3Reference, isKlingV3_4k, isKlingV4, isKlingV4T2V, isKlingV4Flash, isKlingO1, isKlingO1Reference, isKlingO1StandardReference, isKlingAvatarV2, klingHdr, isOpenAiSora2Pro, selectedOpenAiSize, klingVoiceControl, isKlingV26Pro, pixverseMultiClip, isGrokImagineVideo, isLumaRayVideo, isLumaRayI2V, lumaUseKeyframes, lumaHdr, lumaExrExport, isHunyuan15Video, hunyuanFrames, isSeedance25Flash, isSeedance25Us, isSeedance20Fast, isSeedance20Us, seedanceDraft, isMinimaxH3, isMinimaxH3Lora, selectedReferenceImageIds.size, ltxFps, ltxNumFrames, selectedAspectRatio) {
         computeVideoDurations(
             selectedVideoProvider = uiState.selectedVideoProvider,
             selectedVideoModel = uiState.selectedVideoModel,
@@ -8405,7 +8445,11 @@ fun EddieVideoGeneratorView(
             isSeedance20Us = isSeedance20Us,
             seedanceDraft = seedanceDraft,
             isMinimaxH3 = isMinimaxH3,
-            isMinimaxH3Lora = isMinimaxH3Lora
+            isMinimaxH3Lora = isMinimaxH3Lora,
+            xaiReferenceImageCount = selectedReferenceImageIds.size,
+            ltxAspectRatio = selectedAspectRatio,
+            ltxFps = ltxFps,
+            ltxNumFrames = ltxNumFrames
         )
     }
 
@@ -8413,6 +8457,8 @@ fun EddieVideoGeneratorView(
         val availableDurs = durations.map { it.first.first }
         if (selectedDuration !in availableDurs) {
             selectedDuration = if ((uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video") && "6s" in availableDurs) {
+                "6s"
+            } else if (isLtx && "6s" in availableDurs) {
                 "6s"
             } else if (isGrokImagineVideo && "6s" in availableDurs) {
                 "6s"
@@ -8597,7 +8643,7 @@ fun EddieVideoGeneratorView(
             isHeygenVideo = isHeygenVideo
         )
 
-        if (uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video" && !isKlingAvatarV2 && !isHeygen) {
+        if (uiState.selectedVideoModel != "fal-ai/pixverse/c1/image-to-video" && !isKlingAvatarV2 && !isHeygen && !isLtx) {
             VideoCinematicStyleDropdown(
                 styles = styles,
                 selectedStyle = selectedStyle,
@@ -8641,7 +8687,7 @@ fun EddieVideoGeneratorView(
                 onSelectDuration = { selectedDuration = it }
             )
 
-            if (isMinimaxH3 || isHunyuan15Video || isHeygenVideo || isKlingV4 || isKlingV4Flash || isKlingO1 || isKlingO1Reference || isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingV26Pro || isKlingV25TurboStandard || isKlingV25TurboPro || isKlingV3_4k || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isBytedance || uiState.selectedVideoProvider == "PixVerse" || isGrokImagineVideo || isLumaRayVideo || isAlibabaVideo || ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video"))) {
+            if (isLtx || isMinimaxH3 || isHunyuan15Video || isHeygenVideo || isKlingV4 || isKlingV4Flash || isKlingO1 || isKlingO1Reference || isKlingV3Standard || isKlingV3Pro || isKlingV3TurboPro || isKlingV3TurboStandard || isKlingV26Pro || isKlingV25TurboStandard || isKlingV25TurboPro || isKlingV3_4k || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isBytedance || uiState.selectedVideoProvider == "PixVerse" || isGrokImagineVideo || isLumaRayVideo || isAlibabaVideo || ((uiState.selectedVideoProvider == "FalAI" || uiState.selectedVideoProvider == "Minimax") && (uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-02/pro/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/standard/text-to-video" || uiState.selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video"))) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(
                     modifier = Modifier
@@ -8701,7 +8747,8 @@ fun EddieVideoGeneratorView(
                                 isKlingO1 = isKlingO1 || isKlingO1Reference,
                                 isKlingO1StandardReference = isKlingO1StandardReference,
                                 isMinimaxH3 = isMinimaxH3,
-                                isMinimaxH3Lora = isMinimaxH3Lora
+                                isMinimaxH3Lora = isMinimaxH3Lora,
+                                isLtx = isLtx
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -8771,7 +8818,7 @@ fun EddieVideoGeneratorView(
             }
         }
 
-    if (isFalVeo3 || isFalVeo3FastModel || isKlingV26Pro || isKlingV3Standard || isKlingV3Pro || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isKlingV3_4k || isBytedance || uiState.selectedVideoProvider == "PixVerse" || (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0"))) {
+    if (isLtx || isFalVeo3 || isFalVeo3FastModel || isKlingV26Pro || isKlingV3Standard || isKlingV3Pro || isKlingO3_4k || isKlingO3Standard || isKlingO3Pro || isKlingO3Reference || isKlingV3_4k || isBytedance || uiState.selectedVideoProvider == "PixVerse" || (isAlibabaVideo && uiState.selectedVideoModel.lowercase().trim().contains("wan-3.0"))) {
             VideoAudioOptionSelector(
                 selectedVideoProvider = uiState.selectedVideoProvider,
                 selectedVideoModel = uiState.selectedVideoModel,
@@ -9182,7 +9229,8 @@ fun EddieVideoGeneratorView(
                 onMaxImagesReached = {
                     Toast.makeText(context, "Maximum 7 reference images allowed.", Toast.LENGTH_SHORT).show()
                 },
-                maxImages = 7
+                maxImages = 7,
+                creditPerImage = if (uiState.selectedVideoModel.lowercase().contains("v1.5")) 5 else null
             )
         }
 
@@ -9231,6 +9279,48 @@ fun EddieVideoGeneratorView(
                 onSeedTextChange = { seedText = it },
                 enableSafetyChecker = autoFix,
                 onEnableSafetyCheckerChange = { autoFix = it }
+            )
+        }
+
+        if (isLtx) {
+            LtxParametersCard(
+                selectedVideoModel = uiState.selectedVideoModel,
+                fps = ltxFps,
+                onFpsChange = { ltxFps = it },
+                cameraMotion = ltxCameraMotion,
+                onCameraMotionChange = { ltxCameraMotion = it },
+                numFrames = ltxNumFrames,
+                onNumFramesChange = { ltxNumFrames = it },
+                seedText = seedText,
+                onSeedTextChange = { seedText = it },
+                enableSafetyChecker = autoFix,
+                onEnableSafetyCheckerChange = { autoFix = it },
+                loras = ltxLoras,
+                onAddLora = {
+                    if (ltxLoras.size < 3) {
+                        ltxLoras.add(LtxLoraInput())
+                    }
+                },
+                onUpdateLoraPath = { index, newPath ->
+                    if (index in ltxLoras.indices) {
+                        ltxLoras[index] = ltxLoras[index].copy(path = newPath)
+                    }
+                },
+                onUpdateLoraScale = { index, newScale ->
+                    if (index in ltxLoras.indices) {
+                        ltxLoras[index] = ltxLoras[index].copy(scale = newScale)
+                    }
+                },
+                onUpdateLoraTransformer = { index, newTarget ->
+                    if (index in ltxLoras.indices) {
+                        ltxLoras[index] = ltxLoras[index].copy(transformer = newTarget)
+                    }
+                },
+                onRemoveLora = { index ->
+                    if (index in ltxLoras.indices) {
+                        ltxLoras.removeAt(index)
+                    }
+                }
             )
         }
 
@@ -9575,7 +9665,24 @@ fun EddieVideoGeneratorView(
                     heygenExpression,
                     heygenCaption,
                     heygenMotionExpressiveness,
-                    heygenPromptEnhancement
+                    heygenPromptEnhancement,
+                    ltxFps,
+                    ltxCameraMotion,
+                    ltxNumFrames,
+                    if (isLtx && uiState.selectedVideoModel.lowercase().trim().endsWith("/lora") && ltxLoras.any { it.path.isNotBlank() }) {
+                        val array = org.json.JSONArray()
+                        ltxLoras.filter { it.path.isNotBlank() }.take(3).forEach { lora ->
+                            val obj = org.json.JSONObject().apply {
+                                put("path", lora.path.trim())
+                                put("scale", lora.scale.toDouble())
+                                put("transformer", lora.transformer)
+                            }
+                            array.put(obj)
+                        }
+                        array.toString()
+                    } else {
+                        null
+                    }
                 )
             },
             enabled = isFormValid && !uiState.videoGenIsLoading,
@@ -13686,11 +13793,29 @@ fun getLumaVideoCostHint(
     isKlingO1: Boolean = false,
     isKlingO1StandardReference: Boolean = false,
     isMinimaxH3: Boolean = false,
-    isMinimaxH3Lora: Boolean = false
+    isMinimaxH3Lora: Boolean = false,
+    isLtx: Boolean = false
 ): String {
     return when {
+        isLtx || uiState.selectedVideoProvider == "LTX" -> {
+            val mLower = uiState.selectedVideoModel.lowercase().trim()
+            when {
+                mLower.contains("ltx-2.5/text-to-video/pro") ->
+                    "LTX 2.5 Pro costs 60 credit/s at 720p (6s: 360 Cr) and 85 credit/s at 1080p (6s: 510 Cr). Supports 6s, 8s, or 10s duration and 24/25/50 FPS."
+                mLower.contains("ltx-2.5/text-to-video/fast") ->
+                    "LTX 2.5 Fast costs 45 credit/s at 720p, 65 credit/s at 1080p, 95 credit/s at 1440p, and 150 credit/s at 4K (6–10s across all resolutions; 12–20s at 720p/1080p)."
+                mLower.contains("ltx-2.3-quality") ->
+                    "Billed by output megapixels (~1.20 credit per output megapixel across width × height × fps × duration), supporting 720p–4K and 6–20s."
+                mLower.contains("ltx-2.3-22b/distilled/text-to-video/lora") ->
+                    "Billed by output megapixels (~0.70 credit per output megapixel across video_size × num_frames) with custom LoRA weights (max 3)."
+                mLower.contains("ltx-2.3-22b/distilled") ->
+                    "Billed by output megapixels (~0.60 credit per output megapixel across video_size × num_frames)."
+                else ->
+                    "Billed by output megapixels (~0.90 credit per output megapixel across video_size × num_frames) with custom LoRA weights (max 3)."
+            }
+        }
         uiState.selectedVideoProvider == "Heygen" && uiState.selectedVideoModel.lowercase().contains("heygen-video") ->
-            "HeyGen Video costs 10 credit/sec at 480p, 15 credit/sec at 768p, 30 credit/sec at 1080p, and 45 credit/sec at 2K (5–15s)."
+            "Video costs 10 credit per second at 480p, 15 credit per second at 768p, and 25 credit per second at 1080p and 2K."
         isMinimaxH3Lora -> "Video costs 25 credit per second at 480p, 30 credit per second at 768p, 50 credit per second at 2K and 60 credit per second at 4K."
         isMinimaxH3 -> "Video costs 20 credit per second at 480p, 25 credit per second at 768p, 40 credit per second at 2K and 50 credit per second at 4K."
         isKlingO1StandardReference -> "Your request will cost 30 credit / second."
@@ -13719,9 +13844,9 @@ fun getLumaVideoCostHint(
         isLumaRayVideo -> "For 5s video your request will cost 150 credit for 540p, 275 credit for 720p and 525 credit for 1080p. For 10s, 275 credit at 540p, 525 credit at 720p and 1100 credit at 1080p. For 275 credit you can run this model approximately 2 times (540p/5s)"
         isGrokImagineVideo -> when {
             uiState.selectedVideoModel.lowercase().contains("v1.5/reference-to-video") ->
-                "Grok Imagine 1.5 Reference-to-Video costs 30 credit/sec at 480p and 50 credit/sec at 720p (1–10s, up to 7 reference images)."
+                "Priced per second of output video, by resolution: 480p at 30 credit/sec, 720p at 45 credit/sec. A 5-second 480p clip costs 120 credit; 720p costs 200 credit. Cost scales linearly with duration. Each reference image adds 5 credit (1–7 supported). A reference audio clip, if provided, is included."
             uiState.selectedVideoModel.lowercase().contains("reference-to-video") ->
-                "Grok Imagine Reference-to-Video costs 85 credit for 6s at 480p (20 credit/sec), or 25 credit/sec at 720p (1–10s, up to 7 reference images)."
+                "A 6s 480p video will cost 85 credit (20 credit per second of 480p video + 5 credit for image input). At an output resolution of 480p, every second costs 20 credit, and at 720p, every second costs 25 credit."
             else ->
                 "For 6s 480p video your request will cost 85 credit. At an output resolution of 480p every second costs 20 credit, 720p costs 25 credit, and 1080p costs 35 credit."
         }
@@ -13890,8 +14015,8 @@ internal fun resolveVideoModelDescription(
             "klingimage" -> "High-fidelity Kling v1.6 image animation engine, generating natural, fluid motion from static visual references."
             "xai/grok-imagine-video/image-to-video" -> "xAI's advanced Grok Imagine video generator on Fal.AI, bringing images to life with superb texture detail and camera panning."
             "xai/grok-imagine-video/v1.5/image-to-video" -> "Generate videos from images with audio using xAI's Grok Imagine 1.5 Video model."
-            "xai/grok-imagine-video/v1.5/reference-to-video" -> "Grok Imagine 1.5 Reference-to-Video: Combine 1–7 reference images (<IMAGE_0>..<IMAGE_6>) with native audio at 480p/720p and customizable aspect ratios."
-            "xai/grok-imagine-video/reference-to-video" -> "Grok Imagine Reference-to-Video: Guide video generation and native audio using 1–7 reference images (<IMAGE_0>..<IMAGE_6>) at 480p/720p."
+            "xai/grok-imagine-video/v1.5/reference-to-video" -> "Grok Imagine 1.5 Reference-to-Video: Combine 1–7 reference images (<IMAGE_0>..<IMAGE_6>, +5 credit/image) with included reference audio at 480p (30 credit/s; 5s: 120 credit) or 720p (45 credit/s; 5s: 200 credit)."
+            "xai/grok-imagine-video/reference-to-video" -> "Grok Imagine Reference-to-Video: Guide video generation and native audio using 1–7 reference images (<IMAGE_0>..<IMAGE_6>) at 480p (20 credit/s; 6s: 85 credit) or 720p (25 credit/s)."
             "xai/grok-imagine-video/text-to-video" -> "Generate videos with audio from text using Grok Imagine Video"
             "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
             "fal-ai/kling-video/v2.5-turbo/pro/text-to-video",
@@ -13965,10 +14090,19 @@ internal fun resolveVideoModelDescription(
             else -> "Cinematic AI video generator by PixVerse, running on serverless Fal.ai backend infrastructure."
         }
         "Heygen" -> when {
-            mLower.contains("avatar-6/turbo") -> "HeyGen Avatar 6 Turbo: High-speed talking avatar from a portrait photo and speech audio (1080p at 25 credit/s or 2K at 45 credit/s), with optional motion prompt and expressiveness controls."
-            mLower.contains("avatar-6") -> "HeyGen Avatar 6: Expressive flagship talking avatar from a portrait photo and speech audio (1080p at 50 credit/s or 2K at 75 credit/s), with facial/gesture control and safety checker."
-            mLower.contains("heygen-video") -> "HeyGen Video: Animate any starting frame image into a 5–15s video at 480p–2K (10–45 credit/s) with configurable prompt enhancement and seed."
-            else -> "HeyGen Avatar 4: Realistic talking avatar from a portrait image with built-in TTS script & voice selection or custom audio override, talking style, expression, auto captions, and 360p–1080p output (50 credit/s)."
+            mLower.contains("avatar-6/turbo") -> "HeyGen Avatar 6 Turbo: High-speed talking avatar from a portrait photo and speech audio (20 credit/s at 1080p, 30 credit/s at 2K; 10s costs 150 credit at 1080p or 240 credit at 2K), with optional motion prompt and expressiveness controls."
+            mLower.contains("avatar-6") -> "HeyGen Avatar 6: Expressive flagship talking avatar from a portrait photo and speech audio (35 credit/s at 1080p, 45 credit/s at 2K; 10s costs 275 credit at 1080p or 380 credit at 2K), with facial/gesture control and safety checker."
+            mLower.contains("heygen-video") -> "HeyGen Video: Animate any starting frame image into a 5–15s video at 480p–2K (10 credit/s at 480p, 15 credit/s at 768p, 25 credit/s at 1080p & 2K) with configurable prompt enhancement and seed."
+            else -> "HeyGen Avatar 4: Realistic talking avatar from a portrait image with built-in TTS script & voice selection or custom audio override, talking style, expression, auto captions, and 360p–1080p output (35 credit/s)."
+        }
+        "LTX" -> when {
+            mLower.contains("ltx-2.5/text-to-video/pro") -> "LTX 2.5 Pro: Lightricks' flagship text-to-video model generating 720p/1080p clips (6s/8s/10s) with synchronized audio, 24/25/50 FPS, and camera motion presets."
+            mLower.contains("ltx-2.5/text-to-video/fast") -> "LTX 2.5 Fast: High-speed Lightricks text-to-video up to 4K resolution, 6–20s duration (720p/1080p), synchronized audio, 24/25/48/50 FPS, and camera motion presets."
+            mLower.contains("ltx-2.3-quality/text-to-video/lora") -> "LTX 2.3 LoRA: Quality-tuned LTX 2.3 text-to-video supporting 720p–4K resolution, 6–20s duration, synchronized audio, seed, safety checker, and up to 3 custom LoRA adapters."
+            mLower.contains("ltx-2.3-quality/text-to-video") -> "LTX 2.3: High-quality LTX 2.3 text-to-video generating 720p–4K clips (6–20s) with synchronized audio, configurable FPS, seed, and safety checker."
+            mLower.contains("ltx-2.3-22b/distilled/text-to-video/lora") -> "LTX 2.3 22B Distilled LoRA: Fast distilled 22B text-to-video with custom video_size presets, num_frames, FPS, audio, seed, safety checker, and up to 3 custom LoRA adapters."
+            mLower.contains("ltx-2.3-22b/distilled/text-to-video") -> "LTX 2.3 22B Distilled: Ultra-fast distilled 22B text-to-video with custom video_size presets, num_frames, FPS, synchronized audio, seed, and safety checker."
+            else -> "LTX 2.3 22B LoRA: Full 22B LTX 2.3 text-to-video with custom video_size presets, num_frames, FPS, synchronized audio, seed, safety checker, and up to 3 custom LoRA adapters."
         }
         else -> null
     }

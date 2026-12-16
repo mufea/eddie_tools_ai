@@ -70,6 +70,22 @@ internal fun computeVideoAspectRatios(
         } else {
             emptyList()
         }
+    } else if (selectedVideoProvider == "LTX" || modelLower.contains("ltx-2.5") || modelLower.contains("ltx-2.3")) {
+        if (modelLower.contains("ltx-2.3-22b")) {
+            listOf(
+                "landscape_16_9" to false to "Landscape 16:9 (1280×720)",
+                "portrait_16_9" to false to "Portrait 9:16 (720×1280)",
+                "landscape_4_3" to false to "Classic 4:3 (1024×768)",
+                "portrait_4_3" to false to "Portrait 3:4 (768×1024)",
+                "square_hd" to false to "Square HD (1024×1024)",
+                "square" to false to "Square (512×512)"
+            )
+        } else {
+            listOf(
+                "16:9" to false to "Landscape (16:9)",
+                "9:16" to false to "Vertical / Shorts (9:16)"
+            )
+        }
     } else if (isAlibabaVideo && modelLower.contains("wan-3.0")) {
         listOf(
             "adaptive" to false to "Adaptive (Auto)",
@@ -271,25 +287,46 @@ internal fun computeVideoResolutions(
         val mLower = selectedVideoModel.lowercase().trim()
         when {
             mLower.contains("avatar-6/turbo") -> listOf(
-                "1080p" to false to "Full HD · 25 Credit/sec",
-                "2k" to true to "Ultra 2K · 45 Credit/sec"
+                "1080p" to false to "Full HD · 20 Credit/sec (10s: 150 Cr)",
+                "2k" to true to "Ultra 2K · 30 Credit/sec (10s: 240 Cr)"
             )
             mLower.contains("avatar-6") -> listOf(
-                "1080p" to false to "Full HD · 50 Credit/sec",
-                "2k" to true to "Ultra 2K · 75 Credit/sec"
+                "1080p" to false to "Full HD · 35 Credit/sec (10s: 275 Cr)",
+                "2k" to true to "Ultra 2K · 45 Credit/sec (10s: 380 Cr)"
             )
             mLower.contains("heygen-video") -> listOf(
                 "480p" to false to "Standard SD · 10 Credit/sec",
                 "768p" to false to "Balanced HD · 15 Credit/sec",
-                "1080p" to true to "Full HD · 30 Credit/sec",
-                "2k" to true to "Ultra 2K · 45 Credit/sec"
+                "1080p" to true to "Full HD · 25 Credit/sec",
+                "2k" to true to "Ultra 2K · 25 Credit/sec"
             )
             else -> listOf(
-                "360p" to false to "Low SD · 50 Credit/sec",
-                "480p" to false to "Standard SD · 50 Credit/sec",
-                "540p" to false to "Balanced SD · 50 Credit/sec",
-                "720p" to false to "High HD · 50 Credit/sec",
-                "1080p" to true to "Full HD Pro · 50 Credit/sec"
+                "360p" to false to "Low SD · 35 Credit/sec",
+                "480p" to false to "Standard SD · 35 Credit/sec",
+                "540p" to false to "Balanced SD · 35 Credit/sec",
+                "720p" to false to "High HD · 35 Credit/sec",
+                "1080p" to true to "Full HD Pro · 35 Credit/sec"
+            )
+        }
+    } else if (selectedVideoProvider == "LTX" || selectedVideoModel.lowercase().trim().contains("ltx-2.5") || selectedVideoModel.lowercase().trim().contains("ltx-2.3")) {
+        val mLower = selectedVideoModel.lowercase().trim()
+        when {
+            mLower.contains("ltx-2.3-22b") -> emptyList()
+            mLower.contains("ltx-2.5/text-to-video/pro") -> listOf(
+                "720p" to false to "High HD · 60 Credit/sec",
+                "1080p" to false to "Full HD · 85 Credit/sec"
+            )
+            mLower.contains("ltx-2.5/text-to-video/fast") -> listOf(
+                "720p" to false to "High HD · 45 Credit/sec",
+                "1080p" to false to "Full HD · 65 Credit/sec",
+                "1440p" to true to "Quad HD · 95 Credit/sec",
+                "4k" to true to "Ultra HD 4K · 150 Credit/sec"
+            )
+            else -> listOf(
+                "720p" to false to "High HD · ~28 Credit/sec (@25fps)",
+                "1080p" to false to "Full HD · ~62 Credit/sec (@25fps)",
+                "1440p" to true to "Quad HD · ~111 Credit/sec (@25fps)",
+                "4k" to true to "Ultra HD 4K · ~250 Credit/sec (@25fps)"
             )
         }
     } else if (isAlibabaVideo && selectedVideoModel.lowercase().trim().contains("wan-3.0")) {
@@ -326,13 +363,13 @@ internal fun computeVideoResolutions(
         val isGrokRefToVideo = mLower.contains("reference-to-video")
         if (isGrokRefToVideo && mLower.contains("v1.5")) {
             listOf(
-                "480p" to false to "Standard Balance · 30 Credit/sec",
-                "720p" to false to "High HD · 50 Credit/sec"
+                "480p" to false to "Standard Balance · 30 Credit/sec (5s: 120 Cr)",
+                "720p" to false to "High HD · 45 Credit/sec (5s: 200 Cr)"
             )
         } else if (isGrokRefToVideo) {
             listOf(
-                "480p" to false to "Standard Balance",
-                "720p" to false to "High HD"
+                "480p" to false to "Standard Balance · 20 Credit/sec (6s: 85 Cr)",
+                "720p" to false to "High HD · 25 Credit/sec"
             )
         } else if (mLower.contains("v1.5")) {
             listOf(
@@ -497,17 +534,77 @@ internal fun computeVideoDurations(
     isSeedance20Us: Boolean,
     seedanceDraft: Boolean,
     isMinimaxH3: Boolean,
-    isMinimaxH3Lora: Boolean
+    isMinimaxH3Lora: Boolean,
+    xaiReferenceImageCount: Int = 0,
+    ltxAspectRatio: String = "16:9",
+    ltxFps: Int = 25,
+    ltxNumFrames: Int = 121
 ): List<Pair<Pair<String, Boolean>, String>> {
     val mLowerDur = selectedVideoModel.lowercase().trim()
     return if (selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/image-to-video" || selectedVideoModel == "fal-ai/minimax/hailuo-2.3/pro/text-to-video" || isKlingAvatarV2 || (selectedVideoProvider == "Heygen" && (mLowerDur.contains("avatar-6") || mLowerDur.contains("avatar4")))) {
         emptyList()
+    } else if (selectedVideoProvider == "LTX" || mLowerDur.contains("ltx-2.5") || mLowerDur.contains("ltx-2.3")) {
+        when {
+            mLowerDur.contains("ltx-2.3-22b") -> {
+                val approxSec = kotlin.math.round(ltxNumFrames.toDouble() / ltxFps.coerceAtLeast(1)).toInt().coerceAtLeast(1)
+                val cost = computeLtxVideoCreditCost(
+                    model = selectedVideoModel,
+                    resolution = selectedResolution,
+                    aspectRatio = ltxAspectRatio,
+                    seconds = approxSec,
+                    fps = ltxFps,
+                    numFrames = ltxNumFrames
+                )
+                listOf("~${approxSec}s ($ltxNumFrames frames)" to false to "$cost Credit")
+            }
+            mLowerDur.contains("ltx-2.5/text-to-video/pro") -> {
+                listOf(6, 8, 10).map { sec ->
+                    val cost = computeLtxVideoCreditCost(
+                        model = selectedVideoModel,
+                        resolution = selectedResolution,
+                        aspectRatio = ltxAspectRatio,
+                        seconds = sec,
+                        fps = ltxFps,
+                        numFrames = ltxNumFrames
+                    )
+                    "${sec}s" to false to "$cost Credit"
+                }
+            }
+            mLowerDur.contains("ltx-2.5/text-to-video/fast") -> {
+                val resLower = selectedResolution.lowercase().trim()
+                val maxDur = if (resLower == "1440p" || resLower == "4k" || resLower == "2160p") 10 else 20
+                (6..maxDur).map { sec ->
+                    val cost = computeLtxVideoCreditCost(
+                        model = selectedVideoModel,
+                        resolution = selectedResolution,
+                        aspectRatio = ltxAspectRatio,
+                        seconds = sec,
+                        fps = ltxFps,
+                        numFrames = ltxNumFrames
+                    )
+                    "${sec}s" to (sec > 10) to "$cost Credit"
+                }
+            }
+            else -> {
+                // fal-ai/ltx-2.3-quality/text-to-video and /lora
+                (6..20).map { sec ->
+                    val cost = computeLtxVideoCreditCost(
+                        model = selectedVideoModel,
+                        resolution = selectedResolution,
+                        aspectRatio = ltxAspectRatio,
+                        seconds = sec,
+                        fps = ltxFps,
+                        numFrames = ltxNumFrames
+                    )
+                    "${sec}s" to (sec > 10) to "$cost Credit"
+                }
+            }
+        }
     } else if (selectedVideoProvider == "Heygen" && mLowerDur.contains("heygen-video")) {
         val rate = when (selectedResolution.lowercase().trim()) {
             "480p" -> 10
             "768p" -> 15
-            "1080p" -> 30
-            "2k" -> 45
+            "1080p", "2k" -> 25
             else -> 15
         }
         (5..15).map { sec -> "${sec}s" to (sec > 5) to "${sec * rate} Credit" }
@@ -651,11 +748,17 @@ internal fun computeVideoDurations(
         val isGrokV15Ref = mLower.contains("v1.5/reference-to-video")
         val isGrokRef = mLower.contains("reference-to-video")
         val range = if (isGrokRef) (1..10) else (4..12)
+        val refExtra = if (isGrokV15Ref) xaiReferenceImageCount.coerceIn(0, 7) * 5 else 0
         range.map { sec ->
             val cost = if (isGrokV15Ref) {
-                if (selectedResolution.lowercase().contains("480p")) sec * 30 else sec * 50
+                val baseCost = if (selectedResolution.lowercase().contains("480p")) {
+                    if (sec == 5) 120 else sec * 30
+                } else {
+                    if (sec == 5) 200 else sec * 45
+                }
+                baseCost + refExtra
             } else {
-                if (selectedResolution == "480p") {
+                if (selectedResolution.lowercase().contains("480p")) {
                     if (sec == 6) 85 else sec * 20
                 } else {
                     sec * 25
@@ -873,3 +976,61 @@ internal fun computeVideoDurations(
         )
     }
 }
+
+internal fun computeLtxVideoCreditCost(
+    model: String,
+    resolution: String,
+    aspectRatio: String,
+    seconds: Int,
+    fps: Int,
+    numFrames: Int
+): Int {
+    val mLower = model.lowercase().trim()
+    val resLower = resolution.lowercase().trim()
+    return when {
+        mLower.contains("ltx-2.5/text-to-video/pro") -> {
+            val rate = if (resLower == "1080p") 85 else 60
+            seconds.coerceAtLeast(1) * rate
+        }
+        mLower.contains("ltx-2.5/text-to-video/fast") -> {
+            val rate = when (resLower) {
+                "720p" -> 45
+                "1080p" -> 65
+                "1440p" -> 95
+                "4k", "2160p" -> 150
+                else -> 65
+            }
+            seconds.coerceAtLeast(1) * rate
+        }
+        mLower.contains("ltx-2.3-22b") -> {
+            val (w, h) = when (aspectRatio.lowercase().trim()) {
+                "portrait_16_9", "9:16" -> 720 to 1280
+                "landscape_4_3", "4:3" -> 1024 to 768
+                "portrait_4_3", "3:4" -> 768 to 1024
+                "square_hd", "1:1" -> 1024 to 1024
+                "square" -> 512 to 512
+                else -> 1280 to 720
+            }
+            val mp = kotlin.math.ceil((w.toDouble() * h.toDouble() * numFrames.coerceAtLeast(1).toDouble()) / 1_000_000.0)
+            val creditsPerMp = when {
+                mLower.contains("distilled") && mLower.endsWith("/lora") -> 0.7025 // $0.001405/MP
+                mLower.contains("distilled") -> 0.6025 // $0.001205/MP
+                else -> 0.9025 // $0.001805/MP for ltx-2.3-22b/text-to-video/lora
+            }
+            kotlin.math.round(mp * creditsPerMp).toInt().coerceAtLeast(1)
+        }
+        else -> {
+            // fal-ai/ltx-2.3-quality/text-to-video and /lora ($0.0024075/MP => 1.20375 Credit/MP)
+            val (w, h) = when (resLower) {
+                "1080p" -> 1920 to 1080
+                "1440p" -> 2560 to 1440
+                "4k", "2160p" -> 3840 to 2160
+                else -> 1280 to 720
+            }
+            val frames = seconds.coerceAtLeast(1) * fps.coerceAtLeast(1)
+            val mp = kotlin.math.ceil((w.toDouble() * h.toDouble() * frames.toDouble()) / 1_000_000.0)
+            kotlin.math.round(mp * 1.20375).toInt().coerceAtLeast(1)
+        }
+    }
+}
+
