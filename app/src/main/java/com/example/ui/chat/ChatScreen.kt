@@ -551,7 +551,6 @@ fun ChatScreen(
                 },
                 onOpenThemeDialog = { showThemeDialog = true },
                 onOpenLanguageDialog = { showLanguageDialog = true },
-                onOpenAgenticGuide = { showAgenticGuideDialog = true },
                 onOpenHelp = { showHelpDialog = true },
                 onOpenAuth = { showAuthDialog = true },
                 onSignOut = onSignOut,
@@ -618,8 +617,6 @@ fun ChatScreen(
                 ) {
                     if (uiState.messages.isEmpty()) {
                         ChatGptEmptyState(
-                            showAgenticTooltip = uiState.showAgenticTooltip && inputText.isEmpty() && !isKeyboardVisible,
-                            onDismissTooltip = { viewModel.dismissAgenticTooltip() },
                             isQuickCardsExpanded = isQuickCardsExpanded,
                             onToggleQuickCards = { isQuickCardsExpanded = !isQuickCardsExpanded },
                             onCollapseQuickCards = {
@@ -641,10 +638,6 @@ fun ChatScreen(
                             },
                             onCodeAndSolveClick = {
                                 inputText = "Help me debug or solve: "
-                                isQuickCardsExpanded = false
-                            },
-                            onSelectPreset = { presetText ->
-                                inputText = presetText
                                 isQuickCardsExpanded = false
                             },
                             onOpenTemplatesClick = {
@@ -1905,25 +1898,6 @@ fun ChatScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-                    // Agentic Capabilities Section
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Agentic Capabilities:",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "• Auto Web Search: Automatically searches real-time web results when queries involve news, weather, stocks, or search keywords.\n" +
-                                   "• Smart Long-Term Memory: Extracts and remembers your preferences automatically across conversations (manage anytime via Memory in the sidebar).\n" +
-                                   "• Action Automation (Email & WhatsApp): Detects email or WhatsApp drafting requests and surfaces quick one-tap send/draft actions.\n" +
-                                   "• Inline Commands & Attachments: Use /draw <prompt> to generate images inline, or tap + for Camera, Gallery, and Files.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
                     // Data & Privacy Section
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -1944,16 +1918,6 @@ fun ChatScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                     )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showHelpDialog = false
-                        showAgenticGuideDialog = true
-                    }
-                ) {
-                    Text(strings.agenticGuide)
                 }
             },
             confirmButton = {
@@ -3088,171 +3052,6 @@ fun TypingIndicator(uiState: ChatUiState) {
                         modifier = Modifier.graphicsLayer(alpha = cursorAlpha)
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun AgenticTooltipBanner(
-    onDismiss: () -> Unit,
-    onSelectPreset: (String) -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-        ),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = "Agentic Chat Features",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(24.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = "Eddie is equipped with intelligent agents (Action-to-API) that automatically detect your prompt context to draw draft emails or share directly to WhatsApp without manual copying!",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = "Tap any sample prompt template below to see it in action instantly:",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Preset prompts vertical layout (disabled horizontal scroll)
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                // Draft Email Chip
-                AssistChip(
-                    onClick = {
-                        onSelectPreset("Please write an email to the manager explaining my team updates")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Email,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = {
-                        Text("Draft Email Action")
-                    },
-                    colors = AssistChipDefaults.assistChipColors(
-                        labelColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-
-                // WhatsApp Sharing Chip
-                AssistChip(
-                    onClick = {
-                        onSelectPreset("Send a whatsapp message with birthday greetings to grandpa")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = {
-                        Text("WhatsApp Share")
-                    },
-                    colors = AssistChipDefaults.assistChipColors(
-                        labelColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-
-                // Creative Concept Prompt (one more prompt added)
-                AssistChip(
-                    onClick = {
-                        onSelectPreset("Create a detailed prompt for a beautiful fantasy hidden valley waterfall")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = {
-                        Text("Creative Image Concept Prompt")
-                    },
-                    colors = AssistChipDefaults.assistChipColors(
-                        labelColor = MaterialTheme.colorScheme.secondary
-                    )
-                )
-
-                // Customize Prompt Option / Learn Automation in bottom
-                AssistChip(
-                    onClick = {
-                        onSelectPreset("What tasks can you automatically automate or draft?")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Build,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = {
-                        Text("Learn Automation")
-                    },
-                    colors = AssistChipDefaults.assistChipColors(
-                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                )
             }
         }
     }

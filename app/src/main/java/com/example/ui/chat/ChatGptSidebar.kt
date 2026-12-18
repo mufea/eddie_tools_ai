@@ -79,7 +79,6 @@ fun ChatGptSidebar(
     onCancelSubscription: () -> Unit,
     onOpenThemeDialog: () -> Unit,
     onOpenLanguageDialog: () -> Unit = {},
-    onOpenAgenticGuide: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAuth: () -> Unit,
     onSignOut: () -> Unit,
@@ -936,12 +935,6 @@ fun ChatGptSidebar(
                             }
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text(strings.agenticGuide) },
-                        onClick = {
-                            dismissAccountMenuThen { onOpenAgenticGuide() }
-                        }
-                    )
                     DropdownMenuItem(
                         text = { Text(strings.helpAndInfo) },
                         onClick = {

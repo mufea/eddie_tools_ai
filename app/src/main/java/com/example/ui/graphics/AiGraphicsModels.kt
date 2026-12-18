@@ -496,6 +496,90 @@ enum class AiExpandModel(
     )
 }
 
+enum class AiSubjectPromptMode { NONE, OPTIONAL, REQUIRED }
+
+enum class AiSubjectSelectModel(
+    val endpoint: String,
+    val displayName: String,
+    val badge: String,
+    val description: String,
+    val promptMode: AiSubjectPromptMode = AiSubjectPromptMode.NONE,
+    val supportsNegativePrompt: Boolean = false
+) {
+    BIREFNET_LIGHT(
+        endpoint = "fal-ai/birefnet/v2",
+        displayName = "BiRefNet v2",
+        badge = "Default · Light",
+        description = "Fast general-purpose 1-tap subject cutout with foreground edge refinement"
+    ),
+    BIREFNET_PORTRAIT(
+        endpoint = "fal-ai/birefnet/v2",
+        displayName = "BiRefNet Portrait",
+        badge = "Portrait · 2K",
+        description = "Optimized for fine hair strands, facial edges & 2048px portrait masking"
+    ),
+    BIREFNET_HEAVY(
+        endpoint = "fal-ai/birefnet/v2",
+        displayName = "BiRefNet Heavy",
+        badge = "Heavy · 2K",
+        description = "High-accuracy dichotomous segmentation for complex scenes up to 2048px"
+    ),
+    SAM2(
+        endpoint = "fal-ai/sam2/image",
+        displayName = "SAM 2",
+        badge = "1-Tap · Zero-Shot",
+        description = "Meta Segment Anything 2 zero-shot foreground object segmentation"
+    ),
+    BEN_V2(
+        endpoint = "fal-ai/ben/v2/image",
+        displayName = "BEN v2",
+        badge = "1-Tap · Fast",
+        description = "High-speed Background Eraser Network v2 with crisp subject borders"
+    ),
+    RMBG3(
+        endpoint = "bria/rmbg-3",
+        displayName = "RMBG 3.0",
+        badge = "Fine Detail",
+        description = "Bria RMBG 3.0 for hair, fur, mesh, blur & optional subject prompt",
+        promptMode = AiSubjectPromptMode.OPTIONAL
+    ),
+    IDEOGRAM(
+        endpoint = "fal-ai/ideogram/remove-background",
+        displayName = "Ideogram",
+        badge = "Precision",
+        description = "Prompt-free fine edge & intricate subject detail preservation"
+    ),
+    SAM3(
+        endpoint = "fal-ai/sam-3/image",
+        displayName = "SAM 3",
+        badge = "Text · Open-Vocab",
+        description = "Meta SAM 3 open-vocabulary segmentation targeting named objects via prompt",
+        promptMode = AiSubjectPromptMode.REQUIRED
+    ),
+    EVF_SAM2(
+        endpoint = "fal-ai/evf-sam",
+        displayName = "EVF-SAM2",
+        badge = "Text · +/- Mask",
+        description = "Vision-language segmentation with positive target & optional negative exclude prompt",
+        promptMode = AiSubjectPromptMode.REQUIRED,
+        supportsNegativePrompt = true
+    ),
+    LANG_SAM(
+        endpoint = "fal-ai/lang-segment-anything",
+        displayName = "Lang-SAM",
+        badge = "Text · Grounded",
+        description = "GroundingDINO + SAM open-vocabulary mask extraction from object description",
+        promptMode = AiSubjectPromptMode.REQUIRED
+    ),
+    BRIA_GUIDED(
+        endpoint = "bria/guided-remove-background",
+        displayName = "Bria Guided",
+        badge = "Text · Commercial",
+        description = "Commercial-safe text-guided cutout isolating the described subject(s)",
+        promptMode = AiSubjectPromptMode.REQUIRED
+    )
+}
+
 data class AiBrushStroke(
     val points: List<Offset>, // Normalized 0f..1f coordinates on image
     val radiusNorm: Float = 0.04f,
@@ -511,6 +595,236 @@ data class DetectedPrivacyBox(
     val ymax: Float,
     val xmax: Float
 )
+
+enum class AiPrivacyModel(
+    val endpointOrId: String,
+    val displayName: String,
+    val badge: String,
+    val description: String,
+    val isContourMask: Boolean = false
+) {
+    GEMINI_VISION(
+        endpointOrId = "gemini-4-hydrogen",
+        displayName = "Gemini Vision",
+        badge = "Default · Box",
+        description = "Gemini 4 Hydrogen multimodal vision bounding-box detection for faces & plates"
+    ),
+    GPT_VISION(
+        endpointOrId = "gpt-5-2025-08-07",
+        displayName = "GPT Vision",
+        badge = "LLM · Box",
+        description = "OpenAI GPT-5 Vision bounding-box detection via proxy chat"
+    ),
+    CLAUDE_VISION(
+        endpointOrId = "claude-sonnet-5",
+        displayName = "Claude Vision",
+        badge = "LLM · Box",
+        description = "Anthropic Claude Sonnet 5 Vision bounding-box detection via proxy chat"
+    ),
+    FLORENCE_2(
+        endpointOrId = "fal-ai/florence-2-large/open-vocabulary-object-detection",
+        displayName = "Florence-2 Large",
+        badge = "Fal · Box",
+        description = "Microsoft Florence-2 open-vocabulary detector for dense faces & license plates"
+    ),
+    MOONDREAM_3(
+        endpointOrId = "fal-ai/moondream3-preview/detect",
+        displayName = "Moondream 3",
+        badge = "Fal · Fast Box",
+        description = "Low-latency Moondream 3 VLM object detector for faces & license plates"
+    ),
+    MOONDREAM_2(
+        endpointOrId = "fal-ai/moondream2/object-detection",
+        displayName = "Moondream 2",
+        badge = "Fal · Light Box",
+        description = "Compact Moondream 2 detector for rapid face & license plate localization"
+    ),
+    SAM_3(
+        endpointOrId = "fal-ai/sam-3/image",
+        displayName = "SAM 3 Contour",
+        badge = "Contour Mask",
+        description = "Meta SAM 3 pixel-accurate contour blur tightly shaped around faces & plates",
+        isContourMask = true
+    ),
+    LANG_SAM(
+        endpointOrId = "fal-ai/lang-segment-anything",
+        displayName = "Lang-SAM Contour",
+        badge = "Contour Mask",
+        description = "GroundingDINO + SAM contour mask blur shaped around faces & plates",
+        isContourMask = true
+    ),
+    MLKIT_ON_DEVICE(
+        endpointOrId = "mlkit-face-detection",
+        displayName = "ML Kit On-Device",
+        badge = "Local · Face",
+        description = "100% on-device Google ML Kit face detection (plates fall back to Vision AI)"
+    )
+}
+
+enum class AiSmartCropModel(
+    val endpointOrId: String,
+    val displayName: String,
+    val badge: String,
+    val description: String,
+    val isGenerativeReframe: Boolean = false,
+    val supportsPrompt: Boolean = false
+) {
+    GEMINI_VISION(
+        endpointOrId = "gemini-4-hydrogen",
+        displayName = "Gemini Vision",
+        badge = "Default · Crop",
+        description = "Gemini 4 Hydrogen focal-subject detection with pixel-exact cropping",
+        supportsPrompt = true
+    ),
+    BIREFNET_SALIENCY(
+        endpointOrId = "fal-ai/birefnet/v2",
+        displayName = "BiRefNet Saliency",
+        badge = "Saliency · Crop",
+        description = "BiRefNet v2 foreground mask extraction for tight subject-centered cropping"
+    ),
+    FLORENCE_2(
+        endpointOrId = "fal-ai/florence-2-large/open-vocabulary-object-detection",
+        displayName = "Florence-2 Large",
+        badge = "Fal · Crop",
+        description = "Open-vocabulary detection locating primary or prompt-named subject for crop",
+        supportsPrompt = true
+    ),
+    MOONDREAM_3(
+        endpointOrId = "fal-ai/moondream3-preview/detect",
+        displayName = "Moondream 3",
+        badge = "Fal · Fast Crop",
+        description = "Low-latency VLM object detection for fast subject-centered cropping",
+        supportsPrompt = true
+    ),
+    GPT_VISION(
+        endpointOrId = "gpt-5-2025-08-07",
+        displayName = "GPT Vision",
+        badge = "LLM · Crop",
+        description = "OpenAI GPT-5 Vision focal-subject framing & bounding-box detection",
+        supportsPrompt = true
+    ),
+    CLAUDE_VISION(
+        endpointOrId = "claude-sonnet-5",
+        displayName = "Claude Vision",
+        badge = "LLM · Crop",
+        description = "Anthropic Claude Sonnet 5 Vision focal-subject detection via proxy",
+        supportsPrompt = true
+    ),
+    MLKIT_PORTRAIT(
+        endpointOrId = "mlkit-face-framing",
+        displayName = "ML Kit Portrait",
+        badge = "Local · Free",
+        description = "100% on-device Google ML Kit face detection centering portraits automatically"
+    ),
+    IMAGE_EDITING_REFRAME(
+        endpointOrId = "fal-ai/image-editing/reframe",
+        displayName = "Image Reframe",
+        badge = "AI Reframe",
+        description = "Generative aspect-ratio reframing preserving pose, perspective & composition",
+        isGenerativeReframe = true
+    ),
+    IDEOGRAM_V3_REFRAME(
+        endpointOrId = "fal-ai/ideogram/v3/reframe",
+        displayName = "Ideogram Reframe",
+        badge = "AI Reframe",
+        description = "Ideogram V3 canvas & composition reframing keeping subject & text crisp",
+        isGenerativeReframe = true,
+        supportsPrompt = true
+    ),
+    SMART_RESIZE(
+        endpointOrId = "fal-ai/smart-resize",
+        displayName = "Smart Resize",
+        badge = "AI Recompose",
+        description = "Vision-LLM composition adaptation & smart resizing to exact aspect ratio",
+        isGenerativeReframe = true
+    )
+}
+
+enum class AiEnhanceModel(
+    val endpoint: String,
+    val displayName: String,
+    val badge: String,
+    val description: String,
+    val supportsIntensity: Boolean = true,
+    val supportsPrompt: Boolean = false,
+    val supportsRelightStyle: Boolean = false
+) {
+    CLARITY(
+        endpoint = "fal-ai/clarity-upscaler",
+        displayName = "Clarity Enhancer",
+        badge = "Default · Studio",
+        description = "Balanced exposure, clean denoise & dynamic range preserving original pixels",
+        supportsIntensity = true,
+        supportsPrompt = true
+    ),
+    CODEFORMER(
+        endpoint = "fal-ai/codeformer",
+        displayName = "CodeFormer",
+        badge = "Portrait · Face",
+        description = "Restores blurry eyes, skin texture & facial clarity while keeping identity intact",
+        supportsIntensity = true,
+        supportsPrompt = false
+    ),
+    TOPAZ_IMAGE_ENHANCE(
+        endpoint = "fal-ai/topaz/upscale/image",
+        displayName = "Topaz Enhance",
+        badge = "Denoise · Sharp",
+        description = "Professional Topaz denoise, sharpening & texture recovery without AI artifacts",
+        supportsIntensity = false,
+        supportsPrompt = false
+    ),
+    RECRAFT_CRISP(
+        endpoint = "fal-ai/recraft/upscale/crisp",
+        displayName = "Recraft Crisp",
+        badge = "Crisp · Clean",
+        description = "Sharpens edges, fine textures, product lines & typography cleanly",
+        supportsIntensity = false,
+        supportsPrompt = false
+    ),
+    CREATIVE_ENHANCER(
+        endpoint = "fal-ai/creative-upscaler",
+        displayName = "Creative Enhancer",
+        badge = "Rich Detail",
+        description = "Richer micro-detail & tonal depth enhancement without upscaling dimensions",
+        supportsIntensity = true,
+        supportsPrompt = true
+    ),
+    IMAGE_RELIGHTING(
+        endpoint = "fal-ai/image-apps-v2/relighting",
+        displayName = "Image Relighting",
+        badge = "Relight · Style",
+        description = "Rebalances studio key light, mood & ambient shadows using lighting style presets",
+        supportsIntensity = false,
+        supportsPrompt = false,
+        supportsRelightStyle = true
+    ),
+    ICLIGHT_V2(
+        endpoint = "fal-ai/iclight-v2",
+        displayName = "IC-Light V2",
+        badge = "Relight · Prompt",
+        description = "Prompt-driven studio relighting preserving subject geometry and natural tones",
+        supportsIntensity = true,
+        supportsPrompt = true
+    ),
+    FLUX_KONTEXT_PRO(
+        endpoint = "fal-ai/flux-pro/kontext",
+        displayName = "FLUX Kontext Pro",
+        badge = "Color · Prompt",
+        description = "Instruction-guided exposure, shadow & color grading touch-up keeping identity intact",
+        supportsIntensity = true,
+        supportsPrompt = true
+    )
+}
+
+enum class AiEnhanceRelightStyle(val apiValue: String, val label: String) {
+    NATURAL("natural", "Natural"),
+    STUDIO("studio", "Studio"),
+    GOLDEN_HOUR("golden_hour", "Golden Hour"),
+    SOFT("soft", "Soft Fill"),
+    DRAMATIC("dramatic", "Dramatic"),
+    RIM_LIGHT("rim_light", "Rim Light"),
+    BACKLIGHT("backlight", "Backlight")
+}
 
 data class AiGraphicsParametersState(
     // 1. Background Remove
@@ -549,14 +863,22 @@ data class AiGraphicsParametersState(
     val restoreColorize: Boolean = true,
     val restoreStrength: Float = 0.65f,
 
+    // 7. Smart Subject Selection
+    val subjectSelectModel: AiSubjectSelectModel = AiSubjectSelectModel.BIREFNET_LIGHT,
+    val subjectSelectPrompt: String = "",
+    val subjectSelectNegativePrompt: String = "",
+
     // 8. Face & License Plate Privacy
+    val privacyModel: AiPrivacyModel = AiPrivacyModel.GEMINI_VISION,
     val privacyBlurFaces: Boolean = true,
     val privacyBlurPlates: Boolean = true,
     val privacyBlurStyle: AiPrivacyBlurStyle = AiPrivacyBlurStyle.GAUSSIAN,
     val privacyBlurStrength: Float = 0.75f,
 
     // 9. Smart Crop
+    val smartCropModel: AiSmartCropModel = AiSmartCropModel.GEMINI_VISION,
     val smartCropRatio: AiSmartCropRatio = AiSmartCropRatio.RATIO_1_1,
+    val smartCropPrompt: String = "",
 
     // 10. Selective Adjustment Mask
     val selectiveBrightness: Float = 20f,   // -100..100
@@ -570,7 +892,10 @@ data class AiGraphicsParametersState(
     val bgBlurStrength: Int = 14, // 4..24
 
     // 12. AI Photo Enhancement
-    val enhanceIntensity: AiEnhanceIntensity = AiEnhanceIntensity.MEDIUM
+    val enhanceModel: AiEnhanceModel = AiEnhanceModel.CLARITY,
+    val enhanceIntensity: AiEnhanceIntensity = AiEnhanceIntensity.MEDIUM,
+    val enhancePrompt: String = "",
+    val enhanceRelightStyle: AiEnhanceRelightStyle = AiEnhanceRelightStyle.STUDIO
 )
 
 object AiGraphicsTokenPricing {
@@ -590,11 +915,21 @@ object AiGraphicsTokenPricing {
             AiGraphicsTool.EXPAND -> 9.0
             AiGraphicsTool.RESTORE -> 6.5
             AiGraphicsTool.SUBJECT_SELECT -> 3.5
-            AiGraphicsTool.PRIVACY_DETECT -> 2.0
-            AiGraphicsTool.SMART_CROP -> 2.0
+            AiGraphicsTool.PRIVACY_DETECT -> {
+                if (params.privacyModel == AiPrivacyModel.MLKIT_ON_DEVICE && !params.privacyBlurPlates) 0.0 else 2.0
+            }
+            AiGraphicsTool.SMART_CROP -> when {
+                params.smartCropModel == AiSmartCropModel.MLKIT_PORTRAIT -> 0.0
+                params.smartCropModel.isGenerativeReframe -> 6.0
+                else -> 2.0
+            }
             AiGraphicsTool.SELECTIVE_ADJUST -> if (params.selectiveUseSubjectMask) 3.5 else 0.0
             AiGraphicsTool.BG_BLUR_MASK -> 4.0
-            AiGraphicsTool.ENHANCE -> params.enhanceIntensity.creditCost
+            AiGraphicsTool.ENHANCE -> if (params.enhanceModel.supportsIntensity) {
+                params.enhanceIntensity.creditCost
+            } else {
+                5.0
+            }
         }
     }
 }

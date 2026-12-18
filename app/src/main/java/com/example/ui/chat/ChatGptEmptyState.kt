@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,15 +51,12 @@ import kotlin.math.sin
 
 @Composable
 fun ChatGptEmptyState(
-    showAgenticTooltip: Boolean,
-    onDismissTooltip: () -> Unit,
     isQuickCardsExpanded: Boolean,
     onToggleQuickCards: () -> Unit,
     onCollapseQuickCards: () -> Unit,
     onCreateImageClick: () -> Unit,
     onWriteOrEditClick: () -> Unit,
     onCodeAndSolveClick: () -> Unit,
-    onSelectPreset: (String) -> Unit,
     onOpenTemplatesClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -109,65 +104,6 @@ fun ChatGptEmptyState(
             horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.Bottom
         ) {
-            // Optional compact Agentic Tips card when toggled
-            AnimatedVisibility(
-                visible = showAgenticTooltip,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 14.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = strings.agenticQuickActions,
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            IconButton(
-                                onClick = onDismissTooltip,
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = strings.close,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            SuggestionChip(
-                                onClick = { onSelectPreset("Please write an email to the manager explaining my team updates") },
-                                label = { Text(strings.draftEmail, fontSize = 12.sp) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            SuggestionChip(
-                                onClick = { onSelectPreset("Send a whatsapp message with birthday greetings to grandpa") },
-                                label = { Text(strings.whatsApp, fontSize = 12.sp) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-
             // Expanded 4 quick action capsule pills stacked vertically above the Gear anchor button
             AnimatedVisibility(
                 visible = isQuickCardsExpanded,

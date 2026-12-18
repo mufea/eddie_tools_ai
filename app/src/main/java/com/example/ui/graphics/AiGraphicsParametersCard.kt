@@ -819,10 +819,118 @@ fun AiGraphicsToolParametersCard(
 
                 AiGraphicsTool.SUBJECT_SELECT -> {
                     Text(
+                        text = "Subject Selection Model",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AiSubjectSelectModel.entries.forEach { model ->
+                            FilterChip(
+                                selected = params.subjectSelectModel == model,
+                                onClick = { onParamsChange(params.copy(subjectSelectModel = model)) },
+                                label = {
+                                    Text(
+                                        text = model.displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (params.subjectSelectModel == model) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("ai_gfx_subject_model_${model.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = params.subjectSelectModel.displayName,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = params.subjectSelectModel.badge,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = params.subjectSelectModel.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (params.subjectSelectModel.promptMode != AiSubjectPromptMode.NONE) {
+                        val isRequired = params.subjectSelectModel.promptMode == AiSubjectPromptMode.REQUIRED
+                        OutlinedTextField(
+                            value = params.subjectSelectPrompt,
+                            onValueChange = { onParamsChange(params.copy(subjectSelectPrompt = it)) },
+                            label = {
+                                Text(
+                                    if (isRequired) "Target Subject Prompt (Required)"
+                                    else "Target Subject Prompt (Optional)"
+                                )
+                            },
+                            placeholder = { Text("e.g. blue jacket, person on the left, red car") },
+                            singleLine = false,
+                            maxLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_gfx_subject_prompt_input")
+                        )
+                    }
+
+                    if (params.subjectSelectModel.supportsNegativePrompt) {
+                        OutlinedTextField(
+                            value = params.subjectSelectNegativePrompt,
+                            onValueChange = { onParamsChange(params.copy(subjectSelectNegativePrompt = it)) },
+                            label = { Text("Exclude / Negative Prompt (Optional)") },
+                            placeholder = { Text("e.g. background shadow, handbag") },
+                            singleLine = false,
+                            maxLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_gfx_subject_negative_prompt_input")
+                        )
+                    }
+
+                    Text(
                         text = if (hasCachedSubjectCutout) {
                             "Subject mask cached! You can re-run to refresh or switch directly to Background Blur Mask, Background Replace, or Selective Adjust."
                         } else {
-                            "Automatically isolates your primary subject with one tap and caches the foreground mask for compositing."
+                            "Isolates your selected subject or primary foreground and caches the mask for Selective Adjust, Background Blur, and Scene Swap."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -830,6 +938,78 @@ fun AiGraphicsToolParametersCard(
                 }
 
                 AiGraphicsTool.PRIVACY_DETECT -> {
+                    Text(
+                        text = "Privacy Detection Model",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AiPrivacyModel.entries.forEach { model ->
+                            FilterChip(
+                                selected = params.privacyModel == model,
+                                onClick = { onParamsChange(params.copy(privacyModel = model)) },
+                                label = {
+                                    Text(
+                                        text = model.displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (params.privacyModel == model) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("ai_gfx_privacy_model_${model.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = params.privacyModel.displayName,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = params.privacyModel.badge,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = params.privacyModel.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
                     AiSwitchRow(
                         title = "Detect Human Faces",
                         subtitle = "Locate and anonymize visible faces",
@@ -876,6 +1056,78 @@ fun AiGraphicsToolParametersCard(
 
                 AiGraphicsTool.SMART_CROP -> {
                     Text(
+                        text = "Smart Crop / Reframe Model",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AiSmartCropModel.entries.forEach { model ->
+                            FilterChip(
+                                selected = params.smartCropModel == model,
+                                onClick = { onParamsChange(params.copy(smartCropModel = model)) },
+                                label = {
+                                    Text(
+                                        text = model.displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (params.smartCropModel == model) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("ai_gfx_smart_crop_model_${model.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = params.smartCropModel.displayName,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = params.smartCropModel.badge,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = params.smartCropModel.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Text(
                         text = "Target Aspect Ratio",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
@@ -894,6 +1146,37 @@ fun AiGraphicsToolParametersCard(
                                     .testTag("ai_gfx_smart_crop_${ratio.label.replace(":", "_")}")
                             )
                         }
+                    }
+
+                    if (params.smartCropModel.supportsPrompt) {
+                        OutlinedTextField(
+                            value = params.smartCropPrompt,
+                            onValueChange = { onParamsChange(params.copy(smartCropPrompt = it)) },
+                            label = {
+                                Text(
+                                    if (params.smartCropModel.isGenerativeReframe) {
+                                        "Reframe Context Prompt (Optional)"
+                                    } else {
+                                        "Target Subject Focus Prompt (Optional)"
+                                    }
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    if (params.smartCropModel.isGenerativeReframe) {
+                                        "e.g. keep full subject & expand natural studio lighting"
+                                    } else {
+                                        "e.g. the red car, person on the right, product bottle"
+                                    }
+                                )
+                            },
+                            singleLine = false,
+                            maxLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_gfx_smart_crop_prompt_input")
+                        )
                     }
                 }
 
@@ -980,24 +1263,153 @@ fun AiGraphicsToolParametersCard(
 
                 AiGraphicsTool.ENHANCE -> {
                     Text(
-                        text = "Enhancement Intensity",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                        text = "Enhancement Model",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        AiEnhanceIntensity.entries.forEach { level ->
+                        AiEnhanceModel.entries.forEach { model ->
                             FilterChip(
-                                selected = params.enhanceIntensity == level,
-                                onClick = { onParamsChange(params.copy(enhanceIntensity = level)) },
-                                label = { Text("${level.label} (${level.creditCost.toInt()} Cr)", maxLines = 1) },
+                                selected = params.enhanceModel == model,
+                                onClick = { onParamsChange(params.copy(enhanceModel = model)) },
+                                label = {
+                                    Text(
+                                        text = model.displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (params.enhanceModel == model) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
                                 modifier = Modifier
-                                    .weight(1f)
                                     .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("ai_gfx_enhance_${level.name.lowercase()}")
+                                    .testTag("ai_gfx_enhance_model_${model.name.lowercase()}")
                             )
                         }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = params.enhanceModel.displayName,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = params.enhanceModel.badge,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = params.enhanceModel.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (params.enhanceModel.supportsRelightStyle) {
+                        Text(
+                            text = "Lighting Style",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AiEnhanceRelightStyle.entries.forEach { style ->
+                                FilterChip(
+                                    selected = params.enhanceRelightStyle == style,
+                                    onClick = { onParamsChange(params.copy(enhanceRelightStyle = style)) },
+                                    label = { Text(style.label, maxLines = 1) },
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("ai_gfx_enhance_relight_${style.apiValue}")
+                                )
+                            }
+                        }
+                    }
+
+                    if (params.enhanceModel.supportsIntensity) {
+                        Text(
+                            text = "Enhancement Intensity",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AiEnhanceIntensity.entries.forEach { level ->
+                                FilterChip(
+                                    selected = params.enhanceIntensity == level,
+                                    onClick = { onParamsChange(params.copy(enhanceIntensity = level)) },
+                                    label = { Text("${level.label} (${level.creditCost.toInt()} Cr)", maxLines = 1) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("ai_gfx_enhance_${level.name.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+
+                    if (params.enhanceModel.supportsPrompt) {
+                        OutlinedTextField(
+                            value = params.enhancePrompt,
+                            onValueChange = { onParamsChange(params.copy(enhancePrompt = it)) },
+                            label = {
+                                Text(
+                                    when (params.enhanceModel) {
+                                        AiEnhanceModel.FLUX_KONTEXT_PRO -> "Color & Exposure Instruction (Optional)"
+                                        AiEnhanceModel.ICLIGHT_V2 -> "Studio Relighting Prompt (Optional)"
+                                        else -> "Enhancement Guidance Prompt (Optional)"
+                                    }
+                                )
+                            },
+                            placeholder = {
+                                Text(
+                                    when (params.enhanceModel) {
+                                        AiEnhanceModel.FLUX_KONTEXT_PRO -> "e.g. lift dark shadows, warm golden tone, natural contrast"
+                                        AiEnhanceModel.ICLIGHT_V2 -> "e.g. soft studio key light from the left, warm skin tones"
+                                        else -> "e.g. crisp skin & fabric details, balanced dynamic range"
+                                    }
+                                )
+                            },
+                            singleLine = false,
+                            maxLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_gfx_enhance_prompt_input")
+                        )
                     }
                 }
             }
