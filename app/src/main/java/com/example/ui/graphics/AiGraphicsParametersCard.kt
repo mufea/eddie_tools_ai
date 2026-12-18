@@ -379,6 +379,78 @@ fun AiGraphicsToolParametersCard(
                 }
 
                 AiGraphicsTool.INPAINT -> {
+                    Text(
+                        text = "Object Removal / Inpaint Model",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AiInpaintModel.entries.forEach { model ->
+                            FilterChip(
+                                selected = params.inpaintModel == model,
+                                onClick = { onParamsChange(params.copy(inpaintModel = model)) },
+                                label = {
+                                    Text(
+                                        text = model.displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (params.inpaintModel == model) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("ai_gfx_inpaint_model_${model.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = params.inpaintModel.displayName,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = params.inpaintModel.badge,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = params.inpaintModel.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
                     BrushMaskToolbar(
                         brushSizeLabel = strings.aiGraphicsBrushSize,
                         eraserLabel = strings.aiGraphicsBrushEraser,
@@ -391,18 +463,20 @@ fun AiGraphicsToolParametersCard(
                         onUndoStroke = onUndoBrushStroke,
                         onClearMask = onClearBrushMask
                     )
-                    OutlinedTextField(
-                        value = params.inpaintPrompt,
-                        onValueChange = { onParamsChange(params.copy(inpaintPrompt = it)) },
-                        label = { Text("Fill Guidance (Optional)") },
-                        placeholder = { Text("Leave blank to remove cleanly, or describe replacement") },
-                        singleLine = false,
-                        maxLines = 2,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ai_gfx_inpaint_prompt_input")
-                    )
+                    if (params.inpaintModel.supportsPrompt) {
+                        OutlinedTextField(
+                            value = params.inpaintPrompt,
+                            onValueChange = { onParamsChange(params.copy(inpaintPrompt = it)) },
+                            label = { Text("Fill Guidance (Optional)") },
+                            placeholder = { Text("Leave blank to remove cleanly, or describe replacement") },
+                            singleLine = false,
+                            maxLines = 2,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_gfx_inpaint_prompt_input")
+                        )
+                    }
                 }
 
                 AiGraphicsTool.BG_REPLACE -> {
@@ -436,6 +510,78 @@ fun AiGraphicsToolParametersCard(
 
                     when (params.bgReplaceMode) {
                         AiBgReplaceMode.AI_PROMPT -> {
+                            Text(
+                                text = "Scene Swap Model",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                AiBgReplaceModel.entries.forEach { model ->
+                                    FilterChip(
+                                        selected = params.bgReplaceModel == model,
+                                        onClick = { onParamsChange(params.copy(bgReplaceModel = model)) },
+                                        label = {
+                                            Text(
+                                                text = model.displayName,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                fontWeight = if (params.bgReplaceModel == model) FontWeight.SemiBold else FontWeight.Normal
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("ai_gfx_bg_replace_model_${model.name.lowercase()}")
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = params.bgReplaceModel.displayName,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.secondaryContainer
+                                        ) {
+                                            Text(
+                                                text = params.bgReplaceModel.badge,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontSize = 10.sp
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = params.bgReplaceModel.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
                             OutlinedTextField(
                                 value = params.bgReplacePrompt,
                                 onValueChange = { onParamsChange(params.copy(bgReplacePrompt = it)) },
@@ -513,6 +659,78 @@ fun AiGraphicsToolParametersCard(
 
                 AiGraphicsTool.EXPAND -> {
                     Text(
+                        text = "Outpaint / Expand Model",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AiExpandModel.entries.forEach { model ->
+                            FilterChip(
+                                selected = params.expandModel == model,
+                                onClick = { onParamsChange(params.copy(expandModel = model)) },
+                                label = {
+                                    Text(
+                                        text = model.displayName,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        fontWeight = if (params.expandModel == model) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("ai_gfx_expand_model_${model.name.lowercase()}")
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = params.expandModel.displayName,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = params.expandModel.badge,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontSize = 10.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = params.expandModel.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Text(
                         text = "Expand Directions (Uncrop)",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
@@ -559,17 +777,19 @@ fun AiGraphicsToolParametersCard(
                         }
                     }
 
-                    OutlinedTextField(
-                        value = params.expandPrompt,
-                        onValueChange = { onParamsChange(params.copy(expandPrompt = it)) },
-                        label = { Text("Outpainting Context Prompt (Optional)") },
-                        placeholder = { Text("Natural continuation, matching environment...") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ai_gfx_expand_prompt_input")
-                    )
+                    if (params.expandModel.supportsPrompt) {
+                        OutlinedTextField(
+                            value = params.expandPrompt,
+                            onValueChange = { onParamsChange(params.copy(expandPrompt = it)) },
+                            label = { Text("Outpainting Context Prompt (Optional)") },
+                            placeholder = { Text("Natural continuation, matching environment...") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("ai_gfx_expand_prompt_input")
+                        )
+                    }
                 }
 
                 AiGraphicsTool.RESTORE -> {

@@ -300,6 +300,202 @@ enum class AiUpscaleModel(
     )
 }
 
+enum class AiInpaintModel(
+    val endpoint: String,
+    val displayName: String,
+    val badge: String,
+    val description: String,
+    val supportsPrompt: Boolean = false
+) {
+    FLUX_FILL(
+        endpoint = "fal-ai/flux-pro/v1/fill",
+        displayName = "FLUX.1 Fill",
+        badge = "Default · Inpaint",
+        description = "Generative inpainting & object removal with optional replacement prompt",
+        supportsPrompt = true
+    ),
+    FLUX_GENERAL_INPAINT(
+        endpoint = "fal-ai/flux-general/inpainting",
+        displayName = "FLUX General",
+        badge = "Inpaint",
+        description = "Flexible prompt-driven FLUX inpainting for replacing or filling masked areas",
+        supportsPrompt = true
+    ),
+    FAST_SDXL_INPAINT(
+        endpoint = "fal-ai/fast-sdxl/inpainting",
+        displayName = "Fast SDXL",
+        badge = "Inpaint · Fast",
+        description = "Lightweight, high-speed SDXL inpainting guided by prompt",
+        supportsPrompt = true
+    ),
+    QWEN_IMAGE_EDIT_INPAINT(
+        endpoint = "fal-ai/qwen-image-edit/inpaint",
+        displayName = "Qwen Edit",
+        badge = "Inpaint · Instruction",
+        description = "Precise instruction-following mask editing powered by Qwen Image Edit",
+        supportsPrompt = true
+    ),
+    FLUX_ERASE(
+        endpoint = "fal-ai/flux-pro/v1/erase",
+        displayName = "FLUX.1 Pro Erase",
+        badge = "Erase",
+        description = "High-precision FLUX object eraser cleanly without a prompt",
+        supportsPrompt = false
+    ),
+    OBJECT_REMOVAL_MASK(
+        endpoint = "fal-ai/object-removal/mask",
+        displayName = "Object Removal",
+        badge = "Natural",
+        description = "Removes masked objects along with shadows and reflections naturally",
+        supportsPrompt = false
+    ),
+    FINEGRAIN_ERASER(
+        endpoint = "fal-ai/finegrain-eraser/mask",
+        displayName = "Finegrain Eraser",
+        badge = "Refined",
+        description = "High-precision eraser for objects, lighting artifacts & reflections",
+        supportsPrompt = false
+    ),
+    IDEOGRAM_OBJECT_REMOVAL(
+        endpoint = "fal-ai/ideogram/object-removal",
+        displayName = "Ideogram",
+        badge = "Fast",
+        description = "Fast prompt-free object removal with clean structural healing",
+        supportsPrompt = false
+    ),
+    BRIA_ERASER(
+        endpoint = "fal-ai/bria/eraser",
+        displayName = "Bria Eraser",
+        badge = "Commercial",
+        description = "Commercially safe eraser tailored for product & ad retouching",
+        supportsPrompt = false
+    )
+}
+
+enum class AiBgReplaceModel(
+    val endpoint: String,
+    val displayName: String,
+    val badge: String,
+    val description: String,
+    val isEndToEnd: Boolean
+) {
+    FLUX_CUTOUT(
+        endpoint = "fal-ai/flux/schnell",
+        displayName = "BiRefNet + FLUX",
+        badge = "Default · Cutout",
+        description = "Extracts subject cutout cleanly and composites over a fast FLUX background",
+        isEndToEnd = false
+    ),
+    FLUX_DEV(
+        endpoint = "fal-ai/flux/dev",
+        displayName = "FLUX.1 Dev",
+        badge = "Cutout · Studio",
+        description = "Cutout + FLUX.1 Dev for richer studio lighting & background realism",
+        isEndToEnd = false
+    ),
+    FLUX_PRO_1_1(
+        endpoint = "fal-ai/flux-pro/v1.1",
+        displayName = "FLUX.1.1 Pro",
+        badge = "Cutout · Pro",
+        description = "Cutout + FLUX 1.1 Pro for crisp photorealistic commercial backdrops",
+        isEndToEnd = false
+    ),
+    RECRAFT_V3(
+        endpoint = "fal-ai/recraft/v3/text-to-image",
+        displayName = "Recraft V3",
+        badge = "Cutout · Editorial",
+        description = "Cutout + Recraft V3 tailored for design, product & editorial backdrops",
+        isEndToEnd = false
+    ),
+    ICLIGHT_V2(
+        endpoint = "fal-ai/iclight-v2",
+        displayName = "IC-Light V2",
+        badge = "Relighting",
+        description = "End-to-end scene swap & relighting matching light direction and shadows on the subject",
+        isEndToEnd = true
+    ),
+    IDEOGRAM_V3_REPLACE_BG(
+        endpoint = "fal-ai/ideogram/v3/replace-background",
+        displayName = "Ideogram V3",
+        badge = "Precision",
+        description = "Replaces background cleanly while preserving subject text, logo & fine edge details",
+        isEndToEnd = true
+    ),
+    BRIA_REPLACE_BG(
+        endpoint = "bria/replace-background",
+        displayName = "Bria Replace",
+        badge = "Product · Safe",
+        description = "Product & e-commerce scene swap with realistic shadows and perspective",
+        isEndToEnd = true
+    )
+}
+
+enum class AiExpandModel(
+    val endpoint: String,
+    val displayName: String,
+    val badge: String,
+    val description: String,
+    val usesCanvasMask: Boolean,
+    val supportsPrompt: Boolean
+) {
+    FLUX_FILL(
+        endpoint = "fal-ai/flux-pro/v1/fill",
+        displayName = "FLUX.1 Fill",
+        badge = "Default · Mask",
+        description = "Directional canvas mask outpainting powered by FLUX.1 Pro Fill",
+        usesCanvasMask = true,
+        supportsPrompt = true
+    ),
+    FLUX_2_PRO_OUTPAINT(
+        endpoint = "fal-ai/flux-2-pro/outpaint",
+        displayName = "FLUX.2 Pro Outpaint",
+        badge = "Outpaint",
+        description = "FLUX.2 Pro native border expansion with seamless texture & lighting",
+        usesCanvasMask = false,
+        supportsPrompt = false
+    ),
+    IMAGE_APPS_OUTPAINT(
+        endpoint = "fal-ai/image-apps-v2/outpaint",
+        displayName = "Image Outpaint",
+        badge = "Directional",
+        description = "Directional edge outpainting and frame zoom-out extension",
+        usesCanvasMask = false,
+        supportsPrompt = false
+    ),
+    BRIA_EXPAND(
+        endpoint = "fal-ai/bria/expand",
+        displayName = "Bria Expand",
+        badge = "Commercial",
+        description = "Exact canvas-coordinate outpainting safe for commercial workflows",
+        usesCanvasMask = false,
+        supportsPrompt = true
+    ),
+    IDEOGRAM_V3_REFRAME(
+        endpoint = "fal-ai/ideogram/v3/reframe",
+        displayName = "Ideogram V3 Reframe",
+        badge = "Reframe",
+        description = "Extends & reframes canvas ratio while keeping subject details & text crisp",
+        usesCanvasMask = false,
+        supportsPrompt = true
+    ),
+    FLUX_GENERAL_INPAINT(
+        endpoint = "fal-ai/flux-general/inpainting",
+        displayName = "FLUX General",
+        badge = "Mask · Inpaint",
+        description = "Flexible prompt-guided canvas mask outpainting via FLUX General",
+        usesCanvasMask = true,
+        supportsPrompt = true
+    ),
+    QWEN_IMAGE_EDIT_INPAINT(
+        endpoint = "fal-ai/qwen-image-edit/inpaint",
+        displayName = "Qwen Edit",
+        badge = "Mask · Edit",
+        description = "Instruction-following canvas mask extension via Qwen Image Edit",
+        usesCanvasMask = true,
+        supportsPrompt = true
+    )
+}
+
 data class AiBrushStroke(
     val points: List<Offset>, // Normalized 0f..1f coordinates on image
     val radiusNorm: Float = 0.04f,
@@ -330,14 +526,17 @@ data class AiGraphicsParametersState(
     val upscalePrompt: String = "",
 
     // 3. Object Removal / Inpainting
+    val inpaintModel: AiInpaintModel = AiInpaintModel.FLUX_FILL,
     val inpaintPrompt: String = "",
 
     // 4. Background Replacement
     val bgReplaceMode: AiBgReplaceMode = AiBgReplaceMode.AI_PROMPT,
+    val bgReplaceModel: AiBgReplaceModel = AiBgReplaceModel.FLUX_CUTOUT,
     val bgReplacePrompt: String = "Modern minimalist sunlit studio interior with soft bokeh",
     val bgReplaceColorArgb: Int = AndroidColor.WHITE,
 
     // 5. Generative Expand / Uncrop
+    val expandModel: AiExpandModel = AiExpandModel.FLUX_FILL,
     val expandTop: Boolean = false,
     val expandBottom: Boolean = false,
     val expandLeft: Boolean = true,

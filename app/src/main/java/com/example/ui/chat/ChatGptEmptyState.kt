@@ -194,7 +194,7 @@ fun ChatGptEmptyState(
                 ) {
                     StackedQuickPill(
                         label = strings.createImage,
-                        highlighted = true,
+                        highlighted = false,
                         onClick = onCreateImageClick,
                         modifier = Modifier.testTag("quick_action_create_image"),
                         icon = { tint ->

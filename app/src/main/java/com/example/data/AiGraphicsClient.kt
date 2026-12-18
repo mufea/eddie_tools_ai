@@ -13,11 +13,14 @@ import android.graphics.PorterDuffXfermode
 import android.util.Base64
 import com.example.data.BackendProxyClient.withProxyAuth
 import com.example.ui.graphics.AiBgReplaceMode
+import com.example.ui.graphics.AiBgReplaceModel
 import com.example.ui.graphics.AiBgRemoveModel
 import com.example.ui.graphics.AiBrushStroke
 import com.example.ui.graphics.AiEnhanceIntensity
+import com.example.ui.graphics.AiExpandModel
 import com.example.ui.graphics.AiGraphicsParametersState
 import com.example.ui.graphics.AiGraphicsTool
+import com.example.ui.graphics.AiInpaintModel
 import com.example.ui.graphics.AiPrivacyBlurStyle
 import com.example.ui.graphics.AiUpscaleModel
 import com.example.ui.graphics.DetectedPrivacyBox
@@ -192,8 +195,11 @@ object AiGraphicsClient {
                 require(brushStrokes.any { !it.isEraser }) {
                     "Draw a brush mask over the object you want to remove first."
                 }
-                onProgressLog("> Generating binary inpaint mask & uploading to AI Inpainting cluster...\n")
+                val model = params.inpaintModel
+                onProgressLog("> Generating binary inpaint mask & uploading to ${model.displayName}...\n")
                 val maskBmp = renderBinaryMaskBitmap(boundedSource.width, boundedSource.height, brushStrokes)
+                val sourceDataUri = bitmapToDataUri(boundedSource, usePng = false)
+                val maskDataUri = bitmapToDataUri(maskBmp, usePng = true)
                 val promptText = params.inpaintPrompt.trim().ifBlank {
                     "seamless natural background continuation, clean empty area, photorealistic lighting and texture"
                 }
@@ -203,20 +209,27 @@ object AiGraphicsClient {
                     firebaseToken = firebaseToken,
                     slug = "inpaint",
                     payload = JSONObject().apply {
-                        put("image_url", bitmapToDataUri(boundedSource, usePng = false))
-                        put("mask_url", bitmapToDataUri(maskBmp, usePng = true))
-                        put("prompt", promptText)
+                        put("model", model.endpoint)
+                        put("image_url", sourceDataUri)
+                        put("mask_url", maskDataUri)
+                        if (model.supportsPrompt) {
+                            put("prompt", promptText)
+                        }
                     },
                     onProgressLog = onProgressLog
                 )
                 val outBmp = dedicated ?: run {
                     val falPayload = JSONObject().apply {
                         put("provider", "fal")
-                        put("model", "fal-ai/flux-pro/v1/fill")
-                        put("image_url", bitmapToDataUri(boundedSource, usePng = false))
-                        put("mask_url", bitmapToDataUri(maskBmp, usePng = true))
-                        put("prompt", promptText)
-                        put("output_format", "png")
+                        put("model", model.endpoint)
+                        put("image_url", sourceDataUri)
+                        put("mask_url", maskDataUri)
+                        if (model.supportsPrompt) {
+                            put("prompt", promptText)
+                        }
+                        if (model == AiInpaintModel.FLUX_FILL) {
+                            put("output_format", "png")
+                        }
                     }
                     runFalQueueImageJob(client, rootProxy, firebaseToken, falPayload, onProgressLog)
                 }
@@ -224,120 +237,276 @@ object AiGraphicsClient {
                 val restoredSize = ensureSameAspectOrDimensions(outBmp, boundedSource.width, boundedSource.height)
                 AiGraphicsExecutionResult(
                     resultBitmap = restoredSize,
-                    summaryNote = "Object removed & inpainted seamlessly."
+                    summaryNote = if (model.supportsPrompt && params.inpaintPrompt.isNotBlank()) {
+                        "Masked area updated with ${model.displayName}."
+                    } else {
+                        "Object removed with ${model.displayName} cleanly."
+                    }
                 )
             }
 
             AiGraphicsTool.BG_REPLACE -> {
-                val cutout = cachedSubjectCutout ?: run {
-                    onProgressLog("> Extracting foreground subject cutout...\n")
-                    requestSubjectCutout(
+                val model = params.bgReplaceModel
+                if (params.bgReplaceMode == AiBgReplaceMode.AI_PROMPT && model.isEndToEnd) {
+                    val scenePrompt = params.bgReplacePrompt.trim().ifBlank {
+                        "Clean studio photography backdrop with natural soft lighting"
+                    }
+                    val sourceDataUri = bitmapToDataUri(boundedSource, usePng = boundedSource.hasAlpha())
+                    onProgressLog("> Running end-to-end Scene Swap (${model.displayName})...\n")
+                    val dedicated = tryDedicatedGraphicsEndpoint(
                         client = client,
                         rootProxy = rootProxy,
                         firebaseToken = firebaseToken,
-                        source = boundedSource,
-                        customEndpointSlug = "background-remove",
-                        extraOptions = JSONObject().put("refine_foreground", true),
+                        slug = "background-replace",
+                        payload = JSONObject().apply {
+                            put("model", model.endpoint)
+                            put("image_url", sourceDataUri)
+                            put("prompt", scenePrompt)
+                        },
                         onProgressLog = onProgressLog
                     )
-                }
-                val composited = when (params.bgReplaceMode) {
-                    AiBgReplaceMode.SOLID_COLOR -> {
-                        val bg = Bitmap.createBitmap(cutout.width, cutout.height, Bitmap.Config.ARGB_8888)
-                        val c = Canvas(bg)
-                        c.drawColor(params.bgReplaceColorArgb)
-                        c.drawBitmap(cutout, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                        bg
-                    }
-                    AiBgReplaceMode.BLUR_ORIGINAL -> {
-                        compositeForegroundOverBlurredBackground(
-                            original = boundedSource,
-                            cutout = cutout,
-                            blurStrength = 18
-                        )
-                    }
-                    AiBgReplaceMode.AI_PROMPT -> {
-                        val scenePrompt = params.bgReplacePrompt.trim().ifBlank {
-                            "Clean studio photography backdrop with natural soft lighting"
+                    val outBmp = dedicated ?: run {
+                        val falPayload = JSONObject().apply {
+                            put("provider", "fal")
+                            put("model", model.endpoint)
+                            put("image_url", sourceDataUri)
+                            put("prompt", scenePrompt)
                         }
-                        val dedicated = tryDedicatedGraphicsEndpoint(
+                        runFalQueueImageJob(client, rootProxy, firebaseToken, falPayload, onProgressLog)
+                    }
+                    val restoredSize = ensureSameAspectOrDimensions(outBmp, boundedSource.width, boundedSource.height)
+                    AiGraphicsExecutionResult(
+                        resultBitmap = restoredSize,
+                        subjectCutoutBitmap = cachedSubjectCutout,
+                        summaryNote = "Scene swapped with ${model.displayName} (${restoredSize.width}×${restoredSize.height} px)."
+                    )
+                } else {
+                    val cutout = cachedSubjectCutout ?: run {
+                        onProgressLog("> Extracting foreground subject cutout...\n")
+                        requestSubjectCutout(
                             client = client,
                             rootProxy = rootProxy,
                             firebaseToken = firebaseToken,
-                            slug = "background-replace",
-                            payload = JSONObject().apply {
-                                put("image_url", bitmapToDataUri(boundedSource, usePng = false))
-                                put("prompt", scenePrompt)
-                            },
+                            source = boundedSource,
+                            customEndpointSlug = "background-remove",
+                            extraOptions = JSONObject().put("refine_foreground", true),
                             onProgressLog = onProgressLog
                         )
-                        if (dedicated != null) {
-                            dedicated
-                        } else {
-                            onProgressLog("> Generating AI background scene via proxy...\n")
-                            val bgPayload = JSONObject().apply {
-                                put("provider", "fal")
-                                put("model", "fal-ai/flux/schnell")
-                                put("prompt", "$scenePrompt, high detail photographic background, natural depth of field")
-                                put("image_size", if (cutout.width > cutout.height) "landscape_4_3" else if (cutout.height > cutout.width) "portrait_4_3" else "square_hd")
-                                put("num_inference_steps", 4)
-                                put("num_images", 1)
+                    }
+                    val composited = when (params.bgReplaceMode) {
+                        AiBgReplaceMode.SOLID_COLOR -> {
+                            val bg = Bitmap.createBitmap(cutout.width, cutout.height, Bitmap.Config.ARGB_8888)
+                            val c = Canvas(bg)
+                            c.drawColor(params.bgReplaceColorArgb)
+                            c.drawBitmap(cutout, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                            bg
+                        }
+                        AiBgReplaceMode.BLUR_ORIGINAL -> {
+                            compositeForegroundOverBlurredBackground(
+                                original = boundedSource,
+                                cutout = cutout,
+                                blurStrength = 18
+                            )
+                        }
+                        AiBgReplaceMode.AI_PROMPT -> {
+                            val scenePrompt = params.bgReplacePrompt.trim().ifBlank {
+                                "Clean studio photography backdrop with natural soft lighting"
                             }
-                            val newBgRaw = runFalQueueImageJob(client, rootProxy, firebaseToken, bgPayload, onProgressLog)
-                            val scaledBg = Bitmap.createScaledBitmap(newBgRaw, cutout.width, cutout.height, true)
-                            val out = Bitmap.createBitmap(cutout.width, cutout.height, Bitmap.Config.ARGB_8888)
-                            val canvas = Canvas(out)
-                            canvas.drawBitmap(scaledBg, 0f, 0f, null)
-                            canvas.drawBitmap(cutout, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                            if (scaledBg !== newBgRaw) scaledBg.recycle()
-                            out
+                            val dedicated = tryDedicatedGraphicsEndpoint(
+                                client = client,
+                                rootProxy = rootProxy,
+                                firebaseToken = firebaseToken,
+                                slug = "background-replace",
+                                payload = JSONObject().apply {
+                                    put("model", model.endpoint)
+                                    put("image_url", bitmapToDataUri(boundedSource, usePng = false))
+                                    put("prompt", scenePrompt)
+                                },
+                                onProgressLog = onProgressLog
+                            )
+                            if (dedicated != null) {
+                                dedicated
+                            } else {
+                                onProgressLog("> Generating AI background scene via ${model.displayName}...\n")
+                                val bgPayload = JSONObject().apply {
+                                    put("provider", "fal")
+                                    put("model", model.endpoint)
+                                    put("prompt", "$scenePrompt, high detail photographic background, natural depth of field")
+                                    put("image_size", if (cutout.width > cutout.height) "landscape_4_3" else if (cutout.height > cutout.width) "portrait_4_3" else "square_hd")
+                                    when (model) {
+                                        AiBgReplaceModel.FLUX_CUTOUT -> {
+                                            put("num_inference_steps", 4)
+                                            put("num_images", 1)
+                                        }
+                                        AiBgReplaceModel.FLUX_DEV -> {
+                                            put("num_inference_steps", 28)
+                                            put("num_images", 1)
+                                        }
+                                        AiBgReplaceModel.FLUX_PRO_1_1 -> {
+                                            put("output_format", "jpeg")
+                                        }
+                                        AiBgReplaceModel.RECRAFT_V3 -> {
+                                            put("style", "realistic_image")
+                                        }
+                                        else -> Unit
+                                    }
+                                }
+                                val newBgRaw = runFalQueueImageJob(client, rootProxy, firebaseToken, bgPayload, onProgressLog)
+                                val scaledBg = Bitmap.createScaledBitmap(newBgRaw, cutout.width, cutout.height, true)
+                                val out = Bitmap.createBitmap(cutout.width, cutout.height, Bitmap.Config.ARGB_8888)
+                                val canvas = Canvas(out)
+                                canvas.drawBitmap(scaledBg, 0f, 0f, null)
+                                canvas.drawBitmap(cutout, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                                if (scaledBg !== newBgRaw) scaledBg.recycle()
+                                out
+                            }
                         }
                     }
+                    AiGraphicsExecutionResult(
+                        resultBitmap = composited,
+                        subjectCutoutBitmap = cutout,
+                        summaryNote = if (params.bgReplaceMode == AiBgReplaceMode.AI_PROMPT) {
+                            "Background replaced with ${model.displayName}."
+                        } else {
+                            "Background replaced (${params.bgReplaceMode.label})."
+                        }
+                    )
                 }
-                AiGraphicsExecutionResult(
-                    resultBitmap = composited,
-                    subjectCutoutBitmap = cutout,
-                    summaryNote = "Background replaced (${params.bgReplaceMode.label})."
-                )
             }
 
             AiGraphicsTool.EXPAND -> {
                 require(params.expandTop || params.expandBottom || params.expandLeft || params.expandRight) {
                     "Select at least one direction (Top, Bottom, Left, or Right) to expand."
                 }
-                onProgressLog("> Preparing expanded outpaint canvas & edge mask...\n")
-                val (paddedBmp, outpaintMask) = buildGenerativeExpandCanvasAndMask(boundedSource, params)
+                val model = params.expandModel
+                val ratio = params.expandRatio.coerceIn(0.15f, 0.75f)
                 val expandPrompt = params.expandPrompt.trim().ifBlank {
                     "seamless natural continuation of the scene, matching lighting, perspective, colors, and fine detail"
                 }
-                val dedicated = tryDedicatedGraphicsEndpoint(
-                    client = client,
-                    rootProxy = rootProxy,
-                    firebaseToken = firebaseToken,
-                    slug = "generative-expand",
-                    payload = JSONObject().apply {
-                        put("image_url", bitmapToDataUri(paddedBmp, usePng = false))
-                        put("mask_url", bitmapToDataUri(outpaintMask, usePng = true))
-                        put("prompt", expandPrompt)
-                    },
-                    onProgressLog = onProgressLog
+                val padL = if (params.expandLeft) (boundedSource.width * ratio).roundToInt().coerceAtLeast(16) else 0
+                val padR = if (params.expandRight) (boundedSource.width * ratio).roundToInt().coerceAtLeast(16) else 0
+                val padT = if (params.expandTop) (boundedSource.height * ratio).roundToInt().coerceAtLeast(16) else 0
+                val padB = if (params.expandBottom) (boundedSource.height * ratio).roundToInt().coerceAtLeast(16) else 0
+
+                val outW = (boundedSource.width + padL + padR).coerceAtMost(2048)
+                val outH = (boundedSource.height + padT + padB).coerceAtMost(2048)
+                val scale = min(
+                    outW.toFloat() / (boundedSource.width + padL + padR).toFloat(),
+                    outH.toFloat() / (boundedSource.height + padT + padB).toFloat()
                 )
-                val out = dedicated ?: run {
-                    val falPayload = JSONObject().apply {
-                        put("provider", "fal")
-                        put("model", "fal-ai/flux-pro/v1/fill")
-                        put("image_url", bitmapToDataUri(paddedBmp, usePng = false))
-                        put("mask_url", bitmapToDataUri(outpaintMask, usePng = true))
-                        put("prompt", expandPrompt)
-                        put("output_format", "png")
+                val drawSrcW = max(16, (boundedSource.width * scale).roundToInt())
+                val drawSrcH = max(16, (boundedSource.height * scale).roundToInt())
+                val ox = (padL * scale).roundToInt()
+                val oy = (padT * scale).roundToInt()
+
+                onProgressLog("> Running Outpaint (${model.displayName})...\n")
+                val out = if (model.usesCanvasMask) {
+                    val (paddedBmp, outpaintMask) = buildGenerativeExpandCanvasAndMask(boundedSource, params)
+                    val sourceDataUri = bitmapToDataUri(paddedBmp, usePng = false)
+                    val maskDataUri = bitmapToDataUri(outpaintMask, usePng = true)
+                    val dedicated = tryDedicatedGraphicsEndpoint(
+                        client = client,
+                        rootProxy = rootProxy,
+                        firebaseToken = firebaseToken,
+                        slug = "generative-expand",
+                        payload = JSONObject().apply {
+                            put("model", model.endpoint)
+                            put("image_url", sourceDataUri)
+                            put("mask_url", maskDataUri)
+                            put("prompt", expandPrompt)
+                        },
+                        onProgressLog = onProgressLog
+                    )
+                    val res = dedicated ?: run {
+                        val falPayload = JSONObject().apply {
+                            put("provider", "fal")
+                            put("model", model.endpoint)
+                            put("image_url", sourceDataUri)
+                            put("mask_url", maskDataUri)
+                            put("prompt", expandPrompt)
+                            if (model == AiExpandModel.FLUX_FILL) {
+                                put("output_format", "png")
+                            }
+                        }
+                        runFalQueueImageJob(client, rootProxy, firebaseToken, falPayload, onProgressLog)
                     }
-                    runFalQueueImageJob(client, rootProxy, firebaseToken, falPayload, onProgressLog)
+                    paddedBmp.recycle()
+                    outpaintMask.recycle()
+                    res
+                } else {
+                    val sourceDataUri = bitmapToDataUri(boundedSource, usePng = false)
+                    val dedicated = tryDedicatedGraphicsEndpoint(
+                        client = client,
+                        rootProxy = rootProxy,
+                        firebaseToken = firebaseToken,
+                        slug = "generative-expand",
+                        payload = JSONObject().apply {
+                            put("model", model.endpoint)
+                            put("image_url", sourceDataUri)
+                            if (model.supportsPrompt && params.expandPrompt.isNotBlank()) {
+                                put("prompt", expandPrompt)
+                            }
+                        },
+                        onProgressLog = onProgressLog
+                    )
+                    dedicated ?: run {
+                        val falPayload = JSONObject().apply {
+                            put("provider", "fal")
+                            put("model", model.endpoint)
+                            put("image_url", sourceDataUri)
+                            when (model) {
+                                AiExpandModel.FLUX_2_PRO_OUTPAINT -> {
+                                    put("expand_top", (padT * scale).roundToInt())
+                                    put("expand_bottom", (padB * scale).roundToInt())
+                                    put("expand_left", (padL * scale).roundToInt())
+                                    put("expand_right", (padR * scale).roundToInt())
+                                }
+                                AiExpandModel.IMAGE_APPS_OUTPAINT -> {
+                                    val activeCount = listOf(params.expandTop, params.expandBottom, params.expandLeft, params.expandRight).count { it }
+                                    val dir = if (activeCount == 1) {
+                                        when {
+                                            params.expandTop -> "top"
+                                            params.expandBottom -> "bottom"
+                                            params.expandLeft -> "left"
+                                            else -> "right"
+                                        }
+                                    } else {
+                                        "center"
+                                    }
+                                    put("direction", dir)
+                                    put("zoom", (1.0 + ratio.toDouble()))
+                                }
+                                AiExpandModel.BRIA_EXPAND -> {
+                                    put("canvas_size", JSONArray().apply { put(outW); put(outH) })
+                                    put("original_image_size", JSONArray().apply { put(drawSrcW); put(drawSrcH) })
+                                    put("original_image_location", JSONArray().apply { put(ox); put(oy) })
+                                    if (params.expandPrompt.isNotBlank()) {
+                                        put("prompt", expandPrompt)
+                                    }
+                                }
+                                AiExpandModel.IDEOGRAM_V3_REFRAME -> {
+                                    val targetAspect = outW.toFloat() / max(1, outH).toFloat()
+                                    val sizePreset = when {
+                                        targetAspect >= 1.55f -> "landscape_16_9"
+                                        targetAspect >= 1.15f -> "landscape_4_3"
+                                        targetAspect <= 0.65f -> "portrait_16_9"
+                                        targetAspect <= 0.85f -> "portrait_4_3"
+                                        else -> "square_hd"
+                                    }
+                                    put("image_size", sizePreset)
+                                    if (params.expandPrompt.isNotBlank()) {
+                                        put("prompt", expandPrompt)
+                                    }
+                                }
+                                else -> Unit
+                            }
+                        }
+                        runFalQueueImageJob(client, rootProxy, firebaseToken, falPayload, onProgressLog)
+                    }
                 }
-                paddedBmp.recycle()
-                outpaintMask.recycle()
                 AiGraphicsExecutionResult(
                     resultBitmap = GraphicsBitmapProcessor.clampToMaxDimension(out, 2048),
-                    summaryNote = "Canvas expanded with AI Outpainting (${out.width}×${out.height} px)."
+                    summaryNote = "Canvas expanded with ${model.displayName} (${out.width}×${out.height} px)."
                 )
             }
 

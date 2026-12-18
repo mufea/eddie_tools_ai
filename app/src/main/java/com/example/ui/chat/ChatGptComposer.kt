@@ -729,14 +729,10 @@ fun ChatGptComposer(
                         Surface(
                             onClick = onAgenticClick,
                             shape = RoundedCornerShape(50),
-                            color = activeAccent.copy(alpha = if (isDark) 0.16f else 0.10f),
-                            border = BorderStroke(
-                                width = 0.85.dp,
-                                color = activeAccent.copy(alpha = if (isDark) 0.42f else 0.26f)
-                            ),
+                            color = controlPillColor,
                             modifier = Modifier
-                                .height(40.dp)
                                 .minimumInteractiveComponentSize()
+                                .height(40.dp)
                                 .testTag("agentic_mode_button")
                         ) {
                             Row(
@@ -745,16 +741,16 @@ fun ChatGptComposer(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 ChatGptAgenticIcon(
-                                    tint = activeAccent,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     size = 15.dp
                                 )
                                 Text(
                                     text = strings.composerAgenticBtn,
                                     style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Medium,
                                         fontSize = 13.sp
                                     ),
-                                    color = activeAccent,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1
                                 )
                             }
