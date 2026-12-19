@@ -276,6 +276,7 @@ object IndonesianAppStrings : AppStrings {
     override val shareBrandingFooter = "Dibagikan melalui Prof Eddie AI"
 
     override val ttsStudio = "AI Voiceover Studio"
+    override val sttStudio = "AI Speech-to-Text Studio"
     override val ttsSubtitle = "Ubah teks menjadi suara audio natural kualitas studio dengan ElevenLabs, atur tempo & multi-segmen."
     override val ttsUntitledPlaceholder = "Voice Tanpa Judul..."
     override val ttsLanguageLabel = "Bahasa"

@@ -131,7 +131,7 @@ fun EddieVisionAnalyzerView(
                             )
                             Column {
                                 Text(
-                                    text = "AI Vision & Image Analyzer",
+                                    text = com.example.ui.i18n.LocalAppStrings.current.visionAnalyzer,
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )

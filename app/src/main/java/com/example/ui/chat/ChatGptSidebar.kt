@@ -399,6 +399,17 @@ fun ChatGptSidebar(
                 )
 
                 SidebarNavRow(
+                    icon = { tint -> SttMicGlyphIcon(tint = tint, size = 17.dp) },
+                    title = strings.sttStudio,
+                    selected = activeTab == "stt_studio",
+                    modifier = Modifier.testTag("sidebar_nav_stt_studio"),
+                    onClick = {
+                        onSelectTab("stt_studio")
+                        onCloseDrawer()
+                    }
+                )
+
+                SidebarNavRow(
                     icon = { tint -> ChatGptVoiceWaveIcon(tint = tint, size = 17.dp) },
                     title = strings.voiceAssistant,
                     selected = activeTab == "voice_ai",

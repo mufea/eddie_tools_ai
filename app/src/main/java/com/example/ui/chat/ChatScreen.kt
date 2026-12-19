@@ -596,8 +596,11 @@ fun ChatScreen(
                     onNewChatClick = {
                         activeTab = "chat"
                         historyPage = 0
-                        viewModel.startNewChat()
-                        Toast.makeText(context, strings.newConversationStarted, Toast.LENGTH_SHORT).show()
+                        viewModel.startNewChat { createdNew ->
+                            if (createdNew) {
+                                Toast.makeText(context, strings.newConversationStarted, Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     },
                     onSelectModel = { model -> viewModel.selectModelForFeature(activeTab, model) },
                     onDeleteCustomModel = { apiVal -> viewModel.deleteCustomModel(apiVal) },
@@ -1459,6 +1462,45 @@ fun ChatScreen(
                     },
                     onSaveElevenLabsApiKey = { key ->
                         viewModel.saveUserElevenLabsApiKey(key)
+                    },
+                    onConsumePendingScript = { viewModel.consumePendingTtsScript() }
+                )
+            } else if (activeTab == "stt_studio") {
+                EddieSttStudioView(
+                    uiState = uiState,
+                    paddingValues = paddingValues,
+                    onTranscribeAudioFile = { file, title, sourceType, langCode, diarize, tagEvents, onSuccess, onError ->
+                        viewModel.transcribeAudioFile(
+                            audioFile = file,
+                            displayTitle = title,
+                            sourceType = sourceType,
+                            languageCode = langCode,
+                            diarize = diarize,
+                            tagAudioEvents = tagEvents,
+                            onSuccess = onSuccess,
+                            onError = onError
+                        )
+                    },
+                    onSaveLiveTranscription = { title, text, langCode, duration ->
+                        viewModel.saveLiveTranscription(title, text, langCode, duration)
+                    },
+                    onDeleteTranscription = { id ->
+                        viewModel.deleteTranscription(id)
+                    },
+                    onSaveElevenLabsApiKey = { key ->
+                        viewModel.saveUserElevenLabsApiKey(key)
+                    },
+                    onSendToChat = { text, autoSend ->
+                        activeTab = "chat"
+                        if (autoSend) {
+                            viewModel.sendMessage(text)
+                        } else {
+                            inputText = if (inputText.isBlank()) text else "${inputText.trimEnd()}\n\n$text"
+                        }
+                    },
+                    onSendToVoiceover = { text ->
+                        viewModel.setPendingTtsScript(text)
+                        activeTab = "tts_studio"
                     }
                 )
             } else if (activeTab == "voice_ai") {
@@ -2275,7 +2317,7 @@ fun ChatScreen(
                 Button(
                     onClick = {
                         if (inputApiValue.isNotBlank()) {
-                            val targetFeatureTab = if (activeTab !in setOf("image_gen", "graphics_studio", "ai_graphics", "video_gen", "music_gen", "tts_studio", "token_history")) activeTab else "chat"
+                            val targetFeatureTab = if (activeTab !in setOf("image_gen", "graphics_studio", "ai_graphics", "video_gen", "music_gen", "tts_studio", "stt_studio", "token_history")) activeTab else "chat"
                             viewModel.addCustomModel(
                                 displayName = inputModelName.ifBlank { inputApiValue },
                                 apiValue = inputApiValue.trim(),
@@ -3782,7 +3824,7 @@ fun EddieImageGeneratorView(
                     .padding(vertical = 12.dp)
             ) {
                 Text(
-                    text = "Eddie AI Image Pro",
+                    text = LocalAppStrings.current.sidebarImageGenStudio,
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -8299,7 +8341,7 @@ fun EddieVideoGeneratorView(
                     .padding(vertical = 12.dp)
             ) {
                 Text(
-                    text = "Eddie AI Video Studio",
+                    text = LocalAppStrings.current.sidebarVideoGenStudio,
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -9878,7 +9920,7 @@ fun EddieMusicGeneratorView(
                     .padding(vertical = 12.dp)
             ) {
                 Text(
-                    text = "Eddie AI Music Studio",
+                    text = LocalAppStrings.current.musicStudio,
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )

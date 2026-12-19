@@ -180,7 +180,8 @@ fun EddieTtsVoiceoverView(
     onClearLog: () -> Unit,
     onOpenTopUp: () -> Unit,
     onEstimateCredits: (Int, String) -> Int,
-    onSaveElevenLabsApiKey: (String) -> Unit = {}
+    onSaveElevenLabsApiKey: (String) -> Unit = {},
+    onConsumePendingScript: () -> String? = { null }
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
@@ -251,6 +252,14 @@ fun EddieTtsVoiceoverView(
 
     LaunchedEffect(Unit) {
         onLoadVoices(false)
+    }
+
+    LaunchedEffect(uiState.pendingTtsScript) {
+        val incoming = onConsumePendingScript()
+        if (!incoming.isNullOrBlank() && speechBlocks.isNotEmpty()) {
+            speechBlocks[0] = speechBlocks[0].copy(text = incoming.trim())
+            Toast.makeText(context, "Transcript loaded into Voiceover script.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     // Audio playback via ExoPlayer (shared cleanly between previews & generated tracks)
@@ -1083,11 +1092,10 @@ fun EddieTtsVoiceoverView(
                                     shape = RoundedCornerShape(6.dp)
                                 ) {
                                     Text(
-                                        text = selectedModel.displayName,
+                                        text = if (outputFormat == "mp3_44100_192") "MP3 192k HD" else "MP3 128k",
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -1116,84 +1124,6 @@ fun EddieTtsVoiceoverView(
                                 modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                // Model Selection
-                                Text(
-                                    text = "ElevenLabs Synthesis Model",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    models.forEach { model ->
-                                        val isModelSelected = model.modelId == selectedModel.modelId
-                                        Surface(
-                                            onClick = { selectedModel = model },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (isModelSelected) {
-                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                            } else {
-                                                MaterialTheme.colorScheme.surface
-                                            },
-                                            border = BorderStroke(
-                                                width = if (isModelSelected) 1.5.dp else 1.dp,
-                                                color = if (isModelSelected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                                                }
-                                            ),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .testTag("tts_model_option_${model.modelId}")
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = model.displayName,
-                                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                                            color = MaterialTheme.colorScheme.onSurface
-                                                        )
-                                                        Surface(
-                                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                                            shape = RoundedCornerShape(4.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = model.badge,
-                                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                                    fontSize = 9.sp,
-                                                                    fontWeight = FontWeight.Bold
-                                                                ),
-                                                                color = MaterialTheme.colorScheme.primary,
-                                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    Text(
-                                                        text = model.description,
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                                if (isModelSelected) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Check,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
                                 // Voice Settings Sliders
                                 TtsSliderRow(
                                     label = "Stability",

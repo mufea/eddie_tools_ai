@@ -172,7 +172,7 @@ fun EddieAiWriterView(
                             resolveActiveModelForTab(uiState, "ai_writer")
                         }
                         Text(
-                            text = "AI Writer & Copywriter",
+                            text = com.example.ui.i18n.LocalAppStrings.current.copywriterTextGen,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
                         Text(

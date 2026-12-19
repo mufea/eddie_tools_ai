@@ -410,6 +410,7 @@ interface AppStrings {
 
     // Text-to-Speech / AI Voiceover Studio
     val ttsStudio: String
+    val sttStudio: String
     val ttsSubtitle: String
     val ttsUntitledPlaceholder: String
     val ttsLanguageLabel: String

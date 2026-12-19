@@ -276,6 +276,7 @@ object ArabicAppStrings : AppStrings {
     override val shareBrandingFooter = "تمت المشاركة عبر Prof Eddie AI"
 
     override val ttsStudio = "استوديو التعليق الصوتي"
+    override val sttStudio = "استوديو تحويل الكلام لنص"
     override val ttsSubtitle = "حوّل النصوص إلى صوت استوديو طبيعي بأصوات ElevenLabs وضبط الإيقاع وتعدد المقاطع."
     override val ttsUntitledPlaceholder = "صوت بدون عنوان..."
     override val ttsLanguageLabel = "اللغة"

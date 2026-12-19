@@ -276,6 +276,7 @@ object HindiAppStrings : AppStrings {
     override val shareBrandingFooter = "Prof Eddie AI द्वारा साझा किया गया"
 
     override val ttsStudio = "AI वॉइसओवर स्टूडियो"
+    override val sttStudio = "AI स्पीच-टू-टेक्स्ट स्टूडियो"
     override val ttsSubtitle = "ElevenLabs आवाज़ों, गति नियंत्रण और मल्टी-ब्लॉक स्क्रिप्ट के साथ टेक्स्ट को स्टूडियो ऑडियो में बदलें।"
     override val ttsUntitledPlaceholder = "शीर्षकहीन आवाज़..."
     override val ttsLanguageLabel = "भाषा"

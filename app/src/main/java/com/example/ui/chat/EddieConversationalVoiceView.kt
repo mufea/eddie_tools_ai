@@ -168,7 +168,7 @@ fun EddieConversationalVoiceView(
                     )
                     Column {
                         Text(
-                            text = strings.voiceAssistantTitle,
+                            text = strings.voiceAssistant,
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )

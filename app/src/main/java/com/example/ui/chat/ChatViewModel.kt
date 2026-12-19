@@ -308,6 +308,10 @@ data class ChatUiState(
     val ttsGenLog: String = "",
     val ttsPreviewBlockId: String? = null,
     val ttsPreviewAudioUrl: String? = null,
+    val pendingTtsScript: String? = null,
+    val transcriptions: List<com.example.data.db.TranscriptionEntity> = emptyList(),
+    val sttIsLoading: Boolean = false,
+    val sttLog: String = "",
     val codeSelectedLanguage: String = "Kotlin",
     val codeSelectedTask: String = "Code Generation",
     val codeTargetLanguage: String = "Python",
@@ -623,6 +627,7 @@ class ChatViewModel(
     private var videosCollectionJob: Job? = null
     private var musicCollectionJob: Job? = null
     private var voiceoverCollectionJob: Job? = null
+    private var transcriptionCollectionJob: Job? = null
 
     private fun getMessageImagePaths(messageId: String): List<String> {
         return try {
@@ -1083,6 +1088,7 @@ class ChatViewModel(
         observeGeneratedVideosByCurrentUser()
         observeGeneratedMusicByCurrentUser()
         observeGeneratedVoiceoversByCurrentUser()
+        observeTranscriptionsByCurrentUser()
         observeMemoriesByCurrentUser()
         observeTokenUsagesByCurrentUser()
 
@@ -1338,6 +1344,28 @@ class ChatViewModel(
                         .collect { voiceovers ->
                             _uiState.update { state ->
                                 state.copy(generatedVoiceovers = voiceovers)
+                            }
+                        }
+                }
+        }
+    }
+
+    private fun observeTranscriptionsByCurrentUser() {
+        transcriptionCollectionJob?.cancel()
+        transcriptionCollectionJob = viewModelScope.launch {
+            _uiState.map { it.currentUserProfile?.email }
+                .distinctUntilChanged()
+                .collectLatest { email ->
+                    val queryFlow = if (email.isNullOrBlank()) {
+                        kotlinx.coroutines.flow.emptyFlow()
+                    } else {
+                        chatDao.getTranscriptionsForUser(email)
+                    }
+                    queryFlow
+                        .catch { e -> android.util.Log.e("ChatViewModel", "observeTranscriptions error", e) }
+                        .collect { items ->
+                            _uiState.update { state ->
+                                state.copy(transcriptions = items)
                             }
                         }
                 }
@@ -1666,6 +1694,7 @@ class ChatViewModel(
         videosCollectionJob?.cancel()
         musicCollectionJob?.cancel()
         voiceoverCollectionJob?.cancel()
+        transcriptionCollectionJob?.cancel()
         memoriesCollectionJob?.cancel()
         tokenUsagesCollectionJob?.cancel()
     }
@@ -2182,17 +2211,56 @@ class ChatViewModel(
         }
     }
 
-    fun startNewChat() {
-        val newSessionId = UUID.randomUUID().toString()
+    private var isCreatingNewChat = false
+
+    fun startNewChat(
+        excludeSessionId: String? = null,
+        onResult: (createdNew: Boolean) -> Unit = {}
+    ) {
+        if (isCreatingNewChat) {
+            onResult(false)
+            return
+        }
+        isCreatingNewChat = true
         viewModelScope.launch {
-            chatDao.insertSession(ChatSessionEntity(
-                id = newSessionId,
-                title = "New Conversation",
-                modelValue = _uiState.value.selectedModel.apiValue,
-                userEmail = _uiState.value.currentUserProfile?.email
-            ))
-            _uiState.update { state ->
-                state.copy(currentSessionId = newSessionId, streamingResponseText = "")
+            try {
+                val stateSnapshot = _uiState.value
+                val candidateSessions = stateSnapshot.sessions
+                    .filter { it.id != excludeSessionId }
+                    .sortedByDescending { it.id == stateSnapshot.currentSessionId }
+
+                val existingEmptySession = candidateSessions.firstOrNull { session ->
+                    val isDefaultNewTitle = session.title.equals("New Conversation", ignoreCase = true) ||
+                        session.title.equals("Percakapan Baru", ignoreCase = true)
+                    isDefaultNewTitle && chatDao.getMessageCountForSession(session.id) == 0
+                }
+
+                if (existingEmptySession != null) {
+                    _uiState.update { state ->
+                        state.copy(
+                            currentSessionId = existingEmptySession.id,
+                            streamingResponseText = ""
+                        )
+                    }
+                    onResult(false)
+                    return@launch
+                }
+
+                val newSessionId = UUID.randomUUID().toString()
+                chatDao.insertSession(
+                    ChatSessionEntity(
+                        id = newSessionId,
+                        title = "New Conversation",
+                        modelValue = stateSnapshot.selectedModel.apiValue,
+                        userEmail = stateSnapshot.currentUserProfile?.email
+                    )
+                )
+                _uiState.update { state ->
+                    state.copy(currentSessionId = newSessionId, streamingResponseText = "")
+                }
+                onResult(true)
+            } finally {
+                isCreatingNewChat = false
             }
         }
     }
@@ -2204,7 +2272,7 @@ class ChatViewModel(
             if (_uiState.value.currentSessionId == sessionId) {
                 val remain = _uiState.value.sessions.filter { it.id != sessionId }
                 if (remain.isEmpty()) {
-                    startNewChat()
+                    startNewChat(excludeSessionId = sessionId)
                 } else {
                     _uiState.update { state ->
                         state.copy(currentSessionId = remain.first().id, streamingResponseText = "")
@@ -6493,6 +6561,127 @@ class ChatViewModel(
     fun deleteGeneratedVoiceover(id: String) {
         viewModelScope.launch {
             chatDao.deleteGeneratedVoiceoverById(id)
+        }
+    }
+
+    fun setPendingTtsScript(script: String?) {
+        _uiState.update { it.copy(pendingTtsScript = script?.takeIf { s -> s.isNotBlank() }) }
+    }
+
+    fun consumePendingTtsScript(): String? {
+        val current = _uiState.value.pendingTtsScript
+        if (current != null) {
+            _uiState.update { it.copy(pendingTtsScript = null) }
+        }
+        return current
+    }
+
+    fun clearSttLog() {
+        _uiState.update { it.copy(sttLog = "") }
+    }
+
+    fun deleteTranscription(id: String) {
+        viewModelScope.launch {
+            chatDao.deleteTranscriptionById(id)
+        }
+    }
+
+    fun saveLiveTranscription(
+        title: String,
+        text: String,
+        languageCode: String,
+        durationSeconds: Double,
+        onSaved: (com.example.data.db.TranscriptionEntity) -> Unit = {}
+    ) {
+        val cleaned = text.trim()
+        if (cleaned.isBlank()) return
+        viewModelScope.launch {
+            val words = cleaned.split(Regex("\\s+")).count { it.isNotBlank() }
+            val entity = com.example.data.db.TranscriptionEntity(
+                id = java.util.UUID.randomUUID().toString(),
+                title = title.trim().ifBlank { cleaned.take(40) },
+                text = cleaned,
+                segmentsJson = "",
+                srtContent = com.example.data.SttCatalog.buildSrt(emptyList(), cleaned, durationSeconds.coerceAtLeast(3.0)),
+                languageCode = languageCode,
+                sourceType = "live_mic",
+                engineLabel = "On-Device SpeechRecognizer",
+                durationSeconds = durationSeconds,
+                wordCount = words,
+                timestamp = System.currentTimeMillis(),
+                userEmail = activeUserScopeKey
+            )
+            chatDao.insertTranscription(entity)
+            onSaved(entity)
+        }
+    }
+
+    fun transcribeAudioFile(
+        audioFile: java.io.File,
+        displayTitle: String,
+        sourceType: String,
+        languageCode: String?,
+        diarize: Boolean,
+        tagAudioEvents: Boolean,
+        onSuccess: (com.example.data.db.TranscriptionEntity) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        if (_uiState.value.sttIsLoading) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(sttIsLoading = true, sttLog = "") }
+            try {
+                val proxyRoot = _uiState.value.proxyBaseUrl.ifBlank { BackendProxyClient.DEFAULT_PROXY_ROOT }
+                val cachedKey = _uiState.value.elevenLabsApiKey.takeIf { it.isNotBlank() }
+                val firebaseToken = BackendProxyClient.getFirebaseIdToken()
+                val result = com.example.data.ElevenLabsSttClient.transcribeAudioFile(
+                    audioFile = audioFile,
+                    languageCode = languageCode,
+                    diarize = diarize,
+                    tagAudioEvents = tagAudioEvents,
+                    customApiKey = cachedKey,
+                    proxyBaseUrl = proxyRoot,
+                    firebaseIdToken = firebaseToken,
+                    onLogMessage = { logLine ->
+                        _uiState.update { st -> st.copy(sttLog = st.sttLog + logLine) }
+                    }
+                )
+                val cleanText = result.text.trim()
+                val wordCount = cleanText.split(Regex("\\s+")).count { it.isNotBlank() }
+                val entity = com.example.data.db.TranscriptionEntity(
+                    id = java.util.UUID.randomUUID().toString(),
+                    title = displayTitle.trim().ifBlank { cleanText.take(40).ifBlank { "Audio Transcript" } },
+                    text = cleanText,
+                    segmentsJson = result.segmentsJson,
+                    srtContent = result.srtContent,
+                    languageCode = result.languageCode ?: languageCode.orEmpty(),
+                    sourceType = sourceType,
+                    engineLabel = result.engineLabel,
+                    durationSeconds = result.durationSeconds,
+                    wordCount = wordCount,
+                    timestamp = System.currentTimeMillis(),
+                    userEmail = activeUserScopeKey
+                )
+                chatDao.insertTranscription(entity)
+                _uiState.update { st ->
+                    st.copy(
+                        sttIsLoading = false,
+                        sttLog = st.sttLog + "> Saved transcript (${wordCount} words).\n"
+                    )
+                }
+                onSuccess(entity)
+            } catch (e: Exception) {
+                val msg = BackendProxyClient.sanitizeForDisplay(
+                    e.message ?: "Transcription failed.",
+                    _uiState.value.proxyBaseUrl
+                )
+                _uiState.update { st ->
+                    st.copy(
+                        sttIsLoading = false,
+                        sttLog = st.sttLog + "> Error: $msg\n"
+                    )
+                }
+                onError(msg)
+            }
         }
     }
 

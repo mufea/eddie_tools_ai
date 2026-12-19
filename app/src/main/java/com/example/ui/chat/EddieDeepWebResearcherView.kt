@@ -799,6 +799,7 @@ private fun ResearchStudioHeroBanner(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
+                        val researchTitle = com.example.ui.i18n.LocalAppStrings.current.deepWebResearcher
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -809,14 +810,14 @@ private fun ResearchStudioHeroBanner(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
-                                contentDescription = "Deep Web Research Studio",
+                                contentDescription = researchTitle,
                                 tint = primary,
                                 modifier = Modifier.size(21.dp)
                             )
                         }
                         Column {
                             Text(
-                                text = "Deep Web Research Studio",
+                                text = researchTitle,
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = (-0.2).sp

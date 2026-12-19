@@ -276,6 +276,7 @@ object FrenchAppStrings : AppStrings {
     override val shareBrandingFooter = "Partagé avec Prof Eddie AI"
 
     override val ttsStudio = "Studio Voix IA"
+    override val sttStudio = "Studio Audio en Texte"
     override val ttsSubtitle = "Transformez vos textes en voix de studio expressives avec ElevenLabs, rythme et segments."
     override val ttsUntitledPlaceholder = "Voix sans titre..."
     override val ttsLanguageLabel = "Langue"

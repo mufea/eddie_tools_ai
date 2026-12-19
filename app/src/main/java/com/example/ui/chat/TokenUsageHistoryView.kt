@@ -112,7 +112,7 @@ fun TokenUsageHistoryView(
                     modifier = Modifier.padding(16.dp)
                 ) {
                     Text(
-                        text = strings.tokenUsageSummary,
+                        text = strings.tokenHistory.uppercase(),
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.2.sp

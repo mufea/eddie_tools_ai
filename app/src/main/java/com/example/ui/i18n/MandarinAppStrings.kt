@@ -276,6 +276,7 @@ object MandarinAppStrings : AppStrings {
     override val shareBrandingFooter = "通过 Prof Eddie AI 分享"
 
     override val ttsStudio = "AI 配音工坊"
+    override val sttStudio = "AI 语音转文字工坊"
     override val ttsSubtitle = "使用 ElevenLabs 拟真声线、语速控制与多片段对话将文本合成为录音室级语音。"
     override val ttsUntitledPlaceholder = "未命名配音..."
     override val ttsLanguageLabel = "语言"

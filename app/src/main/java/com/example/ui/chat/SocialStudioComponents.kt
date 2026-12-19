@@ -278,6 +278,7 @@ fun SocialHeroBanner(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
+                        val socialTitle = com.example.ui.i18n.LocalAppStrings.current.socialStudio
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -288,14 +289,14 @@ fun SocialHeroBanner(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Share,
-                                contentDescription = "Social Campaign Studio",
+                                contentDescription = socialTitle,
                                 tint = primary,
                                 modifier = Modifier.size(21.dp)
                             )
                         }
                         Column {
                             Text(
-                                text = "Social Campaign Studio",
+                                text = socialTitle,
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = (-0.2).sp

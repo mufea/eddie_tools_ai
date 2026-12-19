@@ -1366,6 +1366,7 @@ private fun DocumentStudioHeroBanner(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
+                        val docTitle = com.example.ui.i18n.LocalAppStrings.current.docPdfSummary
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -1376,14 +1377,14 @@ private fun DocumentStudioHeroBanner(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.List,
-                                contentDescription = "Document Intelligence Studio",
+                                contentDescription = docTitle,
                                 tint = primary,
                                 modifier = Modifier.size(21.dp)
                             )
                         }
                         Column {
                             Text(
-                                text = "Document Intelligence Studio",
+                                text = docTitle,
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = (-0.2).sp

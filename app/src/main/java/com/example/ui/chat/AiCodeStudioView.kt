@@ -235,7 +235,7 @@ fun EddieAiCodeStudioView(
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Eddie AI Code Studio & Reviewer",
+                            text = com.example.ui.i18n.LocalAppStrings.current.codeStudio,
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )

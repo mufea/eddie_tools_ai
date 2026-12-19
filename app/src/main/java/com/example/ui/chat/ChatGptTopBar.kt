@@ -82,26 +82,27 @@ fun ChatGptTopBar(
         }
 
         val tabTitle = when (activeTab) {
-            "image_gen" -> strings.imageStudio
+            "image_gen" -> strings.sidebarImageGenStudio
             "graphics_studio" -> strings.graphicsStudio
             "ai_graphics" -> strings.aiGraphicsStudio
-            "video_gen" -> strings.videoStudio
+            "video_gen" -> strings.sidebarVideoGenStudio
             "ai_video_editor" -> strings.videoEditorStudio
             "ai_code" -> strings.codeStudio
             "music_gen" -> strings.musicStudio
             "tts_studio" -> strings.ttsStudio
-            "voice_ai" -> strings.voiceMode
+            "stt_studio" -> strings.sttStudio
+            "voice_ai" -> strings.voiceAssistant
             "ai_vision" -> strings.visionAnalyzer
-            "doc_intelligence" -> strings.docPdfShort
-            "math_tutor" -> strings.mathScienceShort
-            "web_researcher" -> strings.webResearcherShort
-            "ai_writer" -> strings.copywriterShort
+            "doc_intelligence" -> strings.docPdfSummary
+            "math_tutor" -> strings.mathScienceSolver
+            "web_researcher" -> strings.deepWebResearcher
+            "ai_writer" -> strings.copywriterTextGen
             "social_gen" -> strings.socialStudio
             "token_history" -> strings.tokenHistory
             else -> strings.profEddie
         }
 
-        val usesTopBarModelSelector = activeTab !in setOf("image_gen", "graphics_studio", "ai_graphics", "video_gen", "ai_video_editor", "music_gen", "tts_studio", "token_history")
+        val usesTopBarModelSelector = activeTab !in setOf("image_gen", "graphics_studio", "ai_graphics", "video_gen", "ai_video_editor", "music_gen", "tts_studio", "stt_studio", "token_history")
 
         // Center subtle model / active mode pill
         if (usesTopBarModelSelector) {
@@ -177,7 +178,7 @@ fun ChatGptTopBar(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 125.dp)
+                                modifier = Modifier.widthIn(max = 152.dp)
                             )
                         }
                         Text(

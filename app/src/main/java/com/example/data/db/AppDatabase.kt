@@ -100,6 +100,22 @@ data class GeneratedVoiceoverEntity(
     val userEmail: String? = null
 )
 
+@Entity(tableName = "transcriptions")
+data class TranscriptionEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val text: String,
+    val segmentsJson: String = "",
+    val srtContent: String = "",
+    val languageCode: String = "",
+    val sourceType: String = "live_mic", // "live_mic", "recorded", "uploaded"
+    val engineLabel: String = "On-Device SpeechRecognizer",
+    val durationSeconds: Double = 0.0,
+    val wordCount: Int = 0,
+    val timestamp: Long = System.currentTimeMillis(),
+    val userEmail: String? = null
+)
+
 @Entity(tableName = "user_memories")
 data class UserMemoryEntity(
     @PrimaryKey val id: String,
@@ -145,6 +161,9 @@ interface ChatDao {
 
     @Query("SELECT * FROM chat_messages WHERE sessionId = :sessionId ORDER BY timestamp ASC")
     fun getMessagesForSession(sessionId: String): Flow<List<ChatMessageEntity>>
+
+    @Query("SELECT COUNT(*) FROM chat_messages WHERE sessionId = :sessionId")
+    suspend fun getMessageCountForSession(sessionId: String): Int
 
     @Query(
         """
@@ -256,6 +275,18 @@ interface ChatDao {
     suspend fun deleteGeneratedVoiceoverById(voiceoverId: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTranscription(transcription: TranscriptionEntity)
+
+    @Query("SELECT * FROM transcriptions ORDER BY timestamp DESC")
+    fun getAllTranscriptions(): Flow<List<TranscriptionEntity>>
+
+    @Query("SELECT * FROM transcriptions WHERE userEmail = :email ORDER BY timestamp DESC")
+    fun getTranscriptionsForUser(email: String): Flow<List<TranscriptionEntity>>
+
+    @Query("DELETE FROM transcriptions WHERE id = :transcriptionId")
+    suspend fun deleteTranscriptionById(transcriptionId: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMemory(memory: UserMemoryEntity)
 
     @Query("SELECT * FROM user_memories ORDER BY timestamp DESC")
@@ -296,10 +327,11 @@ interface ChatDao {
         GeneratedVideoEntity::class,
         GeneratedMusicEntity::class,
         GeneratedVoiceoverEntity::class,
+        TranscriptionEntity::class,
         UserMemoryEntity::class,
         TokenUsageEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -346,6 +378,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS transcriptions (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        title TEXT NOT NULL,
+                        text TEXT NOT NULL,
+                        segmentsJson TEXT NOT NULL DEFAULT '',
+                        srtContent TEXT NOT NULL DEFAULT '',
+                        languageCode TEXT NOT NULL DEFAULT '',
+                        sourceType TEXT NOT NULL DEFAULT 'live_mic',
+                        engineLabel TEXT NOT NULL DEFAULT 'On-Device SpeechRecognizer',
+                        durationSeconds REAL NOT NULL DEFAULT 0.0,
+                        wordCount INTEGER NOT NULL DEFAULT 0,
+                        timestamp INTEGER NOT NULL,
+                        userEmail TEXT
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             try {
                 val field = android.database.CursorWindow::class.java.getDeclaredField("sCursorWindowSize")
@@ -361,7 +416,7 @@ abstract class AppDatabase : RoomDatabase() {
                         AppDatabase::class.java,
                         "ai_chat_database"
                     )
-                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                    .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                     .allowMainThreadQueries()
                     .fallbackToDestructiveMigration()
                     .build()
